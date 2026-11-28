@@ -2478,7 +2478,7 @@ export default function Dashboard() {
                 : 'text-gray-500 hover:text-gray-800'
             }`}
           >
-            Website
+            Google Analytics
           </button>
           <button 
             onClick={() => setActiveTab('orders')}

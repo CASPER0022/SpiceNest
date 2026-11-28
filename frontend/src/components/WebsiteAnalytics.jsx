@@ -1,11 +1,12 @@
-// Admin dashboard "Website" tab: Google Analytics (GA4) figures, fetched by the backend
+// Admin dashboard "Google Analytics" tab: Google Analytics (GA4) figures, fetched by the backend
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Users, UserPlus, Eye, ShoppingBag, Percent, Clock, Radio, RefreshCw, AlertTriangle } from 'lucide-react';
 
 const RANGES = [
-  { days: 7, label: '7 days' },
-  { days: 28, label: '28 days' },
-  { days: 90, label: '90 days' }
+  { days: 1, label: 'Today' },
+  { days: 7, label: 'Last 7 days' },
+  { days: 28, label: 'Last 28 days' },
+  { days: 90, label: 'Last 90 days' }
 ];
 
 const FUNNEL_LABELS = {
@@ -25,6 +26,11 @@ function duration(seconds) {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 }
 const shortDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const longDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const hourLabel = (hour) => `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
+// Today's date in India, as YYYY-MM-DD (the date picker's format)
+const todayIso = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+const rangeText = (start, end) => (start === end ? longDate(start) : `${shortDate(start)} – ${longDate(end)}`);
 
 function Card({ title, subtitle, children, className = '' }) {
   return (
@@ -59,7 +65,7 @@ function Kpi({ icon: Icon, label, value, now, before, format = num, hint }) {
             <span className={`font-bold ${up ? 'text-emerald-700' : 'text-red-600'}`}>
               {up ? '▲' : '▼'} {Math.abs(change * 100).toFixed(0)}%
             </span>{' '}
-            vs before ({format(before)})
+            vs previous ({format(before)})
           </>
         )}
       </div>
@@ -67,32 +73,39 @@ function Kpi({ icon: Icon, label, value, now, before, format = num, hint }) {
   );
 }
 
-// Visitors per day: one line, hover shows the day's numbers
-function DailyChart({ daily }) {
+// Visitors over time: one line, per day (or per hour for a single day). Hover shows the numbers.
+function TimelineChart({ timeline }) {
   const [hover, setHover] = useState(null);
   const svgRef = useRef(null);
+  const points = timeline.points;
+  const hourly = timeline.unit === 'hour';
   const width = 800;
   const height = 220;
   const pad = { top: 16, right: 12, bottom: 28, left: 36 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
-  const max = Math.max(5, ...daily.map((d) => d.activeUsers));
+  const max = Math.max(5, ...points.map((d) => d.activeUsers));
   const niceMax = Math.ceil(max / 5) * 5;
-  const x = (i) => pad.left + (daily.length <= 1 ? innerW / 2 : (i / (daily.length - 1)) * innerW);
+  const x = (i) => pad.left + (points.length <= 1 ? innerW / 2 : (i / (points.length - 1)) * innerW);
   const y = (v) => pad.top + innerH - (v / niceMax) * innerH;
-  const path = daily.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.activeUsers).toFixed(1)}`).join(' ');
-  const area = `${path} L${x(daily.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`;
+  const path = points.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.activeUsers).toFixed(1)}`).join(' ');
+  const area = `${path} L${x(points.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`;
   const ticks = [0, niceMax / 2, niceMax];
-  const labelEvery = Math.max(1, Math.ceil(daily.length / 7));
+  const labelEvery = Math.max(1, Math.ceil(points.length / (hourly ? 8 : 7)));
+  const axisLabel = (p) => (hourly ? hourLabel(p.key) : shortDate(p.key));
+  const tooltipLabel = (p) => (hourly
+    ? `${hourLabel(p.key)} – ${hourLabel((p.key + 1) % 24)}`
+    : new Date(`${p.key}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }));
 
   function onMove(event) {
     const rect = svgRef.current.getBoundingClientRect();
     const px = ((event.clientX - rect.left) / rect.width) * width;
-    const i = Math.round(((px - pad.left) / innerW) * (daily.length - 1));
-    setHover(Math.min(daily.length - 1, Math.max(0, i)));
+    const i = Math.round(((px - pad.left) / innerW) * (points.length - 1));
+    setHover(Math.min(points.length - 1, Math.max(0, i)));
   }
 
-  const point = hover !== null ? daily[hover] : null;
+  if (!points.length) return <p className="text-sm text-gray-400">No data yet.</p>;
+  const point = hover !== null ? points[hover] : null;
   return (
     <div className="relative">
       <svg
@@ -102,7 +115,7 @@ function DailyChart({ daily }) {
         onMouseMove={onMove}
         onMouseLeave={() => setHover(null)}
         role="img"
-        aria-label="Visitors per day"
+        aria-label={hourly ? 'Visitors per hour' : 'Visitors per day'}
       >
         {ticks.map((t) => (
           <g key={t}>
@@ -110,11 +123,12 @@ function DailyChart({ daily }) {
             <text x={pad.left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#94a3b8">{num(t)}</text>
           </g>
         ))}
-        {daily.map((d, i) => (i % labelEvery === 0 || i === daily.length - 1) && (
-          <text key={d.date} x={x(i)} y={height - 8} textAnchor="middle" fontSize="11" fill="#94a3b8">{shortDate(d.date)}</text>
+        {points.map((p, i) => (i % labelEvery === 0 || i === points.length - 1) && (
+          <text key={p.key} x={x(i)} y={height - 8} textAnchor="middle" fontSize="11" fill="#94a3b8">{axisLabel(p)}</text>
         ))}
         <path d={area} fill="#047857" opacity="0.08" />
         <path d={path} fill="none" stroke="#047857" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {points.length === 1 && <circle cx={x(0)} cy={y(points[0].activeUsers)} r="4" fill="#047857" />}
         {point && (
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={pad.top + innerH} stroke="#cbd5e1" strokeWidth="1" />
@@ -126,9 +140,9 @@ function DailyChart({ daily }) {
       {point && (
         <div
           className="absolute top-0 pointer-events-none bg-gray-900 text-white text-xs rounded-xl px-3 py-2 shadow-lg whitespace-nowrap"
-          style={{ left: `${(x(hover) / width) * 100}%`, transform: `translateX(${hover > daily.length / 2 ? '-105%' : '5%'})` }}
+          style={{ left: `${(x(hover) / width) * 100}%`, transform: `translateX(${hover > points.length / 2 ? '-105%' : '5%'})` }}
         >
-          <div className="font-bold">{new Date(`${point.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+          <div className="font-bold">{tooltipLabel(point)}</div>
           <div>{num(point.activeUsers)} visitors · {num(point.sessions)} visits</div>
         </div>
       )}
@@ -210,14 +224,21 @@ function SetupSteps() {
 }
 
 export default function WebsiteAnalytics({ apiUrl }) {
-  const [days, setDays] = useState(28);
+  // A preset ({ days }) or a custom range ({ start, end })
+  const [selection, setSelection] = useState({ days: 28 });
+  const [showCustom, setShowCustom] = useState(false);
+  const [customStart, setCustomStart] = useState(() => todayIso());
+  const [customEnd, setCustomEnd] = useState(() => todayIso());
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${apiUrl}/api/site-analytics?days=${days}`, {
+    const query = selection.days
+      ? `days=${selection.days}`
+      : `start=${encodeURIComponent(selection.start)}&end=${encodeURIComponent(selection.end)}`;
+    fetch(`${apiUrl}/api/site-analytics?${query}`, {
       headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
     })
       .then(async (res) => {
@@ -229,7 +250,22 @@ export default function WebsiteAnalytics({ apiUrl }) {
       .catch((err) => { if (!cancelled) setError(err.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [apiUrl, days]);
+  }, [apiUrl, selection]);
+
+  function choose(next) {
+    const same = next.days ? next.days === selection.days : next.start === selection.start && next.end === selection.end;
+    if (same) return;
+    setLoading(true);
+    setError('');
+    setSelection(next);
+  }
+
+  function applyCustom(event) {
+    event.preventDefault();
+    if (!customStart || !customEnd) return setError('Choose a From and To date.');
+    if (customStart > customEnd) return setError('The From date must be on or before the To date.');
+    choose({ start: customStart, end: customEnd });
+  }
 
   const totals = data?.totals || {};
   const before = data?.previousTotals || {};
@@ -242,23 +278,26 @@ export default function WebsiteAnalytics({ apiUrl }) {
     <div className="space-y-6 animate-fadeIn">
       {/* Range + live visitors */}
       <div className="bg-white/80 p-4 rounded-2xl border border-gray-100 flex flex-wrap items-center justify-between gap-4 shadow-sm">
-        <div className="flex bg-gray-100 p-1 rounded-full">
+        <div className="flex flex-wrap bg-gray-100 p-1 rounded-2xl sm:rounded-full gap-1">
           {RANGES.map((r) => (
             <button
               key={r.days}
-              onClick={() => {
-                if (r.days === days) return;
-                setLoading(true);
-                setError('');
-                setDays(r.days);
-              }}
+              onClick={() => { setShowCustom(false); choose({ days: r.days }); }}
               className={`text-xs font-black uppercase tracking-wider px-4 py-2 rounded-full transition-all ${
-                days === r.days ? 'bg-white text-emerald-700 shadow' : 'text-gray-500 hover:text-gray-800'
+                selection.days === r.days && !showCustom ? 'bg-white text-emerald-700 shadow' : 'text-gray-500 hover:text-gray-800'
               }`}
             >
-              Last {r.label}
+              {r.label}
             </button>
           ))}
+          <button
+            onClick={() => setShowCustom(true)}
+            className={`text-xs font-black uppercase tracking-wider px-4 py-2 rounded-full transition-all ${
+              showCustom || !selection.days ? 'bg-white text-emerald-700 shadow' : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Custom
+          </button>
         </div>
         <div className="flex items-center gap-4 text-sm">
           {data?.liveVisitors !== null && data?.liveVisitors !== undefined && (
@@ -272,6 +311,42 @@ export default function WebsiteAnalytics({ apiUrl }) {
           )}
         </div>
       </div>
+
+      {showCustom && (
+        <form onSubmit={applyCustom} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-wrap items-end gap-4">
+          <label className="text-xs font-black uppercase tracking-wider text-gray-500">
+            From
+            <input
+              type="date"
+              value={customStart}
+              max={customEnd || todayIso()}
+              onChange={(e) => setCustomStart(e.target.value)}
+              className="block mt-1 border border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold text-gray-800 normal-case tracking-normal"
+            />
+          </label>
+          <label className="text-xs font-black uppercase tracking-wider text-gray-500">
+            To
+            <input
+              type="date"
+              value={customEnd}
+              min={customStart}
+              max={todayIso()}
+              onChange={(e) => setCustomEnd(e.target.value)}
+              className="block mt-1 border border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold text-gray-800 normal-case tracking-normal"
+            />
+          </label>
+          <button type="submit" className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full">
+            Show
+          </button>
+        </form>
+      )}
+
+      {data?.configured && data.start && (
+        <p className="text-sm text-gray-600 px-1">
+          Showing <strong>{rangeText(data.start, data.end)}</strong>
+          <span className="text-gray-400"> · compared with {rangeText(data.previousStart, data.previousEnd)}</span>
+        </p>
+      )}
 
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 text-sm">{error}</div>
@@ -288,8 +363,11 @@ export default function WebsiteAnalytics({ apiUrl }) {
             <Kpi icon={Clock} label="Avg. visit" value={duration(totals.averageSessionDuration)} now={totals.averageSessionDuration} before={before.averageSessionDuration} format={duration} hint="Average time spent per visit" />
           </div>
 
-          <Card title="Visitors per day" subtitle="Hover the chart to see each day">
-            <DailyChart daily={data.daily} />
+          <Card
+            title={data.timeline.unit === 'hour' ? 'Visitors per hour' : 'Visitors per day'}
+            subtitle={data.timeline.unit === 'hour' ? 'Hover the chart to see each hour (India time)' : 'Hover the chart to see each day'}
+          >
+            <TimelineChart timeline={data.timeline} />
           </Card>
 
           <div className="grid lg:grid-cols-2 gap-6">

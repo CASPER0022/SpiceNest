@@ -13,6 +13,7 @@ const SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const API = 'https://analyticsdata.googleapis.com/v1beta';
 const REPORT_CACHE_MS = 15 * 60 * 1000; // GA data is only a few minutes fresh anyway; keeps API quota low
+const TODAY_CACHE_MS = 5 * 60 * 1000;     // ranges that include today
 
 function credentials() {
   const propertyId = String(process.env.GA_PROPERTY_ID || '').replace(/^properties\//, '').trim();
@@ -97,23 +98,34 @@ const TOTAL_METRICS = ['activeUsers', 'newUsers', 'sessions', 'screenPageViews',
 const FUNNEL_EVENTS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
 
 const cache = new Map();
+const MAX_CACHED_RANGES = 40;
 
-// Everything the dashboard's Website tab shows, for the last `days` days (today included)
-export async function getWebsiteReport(days) {
+// Dates are 'YYYY-MM-DD' in the shop's time zone (IST), the same as the GA4 property reports in
+const DAY_MS = 86400000;
+export const todayIst = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+export const daysBetween = (start, end) => Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY_MS) + 1;
+
+// Everything the dashboard's Google Analytics tab shows, from `start` to `end` (both included).
+// It is compared with the period of the same length just before it. A single day is shown per hour.
+export async function getWebsiteReport(start, end) {
   const creds = credentials();
   if (!creds) return { configured: false };
 
-  const cached = cache.get(days);
+  const key = `${start}_${end}`;
+  const cached = cache.get(key);
   if (cached && cached.expires > Date.now()) return cached.data;
 
-  const current = { startDate: `${days - 1}daysAgo`, endDate: 'today' };
-  const previous = { startDate: `${2 * days - 1}daysAgo`, endDate: `${days}daysAgo` };
+  const days = daysBetween(start, end);
+  const hourly = days === 1;
+  const current = { startDate: start, endDate: end };
+  const previous = { startDate: addDays(start, -days), endDate: addDays(start, -1) };
   const range = [current];
 
-  const [totalsNow, totalsBefore, daily, channels, sources, funnel, products, pages, cities, devices, live] = await Promise.all([
+  const [totalsNow, totalsBefore, timeline, channels, sources, funnel, products, pages, cities, devices, live] = await Promise.all([
     runReport(creds, { metrics: TOTAL_METRICS, dateRanges: [current] }),
     runReport(creds, { metrics: TOTAL_METRICS, dateRanges: [previous] }),
-    runReport(creds, { dimensions: ['date'], metrics: ['activeUsers', 'sessions'], dateRanges: range }),
+    runReport(creds, { dimensions: [hourly ? 'hour' : 'date'], metrics: ['activeUsers', 'sessions'], dateRanges: range }),
     runReport(creds, { dimensions: ['sessionDefaultChannelGroup'], metrics: ['sessions', 'ecommercePurchases'], dateRanges: range, orderBy: 'sessions', limit: 8 }),
     runReport(creds, { dimensions: ['sessionSource'], metrics: ['sessions', 'ecommercePurchases'], dateRanges: range, orderBy: 'sessions', limit: 10 }),
     runReport(creds, {
@@ -134,13 +146,17 @@ export async function getWebsiteReport(days) {
 
   const data = {
     configured: true,
+    start,
+    end,
     days,
+    previousStart: previous.startDate,
+    previousEnd: previous.endDate,
     generatedAt: new Date().toISOString(),
     liveVisitors: live,
     totals: totalsNow[0] || emptyTotals,
     previousTotals: totalsBefore[0] || emptyTotals,
-    // GA dates are YYYYMMDD; days with no visits are missing, so fill them in
-    daily: fillDays(daily, days),
+    // One point per hour (single day) or per day; GA leaves out empty ones, so they are filled with 0
+    timeline: { unit: hourly ? 'hour' : 'day', points: hourly ? fillHours(timeline, end) : fillDays(timeline, start, days) },
     channels,
     sources,
     funnel: FUNNEL_EVENTS.map((event) => ({ event, users: funnelByEvent[event]?.totalUsers || 0, count: funnelByEvent[event]?.eventCount || 0 })),
@@ -149,20 +165,32 @@ export async function getWebsiteReport(days) {
     cities,
     devices
   };
-  cache.set(days, { data, expires: Date.now() + REPORT_CACHE_MS });
+
+  // Ranges that include today keep changing, so they are refreshed sooner
+  if (cache.size >= MAX_CACHED_RANGES) cache.delete(cache.keys().next().value);
+  cache.set(key, { data, expires: Date.now() + (end === todayIst() ? TODAY_CACHE_MS : REPORT_CACHE_MS) });
   return data;
 }
 
-function fillDays(rows, days) {
+function fillDays(rows, start, days) {
   const byDate = new Map(rows.map((row) => [row.date, row]));
   const out = [];
-  // GA reports in the property's time zone; IST for this shop
-  const todayIst = new Date(Date.now() + 5.5 * 3600 * 1000);
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(todayIst.getTime() - i * 86400000);
-    const key = d.toISOString().slice(0, 10).replace(/-/g, '');
-    const row = byDate.get(key);
-    out.push({ date: `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6)}`, activeUsers: row?.activeUsers || 0, sessions: row?.sessions || 0 });
+  for (let i = 0; i < days; i++) {
+    const date = addDays(start, i);
+    const row = byDate.get(date.replace(/-/g, '')); // GA dates are YYYYMMDD
+    out.push({ key: date, activeUsers: row?.activeUsers || 0, sessions: row?.sessions || 0 });
+  }
+  return out;
+}
+
+function fillHours(rows, date) {
+  const byHour = new Map(rows.map((row) => [Number(row.hour), row]));
+  // For today, stop at the current hour instead of showing empty hours still to come
+  const lastHour = date === todayIst() ? new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours() : 23;
+  const out = [];
+  for (let hour = 0; hour <= lastHour; hour++) {
+    const row = byHour.get(hour);
+    out.push({ key: hour, activeUsers: row?.activeUsers || 0, sessions: row?.sessions || 0 });
   }
   return out;
 }
