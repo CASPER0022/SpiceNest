@@ -9,6 +9,7 @@
 import express from 'express';
 import prisma from '../db.js';
 import { FRONTEND_URL } from '../config.js';
+import { getProductsVersion } from '../utils/cache.js';
 import { WEIGHT_OPTIONS, getUnitPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, MIN_PACK_KG } from '../utils/pricing.js';
 
 const router = express.Router();
@@ -186,19 +187,19 @@ function buildCsv(items) {
 }
 
 // Feeds are fetched by Google / Meta a few times a day; a short cache keeps that cheap.
-// Product edits show up in the feed within FEED_CACHE_MS.
+// Any product edit (or stock change) rebuilds them on the next fetch.
 const cache = new Map();
 function serveFeed(format, contentType, build) {
   return async (req, res) => {
     try {
       let entry = cache.get(format);
-      if (!entry || entry.expires < Date.now()) {
-        entry = { body: build(await loadFeedItems()), builtAt: new Date(), expires: Date.now() + FEED_CACHE_MS };
+      if (!entry || entry.expires < Date.now() || entry.version !== getProductsVersion()) {
+        entry = { version: getProductsVersion(), body: build(await loadFeedItems()), builtAt: new Date(), expires: Date.now() + FEED_CACHE_MS };
         cache.set(format, entry);
       }
       res.set('Content-Type', contentType);
       res.set('Last-Modified', entry.builtAt.toUTCString());
-      res.set('Cache-Control', `public, max-age=${FEED_CACHE_MS / 1000}`);
+      res.set('Cache-Control', 'no-cache'); // always ask us, so a product edit shows up at once
       res.send(entry.body);
     } catch (error) {
       console.error(`Product feed (${format}) error:`, error);
@@ -264,12 +265,12 @@ async function buildSitemap() {
 router.get('/sitemap.xml', async (req, res) => {
   try {
     let entry = cache.get('sitemap');
-    if (!entry || entry.expires < Date.now()) {
-      entry = { body: await buildSitemap(), builtAt: new Date(), expires: Date.now() + FEED_CACHE_MS };
+    if (!entry || entry.expires < Date.now() || entry.version !== getProductsVersion()) {
+      entry = { version: getProductsVersion(), body: await buildSitemap(), builtAt: new Date(), expires: Date.now() + FEED_CACHE_MS };
       cache.set('sitemap', entry);
     }
     res.set('Content-Type', 'application/xml; charset=utf-8');
-    res.set('Cache-Control', `public, max-age=${FEED_CACHE_MS / 1000}`);
+    res.set('Cache-Control', 'no-cache'); // always ask us, so a product edit shows up at once
     res.send(entry.body);
   } catch (error) {
     console.error('Sitemap error:', error);

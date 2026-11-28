@@ -39,7 +39,19 @@ export class MemoryCache {
   }
 }
 
-export const productCache = new MemoryCache(5 * 60 * 1000);
+// Goes up every time the product list is cleared (any product added, edited, deleted or its stock
+// changed), so other caches built from products (the shopping feeds, the sitemap) know they are stale.
+let productsVersion = 0;
+export const getProductsVersion = () => productsVersion;
+
+class ProductCache extends MemoryCache {
+  delete(key) {
+    if (key === 'all_products') productsVersion++;
+    super.delete(key);
+  }
+}
+
+export const productCache = new ProductCache(5 * 60 * 1000);
 export const farmerCache = new MemoryCache(5 * 60 * 1000);
 
 // Drops the cached product list and the given products, after their stock changed
