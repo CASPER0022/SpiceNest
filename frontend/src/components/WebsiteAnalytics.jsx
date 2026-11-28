@@ -2,11 +2,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Users, UserPlus, Eye, ShoppingBag, Percent, Clock, Radio, RefreshCw, AlertTriangle } from 'lucide-react';
 
+// Quick ranges. "days" = the last N days up to today; Yesterday is sent as a one-day custom range.
 const RANGES = [
-  { days: 1, label: 'Today' },
-  { days: 7, label: 'Last 7 days' },
-  { days: 28, label: 'Last 28 days' },
-  { days: 90, label: 'Last 90 days' }
+  { id: 'today', label: 'Today', days: 1 },
+  { id: 'yesterday', label: 'Yesterday', yesterday: true },
+  { id: '7', label: 'Last 7 days', days: 7 },
+  { id: '28', label: 'Last 28 days', days: 28 },
+  { id: '90', label: 'Last 90 days', days: 90 }
 ];
 
 const FUNNEL_LABELS = {
@@ -30,6 +32,16 @@ const longDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN'
 const hourLabel = (hour) => `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
 // Today's date in India, as YYYY-MM-DD (the date picker's format)
 const todayIso = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+const yesterdayIso = () => new Date(Date.now() + 5.5 * 3600 * 1000 - 86400000).toISOString().slice(0, 10);
+
+// The selection a quick-range button stands for
+function presetSelection(range) {
+  if (range.yesterday) {
+    const day = yesterdayIso();
+    return { preset: range.id, start: day, end: day };
+  }
+  return { preset: range.id, days: range.days };
+}
 const rangeText = (start, end) => (start === end ? longDate(start) : `${shortDate(start)} – ${longDate(end)}`);
 
 function Card({ title, subtitle, children, className = '' }) {
@@ -224,8 +236,8 @@ function SetupSteps() {
 }
 
 export default function WebsiteAnalytics({ apiUrl }) {
-  // A preset ({ days }) or a custom range ({ start, end })
-  const [selection, setSelection] = useState({ days: 28 });
+  // A quick range ({ preset, days } or { preset, start, end }) or a custom range ({ start, end })
+  const [selection, setSelection] = useState(() => presetSelection(RANGES.find((r) => r.id === '28')));
   const [showCustom, setShowCustom] = useState(false);
   const [customStart, setCustomStart] = useState(() => todayIso());
   const [customEnd, setCustomEnd] = useState(() => todayIso());
@@ -253,7 +265,8 @@ export default function WebsiteAnalytics({ apiUrl }) {
   }, [apiUrl, selection]);
 
   function choose(next) {
-    const same = next.days ? next.days === selection.days : next.start === selection.start && next.end === selection.end;
+    const same = next.preset === selection.preset && next.days === selection.days
+      && next.start === selection.start && next.end === selection.end;
     if (same) return;
     setLoading(true);
     setError('');
@@ -281,10 +294,10 @@ export default function WebsiteAnalytics({ apiUrl }) {
         <div className="flex flex-wrap bg-gray-100 p-1 rounded-2xl sm:rounded-full gap-1">
           {RANGES.map((r) => (
             <button
-              key={r.days}
-              onClick={() => { setShowCustom(false); choose({ days: r.days }); }}
+              key={r.id}
+              onClick={() => { setShowCustom(false); choose(presetSelection(r)); }}
               className={`text-xs font-black uppercase tracking-wider px-4 py-2 rounded-full transition-all ${
-                selection.days === r.days && !showCustom ? 'bg-white text-emerald-700 shadow' : 'text-gray-500 hover:text-gray-800'
+                selection.preset === r.id && !showCustom ? 'bg-white text-emerald-700 shadow' : 'text-gray-500 hover:text-gray-800'
               }`}
             >
               {r.label}
@@ -293,7 +306,7 @@ export default function WebsiteAnalytics({ apiUrl }) {
           <button
             onClick={() => setShowCustom(true)}
             className={`text-xs font-black uppercase tracking-wider px-4 py-2 rounded-full transition-all ${
-              showCustom || !selection.days ? 'bg-white text-emerald-700 shadow' : 'text-gray-500 hover:text-gray-800'
+              showCustom || !selection.preset ? 'bg-white text-emerald-700 shadow' : 'text-gray-500 hover:text-gray-800'
             }`}
           >
             Custom
