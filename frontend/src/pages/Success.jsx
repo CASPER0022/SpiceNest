@@ -3,6 +3,7 @@ import { useCart } from '../context/CartContext';
 import { CheckCircle, Package, MapPin, Calendar, Loader2, AlertCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { trackPurchase } from '../utils/analytics';
+import usePageMeta from '../utils/usePageMeta';
 
 // Product photo for the order summary, or a package icon when there is none / it fails to load
 function ItemImage({ src, alt }) {
@@ -18,6 +19,7 @@ function ItemImage({ src, alt }) {
 }
 
 export default function Success() {
+  usePageMeta('Order placed', undefined, { noindex: true });
   const { clearCart } = useCart();
   const location = useLocation();
   const [searchParams] = useSearchParams();

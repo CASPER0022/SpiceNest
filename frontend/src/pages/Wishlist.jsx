@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom';
 import { Heart, Trash2 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import { useWishlist } from '../context/WishlistContext';
+import usePageMeta from '../utils/usePageMeta';
 
 export default function Wishlist() {
+  usePageMeta('Wishlist', undefined, { noindex: true });
   const { wishlistItems, clearWishlist, loading } = useWishlist();
 
   if (loading) {

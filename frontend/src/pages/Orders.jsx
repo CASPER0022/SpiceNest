@@ -3,8 +3,10 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Package, Calendar, CreditCard, ChevronDown, ChevronUp, MapPin, Truck, ExternalLink, ArrowRight, ShieldCheck, Box } from 'lucide-react';
 import toast from 'react-hot-toast';
+import usePageMeta from '../utils/usePageMeta';
 
 export default function Orders() {
+  usePageMeta('My orders', undefined, { noindex: true });
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);

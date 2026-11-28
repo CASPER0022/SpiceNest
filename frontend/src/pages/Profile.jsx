@@ -7,6 +7,7 @@ import AddressForm from '../components/AddressForm';
 import { addressError } from '../utils/address';
 import { matchIndianState } from '../utils/indianStates';
 import { normalizeIndianMobile } from '../utils/phone';
+import usePageMeta from '../utils/usePageMeta';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const EMPTY_ADDRESS = { fullName: '', mobileNumber: '', email: '', pincode: '', houseNo: '', area: '', landmark: '', city: '', state: '' };
@@ -31,6 +32,7 @@ function savedAddressFields(user) {
 }
 
 export default function Profile() {
+  usePageMeta('My profile', undefined, { noindex: true });
   const { user, loading: authLoading, logout, updateAddress } = useAuth();
   const navigate = useNavigate();
   // Address being edited in the Shipping Details card (null when not editing)

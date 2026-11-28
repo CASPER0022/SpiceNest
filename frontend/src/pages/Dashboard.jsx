@@ -13,6 +13,7 @@ import ReviewManager from '../components/ReviewManager';
 import OrderBreakdown from '../components/OrderBreakdown';
 import OrderHistory from '../components/OrderHistory';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
+import usePageMeta from '../utils/usePageMeta';
 
 // Date periods shared by Sales Analytics and the Order Registry
 const DATE_PERIODS = ['Today', 'Last 7 days', 'This month', 'Last month', 'Year', 'Custom'];
@@ -228,6 +229,7 @@ const parseWeightToKg = (weightStr) => {
 };
 
 export default function Dashboard() {
+  usePageMeta('Admin dashboard', undefined, { noindex: true });
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import usePageMeta from '../utils/usePageMeta';
 
 export default function VerifyEmail() {
+  usePageMeta('Verify email', undefined, { noindex: true });
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const [status, setStatus] = useState(token ? 'loading' : 'error'); // loading | success | error

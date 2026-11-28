@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import usePageMeta from '../utils/usePageMeta';
 
 export default function Signup() {
+  usePageMeta('Sign up', 'Create your Idukki Origins account to check out faster and follow your orders.');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

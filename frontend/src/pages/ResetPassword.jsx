@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Lock, ArrowLeft, Loader2, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import usePageMeta from '../utils/usePageMeta';
 
 export default function ResetPassword() {
+  usePageMeta('Reset password', undefined, { noindex: true });
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const navigate = useNavigate();

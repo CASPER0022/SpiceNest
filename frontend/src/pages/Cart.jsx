@@ -8,6 +8,7 @@ import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES, matchIndianState } from '../utils/indianStates';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
+import usePageMeta from '../utils/usePageMeta';
 
 const loadRazorpayScript = () => {
   return new Promise((resolve) => {
@@ -49,6 +50,7 @@ function savedAddressState(user) {
 }
 
 export default function Cart() {
+  usePageMeta('Cart', undefined, { noindex: true });
   const { cartItems, updateQuantity, removeFromCart, cartTotal, clearCart } = useCart();
   const { user, updateAddress } = useAuth();
   const navigate = useNavigate();

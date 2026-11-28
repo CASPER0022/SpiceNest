@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Search, Calendar, MapPin, Loader2, AlertCircle, Phone, Mail, Truck, ShoppingBag, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import usePageMeta from '../utils/usePageMeta';
 
 const statusTimeline = [
   { status: 'PAID', label: 'Order Paid', desc: 'Transaction approved. Spices reserved from local farm inventory.' },
@@ -19,6 +20,7 @@ const authHeaders = () => {
 };
 
 export default function TrackOrder() {
+  usePageMeta('Track your order', 'Follow your Idukki Origins spice order: enter your order number to see its status, courier and tracking number.');
   const { user } = useAuth();
 
   // Opened from the tracking link in the confirmation email: /track-order?id=123&token=...
