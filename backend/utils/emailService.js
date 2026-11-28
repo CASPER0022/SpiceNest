@@ -26,25 +26,6 @@ const absoluteImageUrl = (path) => {
   return `${encodeURI(`${PUBLIC_SITE_URL}/${String(path).replace(/^\/+/, '')}`)}?v=${version}`;
 };
 
-// 48px product photo for email item lists, or a leaf badge when the product has none
-const itemImageHtml = (item) => {
-  const url = absoluteImageUrl(item.productImage || item.product?.images?.[0]);
-  if (!url) {
-    return '<div style="width: 48px; height: 48px; border-radius: 8px; background: #ecfdf5; text-align: center; line-height: 48px; font-size: 22px;">🌿</div>';
-  }
-  return `<img src="${escapeHtml(url)}" width="48" height="48" alt="" style="display: block; width: 48px; height: 48px; object-fit: cover; border-radius: 8px; border: 1px solid #eee;">`;
-};
-
-// Item cell used by every order email: photo (or leaf badge), product name and a weight tag
-const itemCellHtml = (item) => `
-          <table role="presentation" style="border-collapse: collapse;"><tr>
-            <td style="padding: 0 12px 0 0; vertical-align: middle;">${itemImageHtml(item)}</td>
-            <td style="padding: 0; vertical-align: middle;">
-              <strong>${escapeHtml(item.productName || item.product?.name || 'Product')}</strong><br>
-              <span style="display: inline-block; margin-top: 3px; font-size: 12px; font-weight: bold; color: #047857; background: #ecfdf5; padding: 1px 6px; border-radius: 4px;">${escapeHtml(item.weight)}</span>
-            </td>
-          </tr></table>`;
-
 // Escaped address field, or '' when missing (so it never renders as "undefined")
 const addr = (address, field) => escapeHtml(address && address[field] ? address[field] : '');
 
@@ -65,6 +46,16 @@ const BRAND = {
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "Arial, Helvetica, sans-serif";
 const rupeesText = (n) => `&#8377;${(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// Order number, date and total on the green header. Each column is top-aligned and its value
+// never wraps, so the three stay apart and level on narrow phone screens.
+const summaryCell = (label, value, align = 'left') => `
+            <td style="vertical-align:top;text-align:${align};padding:0 ${align === 'right' ? '0' : '14px'} 0 0;font-family:${SANS};font-size:11px;letter-spacing:1px;color:#d9e8d4;">${label}<div style="margin-top:3px;font-size:16px;font-weight:bold;letter-spacing:0;color:#ffffff;white-space:nowrap;">${value}</div></td>`;
+const orderSummaryRow = (order, dateLabel) => {
+  const date = new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>${summaryCell('ORDER', `#${escapeHtml(order.id)}`)}${summaryCell(dateLabel, escapeHtml(date))}${summaryCell('TOTAL PAID', rupeesText(order.totalAmount), 'right')}
+          </tr></table>`;
+};
 
 // One item row: photo, name, weight, "Grown by <farmer>" when known, quantity and line total
 const confirmationItemRow = (item) => {
@@ -100,7 +91,6 @@ const journeyStep = (number, title, text) => `
  */
 export function orderConfirmationHtml(order, { buyerName = '', address = {}, includeBuyerDetails = false, trackingUrl = '', invoiceName = '' } = {}) {
   const firstName = escapeHtml(String(buyerName || '').trim().split(/\s+/)[0] || '');
-  const orderDate = new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   const logo = absoluteImageUrl('/images/logo.jpg');
 
   return `<!doctype html>
@@ -132,11 +122,7 @@ export function orderConfirmationHtml(order, { buyerName = '', address = {}, inc
           </div>
         </td></tr>
         <tr><td style="padding:16px 32px 24px;background:${BRAND.green};">
-          <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
-            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;">ORDER<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">#${escapeHtml(order.id)}</span></td>
-            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;">DATE<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">${escapeHtml(orderDate)}</span></td>
-            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;text-align:right;">TOTAL PAID<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">${rupeesText(order.totalAmount)}</span></td>
-          </tr></table>
+          ${orderSummaryRow(order, 'DATE')}
         </td></tr>
 ${trackingUrl ? `
         <!-- Track -->
@@ -395,7 +381,6 @@ export async function sendPasswordResetEmail(to, name, resetUrl) {
  */
 export function customMessageHtml(order, { name = '', message = '', address = {} } = {}) {
   const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
-  const orderDate = new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   const logo = absoluteImageUrl('/images/logo.jpg');
   // Escape first, then keep the admin's line breaks
   const formattedMessage = escapeHtml(message).replace(/\r?\n/g, '<br>');
@@ -430,11 +415,7 @@ export function customMessageHtml(order, { name = '', message = '', address = {}
           </div>
         </td></tr>
         <tr><td style="padding:16px 32px 24px;background:${BRAND.green};">
-          <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
-            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;">ORDER<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">#${escapeHtml(order.id)}</span></td>
-            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;">PLACED ON<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">${escapeHtml(orderDate)}</span></td>
-            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;text-align:right;">TOTAL PAID<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">${rupeesText(order.totalAmount)}</span></td>
-          </tr></table>
+          ${orderSummaryRow(order, 'PLACED ON')}
         </td></tr>
 
         <!-- The message -->
@@ -527,6 +508,118 @@ export async function sendCustomAdminMessage(to, name, order, messageContent) {
   }
 }
 
+// One step of the parcel's progress in the shipping email: done steps are filled green
+const progressStep = (title, text, done) => `
+                <td style="width:33%;padding:0 6px;vertical-align:top;text-align:center;font-family:${SANS};">
+                  <div style="width:30px;height:30px;line-height:30px;margin:0 auto 8px;border-radius:15px;font-weight:bold;font-size:14px;${done
+                    ? `background:${BRAND.green};color:#ffffff;`
+                    : `background:${BRAND.paper};color:${BRAND.muted};border:2px solid ${BRAND.line};line-height:26px;width:26px;height:26px;`}">${done ? '&#10003;' : '3'}</div>
+                  <div style="font-family:${SERIF};font-size:14px;font-weight:bold;color:${done ? BRAND.ink : BRAND.muted};">${title}</div>
+                  <div style="margin-top:4px;font-size:12px;line-height:1.5;color:${BRAND.muted};">${text}</div>
+                </td>`;
+
+/**
+ * HTML of the "your order has shipped" email (also used for previews). Farm-direct look.
+ * @param {object} order - Order with items (and items.product.farmer for "Grown by")
+ * @param {object} opts - { name, trackingNumber, trackingUrl, carrier: { name, numberLabel, url, help } }
+ */
+export function shippingUpdateHtml(order, { name = '', trackingNumber = '', trackingUrl = '', carrier } = {}) {
+  const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
+  const logo = absoluteImageUrl('/images/logo.jpg');
+  const carrierName = escapeHtml(carrier.name);
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Your Idukki Origins order #${escapeHtml(order.id)} has shipped</title>
+</head>
+<body style="margin:0;padding:0;background:${BRAND.cream};">
+  <div style="display:none;max-height:0;overflow:hidden;">Your spices have left Idukki with ${carrierName}. Tracking number ${escapeHtml(trackingNumber)}.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.cream};">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${BRAND.paper};border:1px solid ${BRAND.line};border-radius:16px;overflow:hidden;">
+
+        <!-- Logo -->
+        <tr><td align="center" style="padding:24px 24px 16px;">
+          <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct spices from the hills of Idukki, Kerala</div>
+        </td></tr>
+
+        <!-- Heading -->
+        <tr><td style="padding:28px 32px 26px;background:${BRAND.green};">
+          <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">Your spices are on their way</div>
+          <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
+            Hi${firstName ? ` ${firstName}` : ''}, your order <strong style="color:#ffffff;">#${escapeHtml(order.id)}</strong> has been packed by hand
+            in Idukki and handed over to <strong style="color:#ffffff;">${carrierName}</strong>.
+          </div>
+        </td></tr>
+
+        <!-- Tracking -->
+        <tr><td style="padding:28px 32px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.greenSoft};border-radius:14px;">
+            <tr><td align="center" style="padding:24px 20px;font-family:${SANS};">
+              <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:bold;color:${BRAND.earth};">${carrierName} ${escapeHtml(carrier.numberLabel)}</div>
+              <div style="margin:10px 0 18px;font-family:'Courier New',Courier,monospace;font-size:26px;font-weight:bold;letter-spacing:3px;color:${BRAND.ink};">${escapeHtml(trackingNumber)}</div>
+              <a href="${escapeHtml(carrier.url)}" style="display:inline-block;background:${BRAND.earth};color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 30px;border-radius:30px;">Track on ${carrierName}</a>
+              <div style="margin-top:12px;font-size:12px;line-height:1.6;color:${BRAND.muted};">${escapeHtml(carrier.help)} Tracking usually starts within 24 hours of booking.</div>
+            </td></tr>
+          </table>
+        </td></tr>
+
+        <!-- Progress -->
+        <tr><td style="padding:28px 26px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            ${progressStep('Packed', 'Hand-packed in small batches in Idukki.', true)}
+            ${progressStep('Shipped', `Now with ${carrierName}.`, true)}
+            ${progressStep('Delivered', 'Usually 1 to 10 days, depending on your PIN code.', false)}
+          </tr></table>
+        </td></tr>
+
+        <!-- Items -->
+        <tr><td style="padding:28px 32px 8px;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">In your parcel</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
+            ${order.items.map(confirmationItemRow).join('')}
+          </table>
+        </td></tr>
+${trackingUrl ? `
+        <tr><td align="center" style="padding:20px 32px 0;">
+          <a href="${escapeHtml(trackingUrl)}" style="display:inline-block;border:2px solid ${BRAND.green};color:${BRAND.green};text-decoration:none;font-family:${SANS};font-weight:bold;font-size:14px;padding:10px 24px;border-radius:30px;">View your order status</a>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;color:${BRAND.muted};">Keep this link private: it shows your delivery details.</div>
+        </td></tr>` : ''}
+
+        <!-- When it arrives -->
+        <tr><td style="padding:26px 32px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="border-left:3px solid ${BRAND.earth};padding:4px 0 4px 14px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.ink};">
+              <strong style="font-family:${SERIF};font-size:14px;">When your parcel arrives:</strong>
+              check the pouches, then keep your spices in an airtight jar away from light and heat.
+              If anything is damaged, send us a photo within 7 days and we will make it right.
+            </td>
+          </tr></table>
+        </td></tr>
+
+        <!-- Help + footer -->
+        <tr><td style="padding:28px 32px 0;">
+          <div style="border-top:1px solid ${BRAND.line};"></div>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 32px 28px;font-family:${SANS};font-size:13px;line-height:1.7;color:${BRAND.muted};">
+          Questions about your delivery? Just reply to this email,<br>
+          or WhatsApp us at <a href="https://wa.me/918129074658" style="color:${BRAND.green};font-weight:bold;text-decoration:none;">+91 81290 74658</a>.
+          <div style="margin-top:16px;font-family:${SERIF};font-size:15px;color:${BRAND.green};">Idukki Origins</div>
+          <div style="font-size:11px;color:${BRAND.muted};">Kanjikuzhy, Idukki, Kerala 685606 &middot; <a href="${escapeHtml(PUBLIC_SITE_URL)}" style="color:${BRAND.muted};">idukkiorigins.com</a></div>
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
 /**
  * Tells the customer their parcel has been booked with the courier, with the tracking number.
  * @param {string} to - recipient (verified account email, or the guest's checkout email)
@@ -544,54 +637,10 @@ export async function sendShippingUpdate(to, name, order, trackingNumber, tracki
     }
 
     const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
-    const safeName = escapeHtml(name || 'Valued Customer');
-    const safeNumber = escapeHtml(trackingNumber);
-
-    const itemsHtml = order.items.map(item => `
-      <tr>
-        <td style="padding: 8px 10px; border-bottom: 1px solid #eee;">${itemCellHtml(item)}</td>
-        <td style="padding: 8px 10px; border-bottom: 1px solid #eee; text-align: right;">× ${escapeHtml(item.quantity)}</td>
-      </tr>
-    `).join('');
-
-    const htmlContent = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
-          <h1 style="color: #059669; text-align: center;">Your order is on its way! 📦</h1>
-          <p>Hi ${safeName},</p>
-          <p>Good news! Your order <strong>#${order.id}</strong> has been packed and handed over to <strong>${escapeHtml(carrier.name)}</strong>.</p>
-
-          <div style="background: #ecfdf5; border: 1px solid #a7f3d0; padding: 20px; border-radius: 10px; margin: 25px 0; text-align: center;">
-            <p style="margin: 0; font-size: 12px; color: #047857; text-transform: uppercase; letter-spacing: 1px; font-weight: bold;">${escapeHtml(carrier.name)} ${escapeHtml(carrier.numberLabel)}</p>
-            <p style="margin: 8px 0 14px 0; font-size: 24px; font-weight: bold; letter-spacing: 2px; color: #111827;">${safeNumber}</p>
-            <a href="${escapeHtml(carrier.url)}" style="background: #059669; color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 8px; font-weight: bold; display: inline-block;">Track on ${escapeHtml(carrier.name)}</a>
-            <p style="margin: 12px 0 0 0; font-size: 12px; color: #6b7280;">${escapeHtml(carrier.help)} Tracking usually starts within 24 hours of booking.</p>
-          </div>
-
-          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-            <thead>
-              <tr style="background: #f3f4f6;">
-                <th style="padding: 8px 10px; text-align: left;">Item</th>
-                <th style="padding: 8px 10px; text-align: right;">Qty</th>
-              </tr>
-            </thead>
-            <tbody>${itemsHtml}</tbody>
-          </table>
-${trackingUrl ? `
-          <p style="text-align: center; margin: 25px 0;">
-            <a href="${escapeHtml(trackingUrl)}" style="color: #059669; font-weight: bold;">View your order status</a>
-          </p>` : ''}
-
-          <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;">
-          <p style="font-size: 12px; color: #999; text-align: center;">
-            Thanks for choosing Idukki Origins!<br>
-            Questions? Just reply to this email.
-          </p>
-        </div>
-    `;
 
     const response = await client.transactionalEmails.sendTransacEmail({
       subject: `Shipped! Your Idukki Origins order #${order.id} is on its way`,
-      htmlContent,
+      htmlContent: shippingUpdateHtml(order, { name, trackingNumber, trackingUrl, carrier }),
       sender: { name: "Idukki Origins", email: SENDER_EMAIL },
       to: [{ email: to, name: name || "Valued Customer" }],
       replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }
