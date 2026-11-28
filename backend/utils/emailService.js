@@ -388,10 +388,111 @@ export async function sendPasswordResetEmail(to, name, resetUrl) {
 }
 
 /**
- * Sends a custom admin message to the customer using Brevo API.
+ * HTML of the email an admin writes to a customer about an order (also used for previews).
+ * Same farm-direct look as the order confirmation.
+ * @param {object} order - Prisma order with items (and items.product.farmer for "Grown by")
+ * @param {object} opts - { name, message, address }
+ */
+export function customMessageHtml(order, { name = '', message = '', address = {} } = {}) {
+  const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
+  const orderDate = new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  const logo = absoluteImageUrl('/images/logo.jpg');
+  // Escape first, then keep the admin's line breaks
+  const formattedMessage = escapeHtml(message).replace(/\r?\n/g, '<br>');
+  const preview = String(message).replace(/\s+/g, ' ').trim().slice(0, 120);
+  const hasAddress = address && (address.houseNo || address.city || address.pincode);
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>A message about your Idukki Origins order #${escapeHtml(order.id)}</title>
+</head>
+<body style="margin:0;padding:0;background:${BRAND.cream};">
+  <div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(preview)}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.cream};">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${BRAND.paper};border:1px solid ${BRAND.line};border-radius:16px;overflow:hidden;">
+
+        <!-- Logo -->
+        <tr><td align="center" style="padding:24px 24px 16px;">
+          <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct spices from the hills of Idukki, Kerala</div>
+        </td></tr>
+
+        <!-- Heading -->
+        <tr><td style="padding:28px 32px 8px;background:${BRAND.green};">
+          <div style="font-family:${SERIF};font-size:26px;line-height:1.25;color:#ffffff;">A message about your order</div>
+          <div style="margin-top:8px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
+            Hi${firstName ? ` ${firstName}` : ''}, we have an update for you from the farm in Idukki.
+          </div>
+        </td></tr>
+        <tr><td style="padding:16px 32px 24px;background:${BRAND.green};">
+          <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;">ORDER<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">#${escapeHtml(order.id)}</span></td>
+            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;">PLACED ON<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">${escapeHtml(orderDate)}</span></td>
+            <td style="font-family:${SANS};font-size:12px;color:#d9e8d4;text-align:right;">TOTAL PAID<br><span style="font-size:16px;font-weight:bold;color:#ffffff;">${rupeesText(order.totalAmount)}</span></td>
+          </tr></table>
+        </td></tr>
+
+        <!-- The message -->
+        <tr><td style="padding:28px 32px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.greenSoft};border-radius:14px;"><tr>
+            <td style="border-left:4px solid ${BRAND.earth};border-radius:14px;padding:20px 22px;">
+              <div style="font-family:${SANS};font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:${BRAND.earth};font-weight:bold;">From the Idukki Origins team</div>
+              <div style="margin-top:10px;font-family:${SANS};font-size:16px;line-height:1.7;color:${BRAND.ink};">${formattedMessage}</div>
+            </td>
+          </tr></table>
+        </td></tr>
+
+        <!-- Items -->
+        <tr><td style="padding:28px 32px 8px;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">Your order</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
+            ${order.items.map(confirmationItemRow).join('')}
+            <tr>
+              <td colspan="2" style="padding:14px 0 0;font-family:${SANS};font-size:14px;color:${BRAND.muted};">Total paid (incl. all taxes and shipping)</td>
+              <td style="padding:14px 0 0;text-align:right;font-family:${SERIF};font-size:18px;font-weight:bold;color:${BRAND.green};white-space:nowrap;">${rupeesText(order.totalAmount)}</td>
+            </tr>
+          </table>
+        </td></tr>
+${hasAddress ? `
+        <!-- Address -->
+        <tr><td style="padding:24px 32px 4px;font-family:${SANS};">
+          <div style="font-family:${SERIF};font-size:16px;color:${BRAND.ink};">Delivering to</div>
+          <div style="margin-top:6px;font-size:13px;line-height:1.6;color:${BRAND.muted};">
+            ${addr(address, 'fullName') || escapeHtml(name)}<br>
+            ${addr(address, 'houseNo')}, ${addr(address, 'area')}<br>
+            ${addr(address, 'city')}, ${addr(address, 'state')} - ${addr(address, 'pincode')}<br>
+            Phone: ${addr(address, 'mobileNumber')}
+          </div>
+        </td></tr>` : ''}
+
+        <!-- Help + footer -->
+        <tr><td style="padding:28px 32px 0;">
+          <div style="border-top:1px solid ${BRAND.line};"></div>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 32px 28px;font-family:${SANS};font-size:13px;line-height:1.7;color:${BRAND.muted};">
+          Want to reply? Just answer this email,<br>
+          or WhatsApp us at <a href="https://wa.me/918129074658" style="color:${BRAND.green};font-weight:bold;text-decoration:none;">+91 81290 74658</a>.
+          <div style="margin-top:16px;font-family:${SERIF};font-size:15px;color:${BRAND.green};">Idukki Origins</div>
+          <div style="font-size:11px;color:${BRAND.muted};">Kanjikuzhy, Idukki, Kerala 685606 &middot; <a href="${escapeHtml(PUBLIC_SITE_URL)}" style="color:${BRAND.muted};">idukkiorigins.com</a></div>
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Sends a message written by an admin to the customer of an order.
  * @param {string} to - Customer's email address
  * @param {string} name - Customer's name
- * @param {object} order - The order context
+ * @param {object} order - The order object from Prisma (with items)
  * @param {string} messageContent - The message content written by the admin
  */
 export async function sendCustomAdminMessage(to, name, order, messageContent) {
@@ -403,80 +504,19 @@ export async function sendCustomAdminMessage(to, name, order, messageContent) {
 
     const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
 
-    // Parse address if it's a string
     let address = {};
     try {
       address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {});
     } catch (e) {
       console.error('Failed to parse order address:', e);
     }
-    const safeName = escapeHtml(name || 'Valued Customer');
-
-    // Escape first, then format newlines into HTML breaks
-    const formattedMessage = escapeHtml(messageContent).replace(/\n/g, '<br>');
-
-    const itemsHtml = order.items.map(item => `
-      <tr>
-        <td style="padding: 10px; border-bottom: 1px solid #eee;">${itemCellHtml(item)}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #eee;">${escapeHtml(item.quantity)}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">₹${item.price.toFixed(2)}</td>
-      </tr>
-    `).join('');
-
-    const htmlContent = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
-          <h1 style="color: #059669; text-align: center;">Message regarding Order #${order.id} 🌿</h1>
-          <p>Hi ${safeName},</p>
-          <p>We are writing to you with an update regarding your order <strong>#${order.id}</strong> placed on ${new Date(order.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}.</p>
-          
-          <div style="background: #f9fafb; padding: 25px; border-left: 4px solid #059669; border-radius: 8px; margin: 20px 0; font-size: 15px; color: #1f2937; line-height: 1.6;">
-            ${formattedMessage}
-          </div>
-
-          <div style="background: #f9fafb; padding: 20px; border-radius: 10px; margin: 25px 0 20px 0; border: 1px solid #f0f0f0;">
-            <h2 style="margin-top: 0; font-size: 16px; color: #059669; border-bottom: 1px solid #eee; padding-bottom: 8px;">Order Details</h2>
-            <p style="margin: 6px 0; font-size: 13px;"><strong>Order ID:</strong> #${order.id}</p>
-            <p style="margin: 6px 0; font-size: 13px;"><strong>Date:</strong> ${new Date(order.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}</p>
-            <p style="margin: 6px 0; font-size: 13px;"><strong>Total Paid:</strong> ₹${order.totalAmount.toFixed(2)}</p>
-          </div>
-
-          <table style="width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px;">
-            <thead>
-              <tr style="background: #f3f4f6;">
-                <th style="padding: 10px; text-align: left;">Item</th>
-                <th style="padding: 10px; text-align: left;">Qty</th>
-                <th style="padding: 10px; text-align: right;">Price</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${itemsHtml}
-            </tbody>
-          </table>
-
-          <div style="margin-top: 30px;">
-            <h2 style="font-size: 16px; color: #059669; border-bottom: 1px solid #eee; padding-bottom: 8px;">Shipping Address</h2>
-            <p style="color: #555; line-height: 1.6; font-size: 13px; margin-top: 8px;">
-              <strong>${escapeHtml(address.fullName || name)}</strong><br>
-              ${addr(address, 'houseNo')}, ${addr(address, 'area')}<br>
-              ${addr(address, 'city')}, ${addr(address, 'state')} - ${addr(address, 'pincode')}<br>
-              Phone: ${addr(address, 'mobileNumber')}
-            </p>
-          </div>
-
-          <hr style="border: 0; border-top: 1px solid #eee; margin: 35px 0 25px 0;">
-          <p style="font-size: 12px; color: #999; text-align: center;">
-            Idukki Origins - From our farms to your kitchen.<br>
-            Kerala, India
-          </p>
-        </div>
-    `;
 
     const response = await client.transactionalEmails.sendTransacEmail({
-      subject: `Update on your Idukki Origins Order #${order.id} 🌿`,
-      htmlContent: htmlContent,
-      sender: { name: "Idukki Origins Admin", email: SENDER_EMAIL },
-      to: [{ email: to, name: name || "Valued Customer" }],
-      replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }
+      subject: `A message about your Idukki Origins order #${order.id}`,
+      htmlContent: customMessageHtml(order, { name, message: messageContent, address }),
+      sender: { name: 'Idukki Origins', email: SENDER_EMAIL },
+      to: [{ email: to, name: name || 'Valued Customer' }],
+      replyTo: { email: SUPPORT_EMAIL, name: 'Idukki Origins Support' }
     });
 
     console.log('✅ Custom message email sent via Brevo:', response.data?.messageId || response.messageId || 'Success');
@@ -486,7 +526,6 @@ export async function sendCustomAdminMessage(to, name, order, messageContent) {
     return false;
   }
 }
-
 
 /**
  * Tells the customer their parcel has been booked with the courier, with the tracking number.

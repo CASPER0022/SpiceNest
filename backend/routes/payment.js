@@ -1027,11 +1027,8 @@ router.post('/admin/orders/:id/send-message', verifyToken, async (req, res) => {
       where: { id: parseInt(id, 10) },
       include: {
         user: true,
-        items: {
-          include: {
-            product: true
-          }
-        }
+        // farmer name for the "Grown by" line in the email
+        items: { include: { product: { include: { farmer: { select: { name: true } } } } } }
       }
     });
 
