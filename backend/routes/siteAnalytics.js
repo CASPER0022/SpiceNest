@@ -7,6 +7,7 @@ import express from 'express';
 import prisma from '../db.js';
 import { verifyToken } from './auth.js';
 import { getWebsiteReport, todayIst, daysBetween } from '../utils/googleAnalytics.js';
+import { getSearchReport } from '../utils/searchConsole.js';
 
 const router = express.Router();
 const PRESET_DAYS = [1, 7, 28, 90];
@@ -40,7 +41,12 @@ router.get('/', verifyToken, async (req, res) => {
   const range = requestedRange(req.query);
   if (range.error) return res.status(400).json({ error: range.error });
   try {
-    res.json(await getWebsiteReport(range.start, range.end));
+    // Search Console problems come back inside `search`, so they never block the Analytics figures
+    const [report, search] = await Promise.all([
+      getWebsiteReport(range.start, range.end),
+      getSearchReport(range.start, range.end, daysBetween(range.start, range.end))
+    ]);
+    res.json({ ...report, search });
   } catch (error) {
     console.error('Website analytics error:', error.message);
     res.status(502).json({ error: error.message || 'Failed to load Google Analytics data' });

@@ -9,13 +9,14 @@
 // ==========================================
 import jwt from 'jsonwebtoken';
 
-const SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
+// Read-only access to Google Analytics and Search Console (the same service account is used for both)
+const SCOPE = 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/webmasters.readonly';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const API = 'https://analyticsdata.googleapis.com/v1beta';
 const REPORT_CACHE_MS = 15 * 60 * 1000; // GA data is only a few minutes fresh anyway; keeps API quota low
 const TODAY_CACHE_MS = 5 * 60 * 1000;     // ranges that include today
 
-function credentials() {
+export function credentials() {
   const propertyId = String(process.env.GA_PROPERTY_ID || '').replace(/^properties\//, '').trim();
   let clientEmail = process.env.GA_CLIENT_EMAIL;
   let privateKey = process.env.GA_PRIVATE_KEY;
@@ -37,7 +38,7 @@ function credentials() {
 export const isGaConfigured = () => credentials() !== null;
 
 let token = null; // { value, expires }
-async function accessToken(creds) {
+export async function accessToken(creds) {
   if (token && token.expires > Date.now() + 60_000) return token.value;
   const now = Math.floor(Date.now() / 1000);
   const assertion = jwt.sign(
@@ -103,7 +104,7 @@ const MAX_CACHED_RANGES = 40;
 // Dates are 'YYYY-MM-DD' in the shop's time zone (IST), the same as the GA4 property reports in
 const DAY_MS = 86400000;
 export const todayIst = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+export const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 export const daysBetween = (start, end) => Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY_MS) + 1;
 
 // Everything the dashboard's Google Analytics tab shows, from `start` to `end` (both included).
