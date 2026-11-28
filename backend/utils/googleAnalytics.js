@@ -173,12 +173,37 @@ export async function getWebsiteReport(start, end) {
   return data;
 }
 
+// Pages that have no title of their own (GA records just "Idukki Origins") are named by their address
+const PAGE_NAMES = {
+  '/cart': 'Cart',
+  '/checkout': 'Checkout',
+  '/dashboard': 'Admin dashboard',
+  '/orders': 'My orders',
+  '/success': 'Order placed',
+  '/track-order': 'Track order',
+  '/profile': 'My profile',
+  '/wishlist': 'Wishlist',
+  '/viewed': 'Recently viewed',
+  '/login': 'Login',
+  '/signup': 'Sign up',
+  '/forgot-password': 'Forgot password',
+  '/reset-password': 'Reset password',
+  '/verify-email': 'Verify email'
+};
+
+function pageName(path, title) {
+  if (path === '/') return 'Home';
+  const generic = !title || /^Idukki Origins(\s*[|\-—].*)?$/i.test(title);
+  if (!generic) return title;
+  return PAGE_NAMES[path] || path;
+}
+
 // One row per page, named by its title. A page can be recorded under more than one title (e.g. a
 // title shown while it was still loading), so rows are merged by address; the most-viewed title wins.
 function topPages(rows) {
   const byPath = new Map();
   for (const row of rows) {
-    const title = String(row.pageTitle || '').replace(/\s*\|\s*Idukki Origins\s*$/i, '').trim();
+    const title = pageName(row.pagePath, String(row.pageTitle || '').replace(/\s*\|\s*Idukki Origins\s*$/i, '').trim());
     const page = byPath.get(row.pagePath);
     if (page) {
       page.screenPageViews += row.screenPageViews;
