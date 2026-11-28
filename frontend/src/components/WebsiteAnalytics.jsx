@@ -1,6 +1,6 @@
 // Admin dashboard "Google Analytics" tab: Google Analytics (GA4) figures, fetched by the backend
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Users, UserPlus, Eye, ShoppingBag, Percent, Clock, Radio, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Users, UserPlus, Eye, ShoppingBag, Percent, Clock, Radio, RefreshCw, AlertTriangle, Repeat, Layers } from 'lucide-react';
 
 // Quick ranges. "days" = the last N days up to today; Yesterday is sent as a one-day custom range.
 const RANGES = [
@@ -22,6 +22,7 @@ const DEVICE_LABELS = { mobile: 'Mobile', desktop: 'Computer', tablet: 'Tablet' 
 
 const num = (value) => Math.round(value || 0).toLocaleString('en-IN');
 const pct = (value, digits = 1) => `${((value || 0) * 100).toFixed(digits)}%`;
+const ratio = (value) => (value || 0).toFixed(1);
 const rupees = (value) => `₹${Math.round(value || 0).toLocaleString('en-IN')}`;
 function duration(seconds) {
   const s = Math.round(seconds || 0);
@@ -163,13 +164,13 @@ function TimelineChart({ timeline }) {
 }
 
 // Horizontal bar list: label, bar, value. Bars share one scale within the list.
-function BarList({ rows, valueKey, labelOf, formatValue = num, extra }) {
+function BarList({ rows, valueKey, labelOf, formatValue = num, extra, titleOf }) {
   const max = Math.max(1, ...rows.map((r) => r[valueKey]));
   if (!rows.length) return <p className="text-sm text-gray-400">No data yet.</p>;
   return (
     <ul className="space-y-2.5">
       {rows.map((row, i) => (
-        <li key={i} className="text-sm" title={`${labelOf(row)}: ${formatValue(row[valueKey])}`}>
+        <li key={i} className="text-sm" title={`${titleOf ? titleOf(row) : labelOf(row)}: ${formatValue(row[valueKey])}`}>
           <div className="flex justify-between gap-3 mb-1">
             <span className="text-gray-700 truncate">{labelOf(row)}</span>
             <span className="font-bold text-gray-900 tabular-nums shrink-0">
@@ -283,6 +284,8 @@ export default function WebsiteAnalytics({ apiUrl }) {
   const totals = data?.totals || {};
   const before = data?.previousTotals || {};
   const conversion = (t) => (t.sessions ? t.ecommercePurchases / t.sessions : 0);
+  const visitsPerVisitor = (t) => (t.activeUsers ? t.sessions / t.activeUsers : 0);
+  const pagesPerVisit = (t) => (t.sessions ? t.screenPageViews / t.sessions : 0);
   const totalDeviceUsers = useMemo(() => (data?.devices || []).reduce((sum, d) => sum + d.activeUsers, 0), [data]);
 
   if (!loading && data && !data.configured) return <SetupSteps />;
@@ -367,13 +370,15 @@ export default function WebsiteAnalytics({ apiUrl }) {
 
       {data?.configured && (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <Kpi icon={Users} label="Visitors" value={num(totals.activeUsers)} now={totals.activeUsers} before={before.activeUsers} hint="People who visited the site" />
             <Kpi icon={UserPlus} label="New visitors" value={num(totals.newUsers)} now={totals.newUsers} before={before.newUsers} hint="First-time visitors" />
             <Kpi icon={Eye} label="Page views" value={num(totals.screenPageViews)} now={totals.screenPageViews} before={before.screenPageViews} />
             <Kpi icon={ShoppingBag} label="Orders" value={num(totals.ecommercePurchases)} now={totals.ecommercePurchases} before={before.ecommercePurchases} hint="Purchases Google Analytics saw. Visitors who block tracking are not counted, so this can be lower than your real orders." />
             <Kpi icon={Percent} label="Conversion" value={pct(conversion(totals))} now={conversion(totals)} before={conversion(before)} format={(v) => pct(v)} hint="Orders per visit" />
             <Kpi icon={Clock} label="Avg. visit" value={duration(totals.averageSessionDuration)} now={totals.averageSessionDuration} before={before.averageSessionDuration} format={duration} hint="Average time spent per visit" />
+            <Kpi icon={Repeat} label="Visits per visitor" value={ratio(visitsPerVisitor(totals))} now={visitsPerVisitor(totals)} before={visitsPerVisitor(before)} format={ratio} hint="How many times each visitor came, on average. Higher means people come back." />
+            <Kpi icon={Layers} label="Pages per visit" value={ratio(pagesPerVisit(totals))} now={pagesPerVisit(totals)} before={pagesPerVisit(before)} format={ratio} hint="How many pages people look at in one visit. Higher means they browse more." />
           </div>
 
           <Card
@@ -433,11 +438,21 @@ export default function WebsiteAnalytics({ apiUrl }) {
             <Card title="Top sources" subtitle="Google, Instagram, WhatsApp…">
               <BarList rows={data.sources} valueKey="sessions" labelOf={(r) => (r.sessionSource === '(direct)' ? 'Typed / bookmarked' : r.sessionSource)} />
             </Card>
-            <Card title="Top pages" subtitle="Page views">
-              <BarList rows={data.pages} valueKey="screenPageViews" labelOf={(r) => (r.pagePath === '/' ? 'Home' : r.pagePath)} />
+            <Card title="Top content" subtitle="Page views, by page">
+              <BarList
+                rows={data.pages}
+                valueKey="screenPageViews"
+                labelOf={(r) => (r.pagePath === '/' ? 'Home' : r.pageTitle || r.pagePath)}
+                titleOf={(r) => r.pagePath}
+              />
             </Card>
-            <Card title="Top cities" subtitle="Visitors">
-              <BarList rows={data.cities} valueKey="activeUsers" labelOf={(r) => (r.city === '(not set)' ? 'Unknown' : `${r.city}${r.region && r.region !== '(not set)' ? `, ${r.region}` : ''}`)} />
+            <Card title="Top cities" subtitle="Visitors, and share of all visitors">
+              <BarList
+                rows={data.cities}
+                valueKey="activeUsers"
+                labelOf={(r) => (r.city === '(not set)' ? 'Unknown' : `${r.city}${r.region && r.region !== '(not set)' ? `, ${r.region}` : ''}`)}
+                extra={(r) => (totals.activeUsers ? `(${pct(r.activeUsers / totals.activeUsers)})` : '')}
+              />
             </Card>
           </div>
 

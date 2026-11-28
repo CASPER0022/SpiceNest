@@ -133,7 +133,8 @@ export async function getWebsiteReport(start, end) {
       filter: { filter: { fieldName: 'eventName', inListFilter: { values: FUNNEL_EVENTS } } }
     }),
     runReport(creds, { dimensions: ['itemName'], metrics: ['itemsViewed', 'itemsAddedToCart', 'itemsPurchased', 'itemRevenue'], dateRanges: range, orderBy: 'itemsViewed', limit: 15 }),
-    runReport(creds, { dimensions: ['pagePath'], metrics: ['screenPageViews', 'activeUsers'], dateRanges: range, orderBy: 'screenPageViews', limit: 10 }),
+    runReport(creds, { dimensions: ['pagePath', 'pageTitle'], metrics: ['screenPageViews', 'activeUsers'], dateRanges: range, orderBy: 'screenPageViews', limit: 50 })
+      .then(topPages),
     runReport(creds, { dimensions: ['city', 'region'], metrics: ['activeUsers'], dateRanges: range, orderBy: 'activeUsers', limit: 10 }),
     runReport(creds, { dimensions: ['deviceCategory'], metrics: ['activeUsers'], dateRanges: range, orderBy: 'activeUsers' }),
     call(creds, 'runRealtimeReport', { metrics: [{ name: 'activeUsers' }] })
@@ -170,6 +171,23 @@ export async function getWebsiteReport(start, end) {
   if (cache.size >= MAX_CACHED_RANGES) cache.delete(cache.keys().next().value);
   cache.set(key, { data, expires: Date.now() + (end === todayIst() ? TODAY_CACHE_MS : REPORT_CACHE_MS) });
   return data;
+}
+
+// One row per page, named by its title. A page can be recorded under more than one title (e.g. a
+// title shown while it was still loading), so rows are merged by address; the most-viewed title wins.
+function topPages(rows) {
+  const byPath = new Map();
+  for (const row of rows) {
+    const title = String(row.pageTitle || '').replace(/\s*\|\s*Idukki Origins\s*$/i, '').trim();
+    const page = byPath.get(row.pagePath);
+    if (page) {
+      page.screenPageViews += row.screenPageViews;
+      page.activeUsers += row.activeUsers;
+    } else {
+      byPath.set(row.pagePath, { pagePath: row.pagePath, pageTitle: title, screenPageViews: row.screenPageViews, activeUsers: row.activeUsers });
+    }
+  }
+  return [...byPath.values()].sort((a, b) => b.screenPageViews - a.screenPageViews).slice(0, 10);
 }
 
 function fillDays(rows, start, days) {
