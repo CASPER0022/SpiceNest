@@ -1,0 +1,365 @@
+// Admin dashboard "Website" tab: Google Analytics (GA4) figures, fetched by the backend
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Users, UserPlus, Eye, ShoppingBag, Percent, Clock, Radio, RefreshCw, AlertTriangle } from 'lucide-react';
+
+const RANGES = [
+  { days: 7, label: '7 days' },
+  { days: 28, label: '28 days' },
+  { days: 90, label: '90 days' }
+];
+
+const FUNNEL_LABELS = {
+  view_item: 'Viewed a product',
+  add_to_cart: 'Added to cart',
+  begin_checkout: 'Started checkout',
+  purchase: 'Bought'
+};
+
+const DEVICE_LABELS = { mobile: 'Mobile', desktop: 'Computer', tablet: 'Tablet' };
+
+const num = (value) => Math.round(value || 0).toLocaleString('en-IN');
+const pct = (value, digits = 1) => `${((value || 0) * 100).toFixed(digits)}%`;
+const rupees = (value) => `₹${Math.round(value || 0).toLocaleString('en-IN')}`;
+function duration(seconds) {
+  const s = Math.round(seconds || 0);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+}
+const shortDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+function Card({ title, subtitle, children, className = '' }) {
+  return (
+    <div className={`bg-white rounded-3xl border border-gray-100 p-6 shadow-sm ${className}`}>
+      <div className="mb-5">
+        <h3 className="text-sm font-black uppercase tracking-wider text-gray-800">{title}</h3>
+        {subtitle && <p className="text-xs text-gray-500 mt-1">{subtitle}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// Headline number with the change against the previous period of the same length
+function Kpi({ icon: Icon, label, value, now, before, format = num, hint }) {
+  let change = null;
+  if (before > 0) change = (now - before) / before;
+  else if (now > 0) change = null;
+  const up = change !== null && change >= 0;
+  return (
+    <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-sm" title={hint}>
+      <div className="flex items-center gap-2 text-gray-500">
+        <Icon className="w-4 h-4" />
+        <span className="text-[11px] font-black uppercase tracking-wider">{label}</span>
+      </div>
+      <div className="text-3xl font-black text-gray-900 mt-2 tabular-nums">{value}</div>
+      <div className="text-xs mt-1 text-gray-500">
+        {change === null ? (
+          <span>no earlier data</span>
+        ) : (
+          <>
+            <span className={`font-bold ${up ? 'text-emerald-700' : 'text-red-600'}`}>
+              {up ? '▲' : '▼'} {Math.abs(change * 100).toFixed(0)}%
+            </span>{' '}
+            vs before ({format(before)})
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Visitors per day: one line, hover shows the day's numbers
+function DailyChart({ daily }) {
+  const [hover, setHover] = useState(null);
+  const svgRef = useRef(null);
+  const width = 800;
+  const height = 220;
+  const pad = { top: 16, right: 12, bottom: 28, left: 36 };
+  const innerW = width - pad.left - pad.right;
+  const innerH = height - pad.top - pad.bottom;
+  const max = Math.max(5, ...daily.map((d) => d.activeUsers));
+  const niceMax = Math.ceil(max / 5) * 5;
+  const x = (i) => pad.left + (daily.length <= 1 ? innerW / 2 : (i / (daily.length - 1)) * innerW);
+  const y = (v) => pad.top + innerH - (v / niceMax) * innerH;
+  const path = daily.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.activeUsers).toFixed(1)}`).join(' ');
+  const area = `${path} L${x(daily.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`;
+  const ticks = [0, niceMax / 2, niceMax];
+  const labelEvery = Math.max(1, Math.ceil(daily.length / 7));
+
+  function onMove(event) {
+    const rect = svgRef.current.getBoundingClientRect();
+    const px = ((event.clientX - rect.left) / rect.width) * width;
+    const i = Math.round(((px - pad.left) / innerW) * (daily.length - 1));
+    setHover(Math.min(daily.length - 1, Math.max(0, i)));
+  }
+
+  const point = hover !== null ? daily[hover] : null;
+  return (
+    <div className="relative">
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full h-auto select-none"
+        onMouseMove={onMove}
+        onMouseLeave={() => setHover(null)}
+        role="img"
+        aria-label="Visitors per day"
+      >
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="#f1f5f9" strokeWidth="1" />
+            <text x={pad.left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#94a3b8">{num(t)}</text>
+          </g>
+        ))}
+        {daily.map((d, i) => (i % labelEvery === 0 || i === daily.length - 1) && (
+          <text key={d.date} x={x(i)} y={height - 8} textAnchor="middle" fontSize="11" fill="#94a3b8">{shortDate(d.date)}</text>
+        ))}
+        <path d={area} fill="#047857" opacity="0.08" />
+        <path d={path} fill="none" stroke="#047857" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {point && (
+          <g>
+            <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={pad.top + innerH} stroke="#cbd5e1" strokeWidth="1" />
+            <circle cx={x(hover)} cy={y(point.activeUsers)} r="5" fill="#047857" stroke="#fff" strokeWidth="2" />
+          </g>
+        )}
+        <rect x={pad.left} y={pad.top} width={innerW} height={innerH} fill="transparent" />
+      </svg>
+      {point && (
+        <div
+          className="absolute top-0 pointer-events-none bg-gray-900 text-white text-xs rounded-xl px-3 py-2 shadow-lg whitespace-nowrap"
+          style={{ left: `${(x(hover) / width) * 100}%`, transform: `translateX(${hover > daily.length / 2 ? '-105%' : '5%'})` }}
+        >
+          <div className="font-bold">{new Date(`${point.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+          <div>{num(point.activeUsers)} visitors · {num(point.sessions)} visits</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Horizontal bar list: label, bar, value. Bars share one scale within the list.
+function BarList({ rows, valueKey, labelOf, formatValue = num, extra }) {
+  const max = Math.max(1, ...rows.map((r) => r[valueKey]));
+  if (!rows.length) return <p className="text-sm text-gray-400">No data yet.</p>;
+  return (
+    <ul className="space-y-2.5">
+      {rows.map((row, i) => (
+        <li key={i} className="text-sm" title={`${labelOf(row)}: ${formatValue(row[valueKey])}`}>
+          <div className="flex justify-between gap-3 mb-1">
+            <span className="text-gray-700 truncate">{labelOf(row)}</span>
+            <span className="font-bold text-gray-900 tabular-nums shrink-0">
+              {formatValue(row[valueKey])}
+              {extra && <span className="font-normal text-gray-500"> {extra(row)}</span>}
+            </span>
+          </div>
+          <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+            <div className="h-full bg-emerald-700 rounded-full" style={{ width: `${(row[valueKey] / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Funnel({ steps }) {
+  const top = Math.max(1, steps[0]?.users || 0);
+  return (
+    <ol className="space-y-4">
+      {steps.map((step, i) => {
+        const previous = i > 0 ? steps[i - 1].users : null;
+        const kept = previous ? step.users / previous : null;
+        return (
+          <li key={step.event}>
+            <div className="flex justify-between text-sm mb-1">
+              <span className="font-semibold text-gray-800">{i + 1}. {FUNNEL_LABELS[step.event]}</span>
+              <span className="tabular-nums">
+                <span className="font-black text-gray-900">{num(step.users)}</span>
+                <span className="text-gray-500"> people</span>
+              </span>
+            </div>
+            <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
+              <div className="h-full bg-emerald-700 rounded-full" style={{ width: `${(step.users / top) * 100}%` }} />
+            </div>
+            {kept !== null && (
+              <div className="text-xs text-gray-500 mt-1">{pct(kept, 0)} of the step before</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function SetupSteps() {
+  return (
+    <div className="bg-white rounded-3xl border border-amber-200 p-8 shadow-sm max-w-3xl">
+      <div className="flex items-center gap-3 mb-4">
+        <AlertTriangle className="w-6 h-6 text-amber-500" />
+        <h3 className="text-lg font-black text-gray-900">Connect Google Analytics</h3>
+      </div>
+      <p className="text-sm text-gray-600 mb-4">
+        This tab reads your Google Analytics figures. It needs a one-time connection on the server:
+      </p>
+      <ol className="list-decimal pl-5 space-y-2 text-sm text-gray-700">
+        <li>In Google Cloud Console, create a project, turn on the <strong>Google Analytics Data API</strong>, and create a <strong>service account</strong> with a JSON key.</li>
+        <li>In Google Analytics: Admin → Property access management → add the service account's email as a <strong>Viewer</strong>.</li>
+        <li>In Google Analytics: Admin → Property details, copy the numeric <strong>Property ID</strong>.</li>
+        <li>On Render (backend → Environment), add <code className="bg-gray-100 px-1 rounded">GA_PROPERTY_ID</code> and <code className="bg-gray-100 px-1 rounded">GA_SERVICE_ACCOUNT_JSON</code> (the whole key file), then redeploy.</li>
+      </ol>
+    </div>
+  );
+}
+
+export default function WebsiteAnalytics({ apiUrl }) {
+  const [days, setDays] = useState(28);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${apiUrl}/api/site-analytics?days=${days}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+    })
+      .then(async (res) => {
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || 'Failed to load website analytics');
+        return body;
+      })
+      .then((body) => { if (!cancelled) setData(body); })
+      .catch((err) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [apiUrl, days]);
+
+  const totals = data?.totals || {};
+  const before = data?.previousTotals || {};
+  const conversion = (t) => (t.sessions ? t.ecommercePurchases / t.sessions : 0);
+  const totalDeviceUsers = useMemo(() => (data?.devices || []).reduce((sum, d) => sum + d.activeUsers, 0), [data]);
+
+  if (!loading && data && !data.configured) return <SetupSteps />;
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      {/* Range + live visitors */}
+      <div className="bg-white/80 p-4 rounded-2xl border border-gray-100 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div className="flex bg-gray-100 p-1 rounded-full">
+          {RANGES.map((r) => (
+            <button
+              key={r.days}
+              onClick={() => {
+                if (r.days === days) return;
+                setLoading(true);
+                setError('');
+                setDays(r.days);
+              }}
+              className={`text-xs font-black uppercase tracking-wider px-4 py-2 rounded-full transition-all ${
+                days === r.days ? 'bg-white text-emerald-700 shadow' : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              Last {r.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-4 text-sm">
+          {data?.liveVisitors !== null && data?.liveVisitors !== undefined && (
+            <span className="flex items-center gap-2 bg-emerald-50 text-emerald-800 font-bold px-3 py-1.5 rounded-full">
+              <Radio className="w-4 h-4" /> {num(data.liveVisitors)} on the site now
+            </span>
+          )}
+          {loading && <span className="flex items-center gap-2 text-gray-500"><RefreshCw className="w-4 h-4 animate-spin" /> Loading…</span>}
+          {!loading && data?.generatedAt && (
+            <span className="text-xs text-gray-400">Updated {new Date(data.generatedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 text-sm">{error}</div>
+      )}
+
+      {data?.configured && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+            <Kpi icon={Users} label="Visitors" value={num(totals.activeUsers)} now={totals.activeUsers} before={before.activeUsers} hint="People who visited the site" />
+            <Kpi icon={UserPlus} label="New visitors" value={num(totals.newUsers)} now={totals.newUsers} before={before.newUsers} hint="First-time visitors" />
+            <Kpi icon={Eye} label="Page views" value={num(totals.screenPageViews)} now={totals.screenPageViews} before={before.screenPageViews} />
+            <Kpi icon={ShoppingBag} label="Orders" value={num(totals.ecommercePurchases)} now={totals.ecommercePurchases} before={before.ecommercePurchases} hint="Purchases Google Analytics saw. Visitors who block tracking are not counted, so this can be lower than your real orders." />
+            <Kpi icon={Percent} label="Conversion" value={pct(conversion(totals))} now={conversion(totals)} before={conversion(before)} format={(v) => pct(v)} hint="Orders per visit" />
+            <Kpi icon={Clock} label="Avg. visit" value={duration(totals.averageSessionDuration)} now={totals.averageSessionDuration} before={before.averageSessionDuration} format={duration} hint="Average time spent per visit" />
+          </div>
+
+          <Card title="Visitors per day" subtitle="Hover the chart to see each day">
+            <DailyChart daily={data.daily} />
+          </Card>
+
+          <div className="grid lg:grid-cols-2 gap-6">
+            <Card title="Shopping funnel" subtitle="How many people reached each step. Big drops show where buyers give up.">
+              <Funnel steps={data.funnel} />
+            </Card>
+            <Card title="Where visitors come from" subtitle="Visits by type of source, with orders">
+              <BarList
+                rows={data.channels}
+                valueKey="sessions"
+                labelOf={(r) => r.sessionDefaultChannelGroup}
+                extra={(r) => (r.ecommercePurchases ? `· ${num(r.ecommercePurchases)} orders` : '')}
+              />
+            </Card>
+          </div>
+
+          <Card title="Products" subtitle="Which spices people look at, add to cart and buy">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase tracking-wider text-gray-500 border-b border-gray-100">
+                    <th className="py-2 pr-4 font-black">Product</th>
+                    <th className="py-2 px-3 font-black text-right">Viewed</th>
+                    <th className="py-2 px-3 font-black text-right">Added to cart</th>
+                    <th className="py-2 px-3 font-black text-right">Cart rate</th>
+                    <th className="py-2 px-3 font-black text-right">Bought</th>
+                    <th className="py-2 pl-3 font-black text-right">Revenue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.products.length === 0 && (
+                    <tr><td colSpan="6" className="py-4 text-gray-400">No product data yet.</td></tr>
+                  )}
+                  {data.products.map((p) => (
+                    <tr key={p.itemName} className="border-b border-gray-50 last:border-0">
+                      <td className="py-2.5 pr-4 font-semibold text-gray-800">{p.itemName}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums">{num(p.itemsViewed)}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums">{num(p.itemsAddedToCart)}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums text-gray-500">{p.itemsViewed ? pct(p.itemsAddedToCart / p.itemsViewed, 0) : '–'}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums">{num(p.itemsPurchased)}</td>
+                      <td className="py-2.5 pl-3 text-right tabular-nums font-bold">{rupees(p.itemRevenue)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          <div className="grid lg:grid-cols-3 gap-6">
+            <Card title="Top sources" subtitle="Google, Instagram, WhatsApp…">
+              <BarList rows={data.sources} valueKey="sessions" labelOf={(r) => (r.sessionSource === '(direct)' ? 'Typed / bookmarked' : r.sessionSource)} />
+            </Card>
+            <Card title="Top pages" subtitle="Page views">
+              <BarList rows={data.pages} valueKey="screenPageViews" labelOf={(r) => (r.pagePath === '/' ? 'Home' : r.pagePath)} />
+            </Card>
+            <Card title="Top cities" subtitle="Visitors">
+              <BarList rows={data.cities} valueKey="activeUsers" labelOf={(r) => (r.city === '(not set)' ? 'Unknown' : `${r.city}${r.region && r.region !== '(not set)' ? `, ${r.region}` : ''}`)} />
+            </Card>
+          </div>
+
+          <Card title="Devices" subtitle="Share of visitors">
+            <BarList
+              rows={data.devices}
+              valueKey="activeUsers"
+              labelOf={(r) => DEVICE_LABELS[r.deviceCategory] || r.deviceCategory}
+              extra={(r) => (totalDeviceUsers ? `(${pct(r.activeUsers / totalDeviceUsers, 0)})` : '')}
+            />
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

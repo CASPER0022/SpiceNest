@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import TaxReport from '../components/TaxReport';
+import WebsiteAnalytics from '../components/WebsiteAnalytics';
 import ReviewManager from '../components/ReviewManager';
 import OrderBreakdown from '../components/OrderBreakdown';
 import OrderHistory from '../components/OrderHistory';
@@ -2470,6 +2471,16 @@ export default function Dashboard() {
             Customer Analytics
           </button>
           <button 
+            onClick={() => setActiveTab('website')}
+            className={`text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full transition-all ${
+              activeTab === 'website' 
+                ? 'bg-white text-emerald-700 shadow-md transform scale-105' 
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Website
+          </button>
+          <button 
             onClick={() => setActiveTab('orders')}
             className={`text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full transition-all ${
               activeTab === 'orders' 
@@ -3427,6 +3438,9 @@ export default function Dashboard() {
           )}
         </div>
         </div>
+      ) : activeTab === 'website' ? (
+        /* Google Analytics: visitors, sources, shopping funnel */
+        <WebsiteAnalytics apiUrl={API_URL} />
       ) : activeTab === 'tax' ? (
         /* Monthly GST report per state */
         <TaxReport apiUrl={API_URL} />
