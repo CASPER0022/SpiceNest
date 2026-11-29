@@ -162,6 +162,30 @@ const abandonedWhatsappMessage = (checkout) => {
   ].join('\n');
 };
 
+// WhatsApp message telling the customer their order is being packed: the items, the total and
+// their private order tracking link. Opens pre-filled in WhatsApp; the admin can edit it before sending.
+const processingWhatsappMessage = (order, name) => {
+  const firstName = String(name || '').trim().split(/\s+/)[0];
+  const items = (order.items || []).map(item => `• ${item.productName || item.product?.name || 'Spice'} ${item.weight} × ${item.quantity}`).join('\n');
+  const total = Number(order.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const trackingUrl = order.trackingToken
+    ? `https://www.idukkiorigins.com/track-order?id=${order.id}&token=${order.trackingToken}`
+    : '';
+  return [
+    `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
+    '',
+    `Good news: your order #${order.id} is being packed by hand at our farm in Idukki.`,
+    '',
+    items,
+    `Total paid: ₹${total}`,
+    '',
+    'Your parcel usually leaves Idukki within 1 to 2 working days. We will send you the tracking number as soon as it ships.',
+    ...(trackingUrl ? ['', `Check your order status anytime: ${trackingUrl}`] : []),
+    '',
+    'Thank you for choosing farm-direct spices from Idukki, Kerala.'
+  ].join('\n');
+};
+
 const formatAbandonedAddress = (a = {}) =>
   [a.houseNo, a.area, a.landmark, a.city, a.state, a.pincode].filter(Boolean).join(', ');
 
@@ -1805,6 +1829,17 @@ export default function Dashboard() {
                                     WhatsApp
                                   </a>
                                 )}
+                                {phoneDigits && ['PAID', 'Processing', 'On Hold'].includes(selectedOrder.status) && (
+                                  <a
+                                    href={`https://wa.me/91${phoneDigits}?text=${encodeURIComponent(processingWhatsappMessage(selectedOrder, customerName))}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Tell ${customerName} on WhatsApp that their order is being packed`}
+                                    className="text-[9px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-full hover:bg-amber-100"
+                                  >
+                                    Packing
+                                  </a>
+                                )}
                               </div>
                             );
                           })()}
@@ -3266,6 +3301,17 @@ export default function Dashboard() {
                                   className="text-[9px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-full hover:bg-emerald-100"
                                 >
                                   WhatsApp
+                                </a>
+                              )}
+                              {phoneDigits && ['PAID', 'Processing', 'On Hold'].includes(order.status) && (
+                                <a
+                                  href={`https://wa.me/91${phoneDigits}?text=${encodeURIComponent(processingWhatsappMessage(order, customerName))}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Tell ${customerName} on WhatsApp that their order is being packed`}
+                                  className="text-[9px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-full hover:bg-amber-100"
+                                >
+                                  Packing
                                 </a>
                               )}
                             </div>
