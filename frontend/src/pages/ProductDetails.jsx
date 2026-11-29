@@ -20,6 +20,27 @@ const WEIGHT_OPTIONS = [
   { label: '1kg', multiplier: 10.0, kg: 1.0, discountPercent: 15 },
 ];
 
+// Delivery, quality and FSSAI promises: one compact row of three under the description
+const TRUST_BADGES = [
+  { icon: Truck, title: 'Free delivery', text: 'Orders over ₹500' },
+  { icon: ShieldCheck, title: 'Quality guarantee', text: '100% farm fresh' },
+  { icon: Leaf, title: 'FSSAI registered', text: 'Licensed food seller' }
+];
+
+function TrustBadges() {
+  return (
+    <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-2 md:mb-10">
+      {TRUST_BADGES.map(({ icon: Icon, title, text }) => (
+        <div key={title} className="flex flex-col items-center text-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-3 rounded-2xl bg-emerald-50/60 border border-emerald-100/70">
+          <Icon size={20} className="text-emerald-600" />
+          <span className="text-[11px] sm:text-xs font-bold text-gray-800 leading-tight">{title}</span>
+          <span className="text-[10px] sm:text-[11px] text-gray-500 leading-tight whitespace-nowrap">{text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function ProductDetails() {
   const { slug } = useParams();
   // Shopping feed links (Google / Facebook) open a specific weight, e.g. ?weight=250g
@@ -330,25 +351,29 @@ export default function ProductDetails() {
               className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
             />
           </div>
-          {/* Thumbnails */}
-          <div className="flex space-x-4 overflow-x-auto pb-2">
-            {product.images?.map((img, i) => (
+          {/* Thumbnails: a full-width row of square tiles (up to 4 across), so the photos fill the
+              column beside the product details */}
+          {product.images?.length > 1 && (
+          <div className={`grid gap-3 ${product.images.length >= 4 ? 'grid-cols-4' : product.images.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {product.images.map((img, i) => (
               <button 
                 key={i} 
                 onClick={() => setActiveImage(img)}
-                className={`shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 ${activeImage === img ? 'border-emerald-500' : 'border-transparent'} opacity-${activeImage === img ? '100' : '70'} hover:opacity-100 transition-opacity bg-gray-50`}
+                className={`aspect-square rounded-2xl overflow-hidden border-2 ${(activeImage || product.images[0]) === img ? 'border-emerald-500 opacity-100' : 'border-transparent opacity-70'} hover:opacity-100 transition-opacity bg-stone-50`}
               >
                  <img 
                    src={thumbSrc(img)} 
                    alt={`${product.name} ${i + 1}`}
                    loading="lazy"
                    decoding="async"
-                   className="w-full h-full object-contain"
+                   className="w-full h-full object-cover"
                    onError={onThumbError(img)}
                  />
               </button>
             ))}
           </div>
+          )}
+
         </div>
 
         {/* Right Column: Details */}
@@ -545,38 +570,17 @@ export default function ProductDetails() {
              </button>
           </div>
 
-          <p className="text-gray-600 mb-8 leading-relaxed">
+          <p className="text-gray-600 mb-6 md:mb-8 leading-relaxed">
             {product.description}
           </p>
 
-          {/* Trust Badges */}
-          <div className="space-y-2 mb-10">
-            <div className="flex items-center justify-between p-4 bg-gray-50/80 rounded-xl border border-gray-100/50">
-              <div className="flex items-center text-sm text-gray-700 font-semibold">
-                <Truck size={18} className="text-emerald-600 mr-3 shrink-0" />
-                <span>Free delivery on orders over ₹500</span>
-              </div>
-            </div>
-            <div className="flex items-center justify-between p-4 bg-gray-50/80 rounded-xl border border-gray-100/50">
-              <div className="flex items-center text-sm text-gray-700 font-semibold">
-                <ShieldCheck size={18} className="text-emerald-600 mr-3 shrink-0" />
-                <span>100% quality guarantee</span>
-              </div>
-            </div>
-            <div className="flex items-center justify-between p-4 bg-gray-50/80 rounded-xl border border-gray-100/50">
-              <div className="flex items-center text-sm text-gray-700 font-semibold">
-                <Leaf size={18} className="text-emerald-600 mr-3 shrink-0" />
-                <span>FSSAI registered food business</span>
-              </div>
-              <span className="text-gray-400 text-xs">→</span>
-            </div>
-          </div>
+          <TrustBadges />
           
         </div>
       </div>
 
       {/* Reviews Section */}
-      <div className="mt-8 border-t border-gray-200 pt-8">
+      <div className="mt-6 md:mt-8 border-t border-gray-200 pt-6 md:pt-8">
         <h2 className="text-2xl font-black text-gray-900 mb-8 tracking-tight">Customer Reviews</h2>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
