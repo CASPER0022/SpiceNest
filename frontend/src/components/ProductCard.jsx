@@ -111,7 +111,7 @@ export default function ProductCard({ product }) {
           alt={product.name}
           loading="lazy"
           decoding="async"
-          className={`w-full h-full object-contain group-hover:scale-105 transition-transform duration-300 ${isOutOfStock ? 'filter grayscale brightness-75' : ''}`} 
+          className={`w-full h-full object-cover md:object-contain group-hover:scale-105 transition-transform duration-300 ${isOutOfStock ? 'filter grayscale brightness-75' : ''}`} 
         />
         {isOutOfStock && (
           <div className="absolute inset-0 bg-black/40 backdrop-blur-[1.5px] flex items-center justify-center z-10">
