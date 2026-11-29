@@ -114,7 +114,9 @@ function AppLayout() {
       <CartDrawer />
       <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
       {/* If it's not the home page, add top padding to account for the fixed navbar */}
-      <main className={`flex-grow ${!isHome ? 'pt-20' : ''} pb-16 md:pb-0`}>
+      {/* At least one screen tall, so the footer starts below the fold while a page is still loading
+          and is not pushed down (a big layout jump) when the products or content arrive */}
+      <main className={`flex-grow min-h-screen ${!isHome ? 'pt-20' : ''} pb-16 md:pb-0`}>
         <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Home />} />

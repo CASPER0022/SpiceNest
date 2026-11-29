@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import usePageMeta from '../utils/usePageMeta';
-import { webSrc, thumbSrc, onThumbError } from '../utils/images';
+import { webSrc, thumbSrc, phoneSrc, hasPhoneVersion, onThumbError } from '../utils/images';
 import { formatPostDate, sortedPosts } from '../data/blogPosts';
 
 // Newest blog article, plus up to two more, for the "From the Blog" section
@@ -192,13 +192,17 @@ export default function Home() {
               }`}
           >
             {(index === currentImageIndex || index === nextSlideIndex || shownSlides.has(index)) && (
-              <img
-                src={webSrc(img)}
-                onError={onThumbError(img)}
-                alt="Lush Greenery"
-                fetchPriority={index === currentImageIndex ? 'high' : 'low'}
-                className="w-full h-full object-cover"
-              />
+              <picture>
+                {/* Phones show the slideshow only 290 px tall: a 1000 px photo is sharp and a third of the size */}
+                <source media="(max-width: 767px)" srcSet={phoneSrc(img)} type="image/webp" />
+                <img
+                  src={webSrc(img)}
+                  onError={onThumbError(img)}
+                  alt="Lush Greenery"
+                  fetchPriority={index === currentImageIndex ? 'high' : 'low'}
+                  className="w-full h-full object-cover"
+                />
+              </picture>
             )}
             {/* Dark gradient overlay for text readability - lightened in the middle for a fresh, bright look */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/35 to-black/80" />
@@ -486,14 +490,19 @@ export default function Home() {
             className="group grid md:grid-cols-2 overflow-hidden rounded-3xl bg-emerald-950 text-white shadow-sm hover:shadow-xl transition-shadow"
           >
             <div className="relative h-56 md:h-auto md:min-h-80 overflow-hidden">
-              <img
-                src={webSrc(latestPost.cover)}
-                onError={onThumbError(latestPost.cover)}
-                alt={latestPost.coverAlt}
-                loading="lazy"
-                decoding="async"
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-              />
+              <picture>
+                {hasPhoneVersion(latestPost.cover) && (
+                  <source media="(max-width: 767px)" srcSet={phoneSrc(latestPost.cover)} type="image/webp" />
+                )}
+                <img
+                  src={webSrc(latestPost.cover)}
+                  onError={onThumbError(latestPost.cover)}
+                  alt={latestPost.coverAlt}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                />
+              </picture>
               <span className="absolute top-4 left-4 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-950">
                 New story
               </span>

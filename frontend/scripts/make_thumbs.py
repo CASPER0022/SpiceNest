@@ -3,6 +3,7 @@
 For every photo in a folder under public/images it writes:
   public/images/thumbs/<folder>/<name>.webp  600 px wide: shop cards, cart, portraits, small tiles
   public/images/web/<folder>/<name>.webp     1600 px wide: full-width banners, slideshow, blog photos
+  public/images/phone/homepage/<name>.webp   1000 px wide: the home slideshow on phones (homepage only)
 Subfolders are kept (farmers/raju/raju.jpeg -> thumbs/farmers/raju/raju.webp).
 The site uses these when they exist and falls back to the original photo when they do not
 (see src/utils/images.js).
@@ -17,7 +18,8 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 IMAGES = Path(__file__).resolve().parent.parent / 'public' / 'images'
-OUTPUTS = {'thumbs': (600, 78), 'web': (1600, 76)}  # folder: (max width, WebP quality)
+OUTPUTS = {'thumbs': (600, 78), 'web': (1600, 76), 'phone': (1000, 72)}  # folder: (max width, WebP quality)
+ONLY_FOR = {'phone': {'homepage'}}  # versions made only for these photo folders
 PHOTO_TYPES = {'.jpg', '.jpeg', '.png', '.webp'}
 
 
@@ -32,6 +34,8 @@ def main():
     made = skipped = 0
     for photo, rel in photos():
         for out, (width, quality) in OUTPUTS.items():
+            if out in ONLY_FOR and rel.parts[0] not in ONLY_FOR[out]:
+                continue
             target = IMAGES / out / rel.with_suffix('.webp')
             if target.exists() and target.stat().st_mtime >= photo.stat().st_mtime:
                 skipped += 1

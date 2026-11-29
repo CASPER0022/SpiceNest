@@ -17,6 +17,27 @@ function loadScript(src) {
   document.head.appendChild(script);
 }
 
+// The two tracking scripts are about 380 KB, more than the shop itself, so they are downloaded
+// only after the page is up: on the visitor's first scroll, tap or key press, or after 3 seconds.
+// Events sent before then wait in the queues set up below, so nothing is lost.
+// Add to cart, checkout and purchase load them at once (loadTrackingNow), so those never wait on the delay.
+const SCRIPT_DELAY_MS = 3000;
+let loadTrackingNow = () => {};
+function afterPageIsUp(fn) {
+  let done = false;
+  const events = ['pointerdown', 'scroll', 'keydown', 'touchstart'];
+  const run = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    events.forEach((e) => window.removeEventListener(e, run));
+    fn();
+  };
+  const timer = setTimeout(run, SCRIPT_DELAY_MS);
+  events.forEach((e) => window.addEventListener(e, run, { once: true, passive: true }));
+  loadTrackingNow = run;
+}
+
 let initialized = false;
 
 export function initAnalytics() {
@@ -29,8 +50,8 @@ export function initAnalytics() {
       window.dataLayer.push(arguments);
     };
     window.gtag('js', new Date());
-    window.gtag('config', GA_ID);
-    loadScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`);
+    // The first page view carries its own address, in case the visitor has moved on before the script arrives
+    window.gtag('config', GA_ID, { page_location: window.location.href });
   }
 
   if (PIXEL_ID && !window.fbq) {
@@ -43,10 +64,21 @@ export function initAnalytics() {
     fbq.queue = [];
     window.fbq = fbq;
     window._fbq = fbq;
-    loadScript('https://connect.facebook.net/en_US/fbevents.js');
     window.fbq('init', PIXEL_ID);
     window.fbq('track', 'PageView');
   }
+
+  // Visitors from a Meta ad arrive with ?fbclid=...; the Pixel normally saves it as the _fbc cookie
+  // when it loads. Save it now, in the Pixel's own format, in case they move on before it loads.
+  const fbclid = new URLSearchParams(window.location.search).get('fbclid');
+  if (PIXEL_ID && fbclid && !readCookie('_fbc')) {
+    document.cookie = `_fbc=fb.1.${Date.now()}.${encodeURIComponent(fbclid)}; max-age=${90 * 24 * 3600}; path=/; SameSite=Lax`;
+  }
+
+  afterPageIsUp(() => {
+    if (GA_ID) loadScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`);
+    if (PIXEL_ID) loadScript('https://connect.facebook.net/en_US/fbevents.js');
+  });
 }
 
 function ga(event, params) {
@@ -79,6 +111,7 @@ export function trackViewItem(product) {
 
 export function trackAddToCart(product, weight, price) {
   const item = toItem({ ...product, weight, price });
+  loadTrackingNow();
   ga('add_to_cart', { currency: CURRENCY, value: item.price, items: [item] });
   pixel('AddToCart', { content_ids: [catalogId(item)], contents: catalogContents([item]), content_name: item.item_name, content_type: 'product', value: item.price, currency: CURRENCY });
 }
@@ -90,6 +123,7 @@ const randomId = () =>
 export function trackBeginCheckout(cartItems, value) {
   const items = cartItems.map(toItem);
   const eventId = `checkout_${randomId()}`;
+  loadTrackingNow();
   ga('begin_checkout', { currency: CURRENCY, value, items });
   pixel('InitiateCheckout', { content_ids: items.map(catalogId), contents: catalogContents(items), content_type: 'product', num_items: items.reduce((n, i) => n + i.quantity, 0), value, currency: CURRENCY }, { eventID: eventId });
   return eventId;
@@ -127,6 +161,7 @@ export function trackPurchase(order) {
     toItem({ id: i.productId, name: i.productName || i.product?.name, price: i.price, quantity: i.quantity, weight: i.weight })
   );
   const value = Number(order.totalAmount) || 0;
+  loadTrackingNow(); // the customer may close the success page within seconds
   ga('purchase', { transaction_id: String(order.id), currency: CURRENCY, value, items });
   // The server sends the same Purchase through the Conversions API with this event ID; Meta keeps one
   pixel('Purchase', { content_ids: items.map(catalogId), contents: catalogContents(items), content_type: 'product', num_items: items.reduce((n, i) => n + i.quantity, 0), value, currency: CURRENCY }, { eventID: `order_${order.id}` });
