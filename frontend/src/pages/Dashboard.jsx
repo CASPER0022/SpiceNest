@@ -370,7 +370,8 @@ export default function Dashboard() {
           category: addProductForm.category,
           farmerId: addProductForm.farmerId,
           description: addProductForm.description,
-          images: [addProductForm.image],
+          // Several photos can be given, separated by commas; the first is the main photo
+          images: addProductForm.image.split(',').map(path => path.trim()).filter(Boolean),
           story: addProductForm.story
         })
       });
@@ -3754,11 +3755,11 @@ export default function Dashboard() {
 
                       {/* Image Path */}
                       <div className="space-y-1">
-                        <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Image Path</label>
+                        <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Image Paths (first is the main photo; separate with commas)</label>
                         <input
                           type="text"
                           required
-                          placeholder="e.g. /images/homepage/others.jpg"
+                          placeholder="e.g. /images/cloves/cloves-pouch.jpg, /images/cloves/cloves1.jpg"
                           value={addProductForm.image}
                           onChange={(e) => setAddProductForm(prev => ({ ...prev, image: e.target.value }))}
                           className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"

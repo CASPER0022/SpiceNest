@@ -27,14 +27,15 @@ export const SELLER = {
   state: HOME_STATE
 };
 
-// HSN codes by product name (spices: chapter 09, honey: 0409). Shipping is a transport service.
+// HSN codes by product name (spices: chapter 09, honey: 0409, cocoa beans: 1801). Shipping is a transport service.
 const HSN_RULES = [
   [/pepper|chilli|chili/i, '0904'],
   [/cardamom|nutmeg|mace/i, '0908'],
   [/clove/i, '0907'],
   [/coriander/i, '0909'],
   [/coffee/i, '0901'],
-  [/honey/i, '0409']
+  [/honey/i, '0409'],
+  [/cocoa|cacao/i, '1801']
 ];
 const SHIPPING_SAC = '9965';
 const hsnFor = (name) => (HSN_RULES.find(([pattern]) => pattern.test(name || '')) || [])[1] || '';
