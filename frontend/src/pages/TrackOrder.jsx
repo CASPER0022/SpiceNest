@@ -460,7 +460,7 @@ export default function TrackOrder() {
                 <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8">
                   <div className="flex items-center gap-2 mb-6 border-b border-gray-50 pb-4">
                     <Clock className="text-emerald-600" size={18} />
-                    <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest">Farmer Updates</h3>
+                    <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest">Farm Updates</h3>
                   </div>
                   <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
                     {order.messages.map((msg) => {
