@@ -58,6 +58,28 @@ export default function ProductDetails() {
   const [selectedWeight, setSelectedWeight] = useState(WEIGHT_OPTIONS[0]);
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(null);
+  // Swipe left / right on the main photo to move through the photos (phones)
+  const swipeStart = useRef(null);
+  const showPhoto = (step) => {
+    const images = product?.images || [];
+    if (images.length < 2) return;
+    const current = Math.max(0, images.indexOf(activeImage || images[0]));
+    setActiveImage(images[(current + step + images.length) % images.length]);
+  };
+  const onPhotoTouchStart = (e) => {
+    const t = e.touches[0];
+    swipeStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onPhotoTouchEnd = (e) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    // A clear sideways swipe only, so scrolling the page up and down still works
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) showPhoto(dx < 0 ? 1 : -1);
+  };
   const { toggleWishlist, isInWishlist } = useWishlist();
   const productWishlisted = product ? isInWishlist(product.id) : false;
 
@@ -339,7 +361,11 @@ export default function ProductDetails() {
         
         {/* Left Column: Image */}
         <div className="space-y-4">
-          <div className="aspect-square bg-stone-50 rounded-3xl overflow-hidden shadow-lg border border-gray-100 relative group">
+          <div
+            className="aspect-square bg-stone-50 rounded-3xl overflow-hidden shadow-lg border border-gray-100 relative group touch-pan-y"
+            onTouchStart={onPhotoTouchStart}
+            onTouchEnd={onPhotoTouchEnd}
+          >
             {/* Web-sized version (about half the bytes of the original); keyed so switching photos
                 starts fresh if one has to fall back to the original */}
             <SiteImg
@@ -350,6 +376,23 @@ export default function ProductDetails() {
               fetchPriority="high"
               className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
             />
+            {/* Dots showing which photo is on screen; tap one to jump to it */}
+            {product.images?.length > 1 && (
+              <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
+                {product.images.map((img, i) => {
+                  const active = (activeImage || product.images[0]) === img;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setActiveImage(img)}
+                      aria-label={`Show photo ${i + 1} of ${product.images.length}`}
+                      className={`h-2 rounded-full transition-all ${active ? 'w-5 bg-emerald-600' : 'w-2 bg-white/80 border border-gray-300'}`}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </div>
           {/* Thumbnails: a full-width row of square tiles (up to 4 across), so the photos fill the
               column beside the product details */}
