@@ -478,8 +478,6 @@ export default function WebsiteAnalytics({ apiUrl }) {
             </Card>
           </div>
 
-          <SearchSection search={data.search} singleDay={data.days === 1} />
-
           <Card title="Products" subtitle="Which spices people look at, add to cart and buy">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -533,6 +531,8 @@ export default function WebsiteAnalytics({ apiUrl }) {
               />
             </Card>
           </div>
+
+          <SearchSection search={data.search} singleDay={data.days === 1} />
 
           <Card title="Devices" subtitle="Share of visitors">
             <BarList
