@@ -2,6 +2,9 @@ import { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext();
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Track Order keeps the customer's recent orders here so they show at once on the next visit;
+// removed whenever the session ends, so the next person on this browser never sees them
+export const RECENT_ORDERS_KEY = 'recent_orders';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -32,6 +35,7 @@ export function AuthProvider({ children }) {
             // Token is invalid/expired or user has been deleted from the database
             localStorage.removeItem('user');
             localStorage.removeItem('token');
+            localStorage.removeItem(RECENT_ORDERS_KEY);
             setUser(null);
           }
         } catch (err) {
@@ -41,6 +45,7 @@ export function AuthProvider({ children }) {
       } else {
         localStorage.removeItem('user');
         localStorage.removeItem('token');
+        localStorage.removeItem(RECENT_ORDERS_KEY);
         setUser(null);
       }
       setLoading(false);
@@ -59,6 +64,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    localStorage.removeItem(RECENT_ORDERS_KEY);
   };
 
   const updateAddress = (newAddress) => {

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Calendar, MapPin, Loader2, AlertCircle, Phone, Mail, Truck, ShoppingBag, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, RECENT_ORDERS_KEY } from '../context/AuthContext';
 import usePageMeta from '../utils/usePageMeta';
 
 const statusTimeline = [
@@ -13,6 +13,16 @@ const statusTimeline = [
 ];
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+// Recent orders saved by the last visit, only if they belong to this user
+const savedRecentOrders = (userId) => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RECENT_ORDERS_KEY) || 'null');
+    return saved && userId && saved.userId === userId && Array.isArray(saved.orders) ? saved.orders : null;
+  } catch {
+    return null;
+  }
+};
 
 const authHeaders = () => {
   const token = localStorage.getItem('token');
@@ -35,7 +45,8 @@ export default function TrackOrder() {
   const [order, setOrder] = useState(null);
   const [searched, setSearched] = useState(openedFromLink);
 
-  const [recentOrders, setRecentOrders] = useState([]);
+  // null = not loaded yet (shows a placeholder); the saved list from the last visit shows at once
+  const [recentOrders, setRecentOrders] = useState(() => savedRecentOrders(user?.id));
   const [showAllOrders, setShowAllOrders] = useState(false);
 
   useEffect(() => {
@@ -59,38 +70,41 @@ export default function TrackOrder() {
       .finally(() => setLoading(false));
   }, [linkId, linkToken]);
 
+  // Shows the saved list straight away, then refreshes it from the server in the background.
+  // Keyed on the user ID, so the session check on page load does not fetch it twice.
+  const userId = user?.id;
   useEffect(() => {
-    async function fetchRecentOrders() {
-      const token = localStorage.getItem('token');
-      if (user && token) {
+    const token = localStorage.getItem('token');
+    if (!userId || !token) return;
+    let cancelled = false;
+    // summary=1: only the fields this list needs
+    fetch(`${API_URL}/api/payment/my-orders?summary=1`, { headers: { 'Authorization': `Bearer ${token}` } })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (cancelled || !res.ok || !Array.isArray(data)) return;
+        setRecentOrders(data);
         try {
-          const res = await fetch(`${API_URL}/api/payment/my-orders`, {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-          const data = await res.json();
-          if (res.ok) {
-            setRecentOrders(data);
-          }
-        } catch (err) {
-          console.error('Failed to load recent orders:', err);
+          localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify({ userId, orders: data }));
+        } catch {
+          // Storage full or blocked: the list still shows, it just isn't saved for next time
         }
-      }
-    }
-    fetchRecentOrders();
-  }, [user]);
+      })
+      .catch((err) => console.error('Failed to load recent orders:', err))
+      .finally(() => { if (!cancelled) setRecentOrders((current) => current || savedRecentOrders(userId) || []); });
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  // The page can open before the login is known; show the saved list as soon as it is
+  const [shownFor, setShownFor] = useState(userId);
+  if (shownFor !== userId) {
+    setShownFor(userId);
+    setRecentOrders(savedRecentOrders(userId));
+  }
 
   const trackRecentOrder = (recentOrder) => {
     setLoading(true);
     setSearched(true);
-    let orderEmail;
-    try {
-      const parsed = JSON.parse(recentOrder.address);
-      orderEmail = parsed.email || user?.email;
-    } catch {
-      orderEmail = user?.email;
-    }
+    const orderEmail = recentOrder.email || user?.email;
 
     setOrderId(recentOrder.id.toString());
     setEmail(orderEmail || '');
@@ -232,7 +246,20 @@ export default function TrackOrder() {
       </div>
 
       {/* Recent Orders Section for Logged-In Users */}
-      {user && !loading && recentOrders.length > 0 && (
+      {/* Placeholder while the list loads for the first time */}
+      {user && !loading && recentOrders === null && (
+        <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8 max-w-2xl mx-auto mb-12" aria-busy="true" aria-label="Loading your recent purchases">
+          <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Your Recent Purchases</h3>
+          <p className="text-xs text-gray-400 font-medium mb-6">Loading your purchases…</p>
+          <div className="space-y-3">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-[74px] bg-gray-50 border border-gray-100 rounded-2xl animate-pulse" />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {user && !loading && recentOrders?.length > 0 && (
         <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8 max-w-2xl mx-auto mb-12 animate-fadeIn">
           <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Your Recent Purchases</h3>
           <p className="text-xs text-gray-500 font-medium mb-6">

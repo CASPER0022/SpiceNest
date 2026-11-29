@@ -830,6 +830,16 @@ router.get('/my-orders', verifyToken, async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, emailVerified: true } });
     if (user?.emailVerified) await claimGuestOrders(user);
 
+    // ?summary=1 (Track Order's recent purchases): only what that list shows, and the order's email
+    if (req.query.summary === '1') {
+      const rows = await prisma.order.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, createdAt: true, status: true, totalAmount: true, address: true }
+      });
+      return res.json(rows.map(({ address, ...row }) => ({ ...row, email: parseAddress(address).email || null })));
+    }
+
     // Fetch all orders for this user, ordered by creation date (newest first)
     const orders = await prisma.order.findMany({
       where: { userId },
