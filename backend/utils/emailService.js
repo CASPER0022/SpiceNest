@@ -509,11 +509,11 @@ export async function sendCustomAdminMessage(to, name, order, messageContent) {
 }
 
 // One step of the parcel's progress in the shipping email: done steps are filled green
-const progressStep = (title, text, done) => `
+const progressStep = (title, text, done, number = 3) => `
                 <td style="width:33%;padding:0 6px;vertical-align:top;text-align:center;font-family:${SANS};">
                   <div style="width:30px;height:30px;line-height:30px;margin:0 auto 8px;border-radius:15px;font-weight:bold;font-size:14px;${done
                     ? `background:${BRAND.green};color:#ffffff;`
-                    : `background:${BRAND.paper};color:${BRAND.muted};border:2px solid ${BRAND.line};line-height:26px;width:26px;height:26px;`}">${done ? '&#10003;' : '3'}</div>
+                    : `background:${BRAND.paper};color:${BRAND.muted};border:2px solid ${BRAND.line};line-height:26px;width:26px;height:26px;`}">${done ? '&#10003;' : number}</div>
                   <div style="font-family:${SERIF};font-size:14px;font-weight:bold;color:${done ? BRAND.ink : BRAND.muted};">${title}</div>
                   <div style="margin-top:4px;font-size:12px;line-height:1.5;color:${BRAND.muted};">${text}</div>
                 </td>`;
@@ -650,6 +650,145 @@ export async function sendShippingUpdate(to, name, order, trackingNumber, tracki
     return true;
   } catch (error) {
     console.error('❌ Failed to send shipping update email via Brevo:', error.response?.body || error);
+    return false;
+  }
+}
+
+// ---------- Order processing ("we are packing your order") email ----------
+/**
+ * HTML of the "we are packing your order" email (also used for previews). Farm-direct look.
+ * @param {object} order - Order with items (and items.product.farmer for "Grown by")
+ * @param {object} opts - { name, trackingUrl }
+ */
+export function orderProcessingHtml(order, { name = '', trackingUrl = '' } = {}) {
+  const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
+  const logo = absoluteImageUrl('/images/logo.jpg');
+  // The order keeps only the amount paid, so a coupon discount (or a shipping charge) is the
+  // difference between the item prices and that amount
+  const itemsTotal = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const difference = Math.round((itemsTotal - Number(order.totalAmount || 0)) * 100) / 100;
+  const amountRow = (label, value, color = BRAND.muted) => `
+            <tr>
+              <td colspan="2" style="padding:10px 0 0;font-family:${SANS};font-size:14px;color:${color};">${label}</td>
+              <td style="padding:10px 0 0;text-align:right;font-family:${SANS};font-size:14px;color:${color};white-space:nowrap;">${value}</td>
+            </tr>`;
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>We are packing your Idukki Origins order #${escapeHtml(order.id)}</title>
+</head>
+<body style="margin:0;padding:0;background:${BRAND.cream};">
+  <div style="display:none;max-height:0;overflow:hidden;">Your spices are being weighed and packed by hand in Idukki. We will send the tracking number once it ships.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.cream};">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${BRAND.paper};border:1px solid ${BRAND.line};border-radius:16px;overflow:hidden;">
+
+        <!-- Logo -->
+        <tr><td align="center" style="padding:24px 24px 16px;">
+          <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct spices from the hills of Idukki, Kerala</div>
+        </td></tr>
+
+        <!-- Heading -->
+        <tr><td style="padding:28px 32px 26px;background:${BRAND.green};">
+          <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">We are packing your order</div>
+          <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
+            Hi${firstName ? ` ${firstName}` : ''}, good news: your spices are being weighed and packed by hand
+            at our farm in Idukki.
+          </div>
+          <div style="margin-top:18px;">${orderSummaryRow(order, 'ORDERED')}</div>
+        </td></tr>
+
+        <!-- Progress -->
+        <tr><td style="padding:28px 26px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            ${progressStep('Order received', 'Payment confirmed. Thank you!', true)}
+            ${progressStep('Packing', 'Fresh from this season, sealed in small batches.', true)}
+            ${progressStep('Shipped', 'We will email your tracking number.', false)}
+          </tr></table>
+        </td></tr>
+
+        <!-- Items -->
+        <tr><td style="padding:28px 32px 8px;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">Being packed for you</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
+            ${order.items.map(confirmationItemRow).join('')}
+            ${difference !== 0 ? amountRow('Items', rupeesText(itemsTotal)) : ''}
+            ${difference > 0 ? amountRow('Discount', `&minus;${rupeesText(difference)}`, BRAND.green) : ''}
+            ${difference < 0 ? amountRow('Shipping', rupeesText(-difference)) : ''}
+            <tr>
+              <td colspan="2" style="padding:14px 0 0;font-family:${SANS};font-size:14px;color:${BRAND.muted};">Total paid (incl. all taxes and shipping)</td>
+              <td style="padding:14px 0 0;text-align:right;font-family:${SERIF};font-size:20px;font-weight:bold;color:${BRAND.green};white-space:nowrap;">${rupeesText(order.totalAmount)}</td>
+            </tr>
+          </table>
+        </td></tr>
+${trackingUrl ? `
+        <tr><td align="center" style="padding:20px 32px 0;">
+          <a href="${escapeHtml(trackingUrl)}" style="display:inline-block;border:2px solid ${BRAND.green};color:${BRAND.green};text-decoration:none;font-family:${SANS};font-weight:bold;font-size:14px;padding:10px 24px;border-radius:30px;">View your order status</a>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;color:${BRAND.muted};">Keep this link private: it shows your delivery details.</div>
+        </td></tr>` : ''}
+
+        <!-- What happens next -->
+        <tr><td style="padding:26px 32px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="border-left:3px solid ${BRAND.earth};padding:4px 0 4px 14px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.ink};">
+              <strong style="font-family:${SERIF};font-size:14px;">What happens next:</strong>
+              your parcel usually leaves Idukki within 1 to 2 working days. As soon as it is booked with the courier,
+              we will email you the tracking number.
+            </td>
+          </tr></table>
+        </td></tr>
+
+        <!-- Help + footer -->
+        <tr><td style="padding:28px 32px 0;">
+          <div style="border-top:1px solid ${BRAND.line};"></div>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 32px 28px;font-family:${SANS};font-size:13px;line-height:1.7;color:${BRAND.muted};">
+          Need to change something? Just reply to this email,<br>
+          or WhatsApp us at <a href="https://wa.me/918129074658" style="color:${BRAND.green};font-weight:bold;text-decoration:none;">+91 81290 74658</a>.
+          <div style="margin-top:16px;font-family:${SERIF};font-size:15px;color:${BRAND.green};">Idukki Origins</div>
+          <div style="font-size:11px;color:${BRAND.muted};">Kanjikuzhy, Idukki, Kerala 685606 &middot; <a href="${escapeHtml(PUBLIC_SITE_URL)}" style="color:${BRAND.muted};">idukkiorigins.com</a></div>
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Tells the customer their order is being packed (sent when an order moves from PAID to Processing).
+ * @param {string} to - recipient
+ * @param {string} name - greeting name ('' for the generic greeting)
+ * @param {object} order - Order with items
+ * @param {string} [trackingUrl] - secret order tracking link on our site
+ */
+export async function sendOrderProcessing(to, name, order, trackingUrl) {
+  try {
+    if (!process.env.BREVO_API_KEY) {
+      console.error('❌ BREVO_API_KEY is missing');
+      return false;
+    }
+
+    const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
+
+    const response = await client.transactionalEmails.sendTransacEmail({
+      subject: `We are packing your Idukki Origins order #${order.id}`,
+      htmlContent: orderProcessingHtml(order, { name, trackingUrl }),
+      sender: { name: "Idukki Origins", email: SENDER_EMAIL },
+      to: [{ email: to, name: name || "Valued Customer" }],
+      replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }
+    });
+
+    console.log('✅ Order processing email sent via Brevo:', response.data?.messageId || response.messageId || 'Success');
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to send order processing email via Brevo:', error.response?.body || error);
     return false;
   }
 }

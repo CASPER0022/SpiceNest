@@ -4,7 +4,7 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import pkg from '@prisma/client';
 import prisma from '../db.js';
-import { sendOrderConfirmation, sendCustomAdminMessage, sendShippingUpdate } from '../utils/emailService.js';
+import { sendOrderConfirmation, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing } from '../utils/emailService.js';
 import { plainPersonName } from '../utils/personName.js';
 import { CARRIERS, DEFAULT_CARRIER, carrierFor, trackingInfo } from '../utils/carriers.js';
 import { invalidateProducts } from '../utils/cache.js';
@@ -358,6 +358,31 @@ async function sendConfirmationEmail(order, actor = null) {
       : `Order confirmation email to ${recipient} could not be sent.`
   }]);
   return { sent, recipient, withInvoice: Boolean(invoice) };
+}
+
+// "We are packing your order" email, sent automatically when an admin moves an order from PAID
+// to Processing (single or bulk). Runs in the background, so the status change never waits on it,
+// and records the result in the order history.
+async function sendProcessingEmail(orderId, actor = null) {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+  if (!order) return;
+  const recipient = await orderRecipient(order);
+  if (!recipient) return;
+  const address = parseAddress(order.address);
+  // Guests' typed names are only used when they are a plain personal name
+  const name = order.userId ? (address.fullName || '') : plainPersonName(address.fullName);
+  const trackingUrl = order.trackingToken ? `${FRONTEND_URL}/track-order?id=${order.id}&token=${order.trackingToken}` : '';
+  const sent = await sendOrderProcessing(recipient, name, order, trackingUrl);
+  await logOrderEvents([{
+    orderId,
+    type: 'email',
+    actor,
+    message: sent ? `"We are packing your order" email sent to ${recipient}.` : `"We are packing your order" email to ${recipient} could not be sent.`
+  }]);
+}
+const startedProcessing = (result) => result && result.oldStatus === 'PAID' && result.order.status === 'Processing';
+function sendProcessingInBackground(orderId, actor) {
+  sendProcessingEmail(orderId, actor).catch((e) => console.error('Packing email task failed:', e));
 }
 
 // First-order coupons (e.g. STARTER) need a logged-in customer who has never ordered before.
@@ -1178,8 +1203,10 @@ router.put('/admin/orders/:id/status', verifyToken, async (req, res) => {
     }
     if (result.stockChange) invalidateProducts(result.stockMoves.map((move) => move.productId));
     await logOrderEvents(statusChangeEvents(orderId, result, adminUser.email));
+    const packingEmail = startedProcessing(result);
+    if (packingEmail) sendProcessingInBackground(orderId, adminUser.email);
 
-    res.json({ success: true, order: result.order, stockChange: result.stockChange });
+    res.json({ success: true, order: result.order, stockChange: result.stockChange, packingEmail });
   } catch (error) {
     console.error('Update order status error:', error);
     res.status(500).json({ error: 'Failed to update order status' });
@@ -1357,6 +1384,7 @@ router.put('/admin/bulk/orders/status', verifyToken, async (req, res) => {
       const result = await prisma.$transaction((tx) => setOrderStatus(tx, orderId, status), TX_OPTIONS);
       if (result?.stockChange) invalidateProducts(result.stockMoves.map((move) => move.productId));
       await logOrderEvents(statusChangeEvents(orderId, result, admin?.email || null));
+      if (startedProcessing(result)) sendProcessingInBackground(orderId, admin?.email || null);
     }
 
     res.json({ success: true, status, updatedIds, skippedIds: ids.filter((id) => !updatedIds.includes(id)) });

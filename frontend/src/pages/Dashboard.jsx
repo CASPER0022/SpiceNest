@@ -445,6 +445,12 @@ export default function Dashboard() {
   };
 
   const handleStatusChange = async (orderId, newStatus) => {
+    // Paid -> Processing emails the customer "We are packing your order", so check first
+    const current = orders.find(o => o.id === orderId);
+    if (current?.status === 'PAID' && newStatus === 'Processing'
+      && !window.confirm(`Move order #${orderId} to Processing?\n\nThe customer will be emailed that their order is being packed.`)) {
+      return;
+    }
     try {
       const token = localStorage.getItem('token');
       const res = await fetch(`${API_URL}/api/payment/admin/orders/${orderId}/status`, {
@@ -471,6 +477,9 @@ export default function Dashboard() {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (prodRes.ok) setProducts(await prodRes.json());
+      } else if (data.packingEmail) {
+        toast.success(`Order #${orderId} moved to Processing. Packing email is on its way to the customer.`);
+        setTimeout(() => setHistoryVersion(v => v + 1), 4000); // the email shows in the order history once sent
       } else {
         toast.success(`Order #${orderId} updated to ${newStatus}`);
       }
