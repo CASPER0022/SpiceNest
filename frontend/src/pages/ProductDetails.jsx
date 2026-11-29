@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useViewed } from '../context/ViewedContext';
 import { useAuth } from '../context/AuthContext';
@@ -376,6 +376,27 @@ export default function ProductDetails() {
               fetchPriority="high"
               className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
             />
+            {/* Previous / next arrows on computers (phones swipe) */}
+            {product.images?.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => showPhoto(-1)}
+                  aria-label="Previous photo"
+                  className="hidden md:flex absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-md border border-gray-100 hover:bg-white hover:text-emerald-700 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft size={22} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => showPhoto(1)}
+                  aria-label="Next photo"
+                  className="hidden md:flex absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-md border border-gray-100 hover:bg-white hover:text-emerald-700 transition-colors cursor-pointer"
+                >
+                  <ChevronRight size={22} />
+                </button>
+              </>
+            )}
             {/* Dots showing which photo is on screen; tap one to jump to it */}
             {product.images?.length > 1 && (
               <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
@@ -387,7 +408,7 @@ export default function ProductDetails() {
                       type="button"
                       onClick={() => setActiveImage(img)}
                       aria-label={`Show photo ${i + 1} of ${product.images.length}`}
-                      className={`h-2 rounded-full transition-all ${active ? 'w-5 bg-emerald-600' : 'w-2 bg-white/80 border border-gray-300'}`}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${active ? 'w-5 bg-emerald-600' : 'w-2 bg-white/80 border border-gray-300'}`}
                     />
                   );
                 })}
@@ -402,7 +423,7 @@ export default function ProductDetails() {
               <button 
                 key={i} 
                 onClick={() => setActiveImage(img)}
-                className={`aspect-square rounded-2xl overflow-hidden border-2 ${(activeImage || product.images[0]) === img ? 'border-emerald-500 opacity-100' : 'border-transparent opacity-70'} hover:opacity-100 transition-opacity bg-stone-50`}
+                className={`aspect-square rounded-2xl overflow-hidden border-2 ${(activeImage || product.images[0]) === img ? 'border-emerald-500 opacity-100' : 'border-transparent opacity-70'} hover:opacity-100 transition-opacity bg-stone-50 cursor-pointer`}
               >
                  <img 
                    src={thumbSrc(img)} 
