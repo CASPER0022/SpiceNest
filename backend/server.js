@@ -299,7 +299,7 @@ app.put('/api/products/:id', verifyToken, async (req, res) => {
   try {
     const id = parseRouteId(req.params.id);
     if (id === null) return res.status(400).json({ error: 'Invalid product ID' });
-    const { price, stock, isArchived, name, description, category, story } = req.body;
+    const { price, stock, isArchived, name, description, category, story, farmerId } = req.body;
 
     const user = await prisma.user.findUnique({
       where: { id: req.user.id }
@@ -317,10 +317,18 @@ app.put('/api/products/:id', verifyToken, async (req, res) => {
     if (description !== undefined) updatedData.description = description;
     if (category !== undefined) updatedData.category = category;
     if (story !== undefined) updatedData.story = story;
+    if (farmerId !== undefined) {
+      const farmer = Number.isInteger(Number(farmerId))
+        ? await prisma.farmer.findUnique({ where: { id: Number(farmerId) }, select: { id: true } })
+        : null;
+      if (!farmer) return res.status(400).json({ error: 'Choose a valid farmer' });
+      updatedData.farmerId = farmer.id;
+    }
 
     const updatedProduct = await prisma.product.update({
       where: { id },
-      data: updatedData
+      data: updatedData,
+      include: { farmer: true }
     });
 
     // Invalidate product caches

@@ -324,7 +324,8 @@ export default function Dashboard() {
     name: '',
     description: '',
     category: '',
-    story: ''
+    story: '',
+    farmerId: ''
   });
   const [savingProduct, setSavingProduct] = useState(false);
 
@@ -925,7 +926,8 @@ export default function Dashboard() {
       name: product.name,
       description: product.description,
       category: product.category,
-      story: product.story || 'Write bibin John'
+      story: product.story || 'Write bibin John',
+      farmerId: product.farmerId ?? product.farmer?.id ?? ''
     });
   };
 
@@ -955,7 +957,8 @@ export default function Dashboard() {
           name: editProductForm.name,
           description: editProductForm.description,
           category: editProductForm.category,
-          story: editProductForm.story
+          story: editProductForm.story,
+          ...(editProductForm.farmerId !== '' && { farmerId: Number(editProductForm.farmerId) })
         })
       });
 
@@ -3613,6 +3616,21 @@ export default function Dashboard() {
                       <option value="Powders">Powders</option>
                       <option value="Beverages">Beverages</option>
                       <option value="Sweeteners">Sweeteners</option>
+                    </select>
+                  </div>
+
+                  {/* Farmer who grows it (shown on the product page) */}
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Farmer</label>
+                    <select
+                      value={editProductForm.farmerId}
+                      onChange={(e) => setEditProductForm(prev => ({ ...prev, farmerId: e.target.value }))}
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                    >
+                      {editProductForm.farmerId === '' && <option value="">Choose a farmer</option>}
+                      {farmers.map((farm) => (
+                        <option key={farm.id} value={farm.id}>{farm.name}</option>
+                      ))}
                     </select>
                   </div>
                 </div>
