@@ -12,7 +12,7 @@ import { normalizeIndianMobile } from '../utils/phone.js';
 import { renderInvoicePdf, renderInvoicesPdf, invoiceFileName, invoiceData } from '../utils/invoice.js';
 import { orderAmounts } from '../utils/tax.js';
 import { renderShippingLabelPdf, renderShippingLabelsPdf, labelFileName } from '../utils/shippingLabel.js';
-import { verifyToken, optionalAuth, getRequestUser } from './auth.js';
+import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './auth.js';
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
 import { readMetaBrowser, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
 import { priceCart, CheckoutError, WEIGHT_OPTIONS, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
@@ -825,7 +825,11 @@ router.post('/stripe-webhook', async (req, res) => {
 router.get('/my-orders', verifyToken, async (req, res) => {
   try {
     const userId = req.user.id;
-    
+
+    // Orders this customer placed as a guest (logged out) with their verified email show here too
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, emailVerified: true } });
+    if (user?.emailVerified) await claimGuestOrders(user);
+
     // Fetch all orders for this user, ordered by creation date (newest first)
     const orders = await prisma.order.findMany({
       where: { userId },

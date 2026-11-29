@@ -48,8 +48,9 @@ async function issueVerificationEmail(user) {
 }
 
 // Guest orders placed with this email become the user's orders. Only ever called AFTER the
-// email has been proven to belong to the user.
-async function claimGuestOrders(user) {
+// email has been proven to belong to the user: when it is verified, and again whenever a verified
+// user opens My Orders (for guest checkouts made after verifying, e.g. while logged out).
+export async function claimGuestOrders(user) {
   try {
     const candidates = await prisma.order.findMany({
       where: { userId: null, address: { contains: user.email, mode: 'insensitive' } },
@@ -60,7 +61,7 @@ async function claimGuestOrders(user) {
     for (const order of candidates) {
       try {
         const parsed = JSON.parse(order.address);
-        if (parsed && typeof parsed.email === 'string' && parsed.email.toLowerCase().trim() === user.email) {
+        if (parsed && typeof parsed.email === 'string' && parsed.email.toLowerCase().trim() === user.email.toLowerCase().trim()) {
           ids.push(order.id);
         }
       } catch (addrErr) {
