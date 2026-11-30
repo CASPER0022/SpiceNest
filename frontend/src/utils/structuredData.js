@@ -98,6 +98,49 @@ export function blogPostingJsonLd(post) {
   };
 }
 
+// Recipe data for a blog post with a recipe card (see PLUM_CAKE_RECIPE in data/plumCakeSpices.js),
+// so Google can show the article as a recipe. textOf turns an ingredient or step into one line.
+export function recipeJsonLd(recipe, post, textOf) {
+  const url = `${SITE_URL}/blog/${post.slug}`;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Recipe',
+    name: recipe.name,
+    description: recipe.description,
+    image: [absolute(post.cover)],
+    author: { '@type': 'Organization', name: post.author, url: SITE_URL },
+    datePublished: post.date,
+    prepTime: `PT${recipe.prepMinutes}M`,
+    cookTime: `PT${recipe.bakeMinutes}M`,
+    recipeYield: `1 cake (${recipe.slices} slices)`,
+    recipeCategory: 'Dessert',
+    recipeCuisine: 'Kerala',
+    keywords: 'Kerala plum cake, Christmas cake, plum cake recipe, Christmas fruit cake',
+    recipeIngredient: recipe.groups.flatMap((group) => group.items.map(textOf)),
+    recipeInstructions: recipe.steps.map((step, i) => ({
+      '@type': 'HowToStep',
+      name: step.title,
+      text: textOf(step.text),
+      url: `${url}#recipe-step-${i + 1}`
+    })),
+    mainEntityOfPage: url
+  };
+}
+
+// FAQ data for a blog post's question-and-answer block ({ q, a } items)
+export function faqJsonLd(items) {
+  if (!items?.length) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: items.map(({ q, a }) => ({
+      '@type': 'Question',
+      name: q,
+      acceptedAnswer: { '@type': 'Answer', text: a }
+    }))
+  };
+}
+
 // Adds a JSON-LD block while the page is open. A ready-made page (scripts/prerender.js) already
 // has a block with the same id, written when the site was built: it is replaced by the live one.
 export function useJsonLd(id, data) {

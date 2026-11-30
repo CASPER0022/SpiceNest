@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Link2, Share2, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, CalendarDays, ChevronDown, Check, Clock, Link2, Share2, Sparkles, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import usePageMeta, { shortDescription } from '../utils/usePageMeta';
-import { useJsonLd, breadcrumbJsonLd, blogPostingJsonLd } from '../utils/structuredData';
+import { useJsonLd, breadcrumbJsonLd, blogPostingJsonLd, faqJsonLd, recipeJsonLd } from '../utils/structuredData';
 import { formatPostDate, getPost, sortedPosts } from '../data/blogPosts';
+import { POST_BLOCKS } from '../data/blogPostBlocks';
 import SpiceRouteExplorer from '../components/blog/SpiceRouteExplorer';
 import { CardamomCalendar, CardamomGrades, CardamomJourney } from '../components/blog/CardamomStory';
+import { BakingTimeline, FiveSpices, RecipeCard, SpiceKit, SpiceMixCalculator } from '../components/blog/PlumCakeSpices';
+import { PLUM_CAKE_RECIPE, recipeTextBoth } from '../data/plumCakeSpices';
 import SiteImg from '../components/SiteImg';
 
 const SITE_URL = 'https://www.idukkiorigins.com';
@@ -64,8 +67,9 @@ function FactCards({ items }) {
   );
 }
 
-function SpiceCards({ only, title = 'The spices of the route, from Idukki' }) {
-  const list = only ? SPICES.filter((spice) => only.includes(spice.slug)) : SPICES;
+// notes: optional { slug: text } to replace a card's line for one article
+function SpiceCards({ only, title = 'The spices of the route, from Idukki', notes }) {
+  const list = (only ? SPICES.filter((spice) => only.includes(spice.slug)) : SPICES).map((spice) => ({ ...spice, note: notes?.[spice.slug] || spice.note }));
   return (
     <div className="not-prose my-10">
       <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-700 mb-3">{title}</p>
@@ -93,7 +97,8 @@ function SpiceCards({ only, title = 'The spices of the route, from Idukki' }) {
   );
 }
 
-function Quiz({ title, questions: QUIZ }) {
+// win / lose: the message after the last answer, for a full score or not
+function Quiz({ title, questions: QUIZ, win = 'A true spice trader. 🌶️', lose = 'Not bad, sailor. ⛵' }) {
   const [picked, setPicked] = useState({});
   const answered = Object.keys(picked).length;
   const score = QUIZ.filter((item, i) => picked[i] === item.answer).length;
@@ -144,7 +149,7 @@ function Quiz({ title, questions: QUIZ }) {
       {answered === QUIZ.length && (
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white/10 p-4">
           <p className="font-extrabold">
-            You got {score} of {QUIZ.length}! {score === QUIZ.length ? 'A true spice trader. 🌶️' : 'Not bad, sailor. ⛵'}
+            You got {score} of {QUIZ.length}! {score === QUIZ.length ? win : lose}
           </p>
           <button type="button" onClick={() => setPicked({})} className="text-sm font-bold text-emerald-300 hover:text-white">
             Try again
@@ -200,9 +205,9 @@ function Block({ block }) {
     case 'facts':
       return <FactCards items={block.items} />;
     case 'spices':
-      return <SpiceCards only={block.only} title={block.title} />;
+      return <SpiceCards only={block.only} title={block.title} notes={block.notes} />;
     case 'quiz':
-      return <Quiz title={block.title} questions={block.questions} />;
+      return <Quiz title={block.title} questions={block.questions} win={block.win} lose={block.lose} />;
     case 'cta':
       return <ShopCta title={block.title} image={block.image} />;
     case 'journey':
@@ -211,6 +216,39 @@ function Block({ block }) {
       return <CardamomCalendar />;
     case 'grades':
       return <CardamomGrades />;
+    case 'fiveSpices':
+      return <FiveSpices />;
+    case 'spiceMix':
+      return <SpiceMixCalculator />;
+    case 'spiceKit':
+      return <SpiceKit />;
+    case 'recipe':
+      return <RecipeCard />;
+    case 'faq':
+      return (
+        <div className="not-prose my-8 divide-y divide-gray-100 rounded-3xl border border-gray-100 bg-white">
+          {block.items.map((item) => (
+            <details key={item.q} className="group px-5 sm:px-6">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-extrabold text-gray-900 [&::-webkit-details-marker]:hidden">
+                {item.q}
+                <ChevronDown className="w-5 h-5 shrink-0 text-emerald-700 transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="pb-5 -mt-1 text-gray-600 leading-relaxed">{item.a}</p>
+            </details>
+          ))}
+        </div>
+      );
+    case 'jump':
+      return (
+        <a
+          href={block.href}
+          className="not-prose inline-flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800"
+        >
+          {block.text} <ArrowDown className="w-4 h-4" />
+        </a>
+      );
+    case 'bakingTimeline':
+      return <BakingTimeline />;
     default:
       return (
         <p className="text-[17px] sm:text-lg leading-8 text-gray-700">
@@ -259,9 +297,11 @@ function useActiveHeading(ids) {
 
 export default function BlogPost() {
   const { slug } = useParams();
-  const post = getPost(slug);
+  // The article's details and its text (kept in a separate file that only this page loads)
+  const details = getPost(slug);
+  const post = details && { ...details, blocks: POST_BLOCKS[details.slug] || [] };
   usePageMeta(
-    post ? post.title : 'Article not found',
+    post ? post.seoTitle || post.title : 'Article not found',
     post ? (post.seoDescription || shortDescription(post.excerpt)) : undefined,
     { image: post?.cover, type: post ? 'article' : 'website', noindex: !post }
   );
@@ -269,6 +309,11 @@ export default function BlogPost() {
 
   // Home › Blog › article title in Google results
   useJsonLd('breadcrumb-jsonld', post && breadcrumbJsonLd([['Blog', '/blog'], [post.title, `/blog/${post.slug}`]]));
+
+  // A post with a recipe card is also described as a recipe
+  const hasRecipe = Boolean(post?.blocks.some((b) => b.type === 'recipe'));
+  useJsonLd('recipe-jsonld', hasRecipe && recipeJsonLd(PLUM_CAKE_RECIPE, post, recipeTextBoth));
+  useJsonLd('faq-jsonld', post && faqJsonLd(post.blocks.find((b) => b.type === 'faq')?.items));
 
   const headings = post ? post.blocks.filter((b) => b.type === 'h2') : [];
   const active = useActiveHeading(headings.map((h) => h.id));
@@ -311,9 +356,20 @@ export default function BlogPost() {
 
       {/* Hero */}
       <header className="relative overflow-hidden bg-emerald-950 text-white">
-        <SiteImg size="web" src={post.cover} alt={post.coverAlt} className="absolute inset-0 w-full h-full object-cover opacity-40" />
-        <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/60 to-transparent" />
-        <div className="relative max-w-4xl mx-auto px-4 pt-14 pb-12 sm:pt-20 sm:pb-16">
+        {post.clearCover ? (
+          // The photo at full strength: above the title on phones, on the right on computers
+          <div className="relative h-72 sm:h-96 lg:absolute lg:inset-y-0 lg:right-0 lg:left-[36%] lg:h-auto">
+            <SiteImg size="web" src={post.cover} alt={post.coverAlt} fetchPriority="high" className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: post.coverFocus }} />
+            <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-transparent to-transparent lg:bg-gradient-to-r lg:from-emerald-950 lg:via-emerald-950/20 lg:to-transparent" />
+          </div>
+        ) : (
+          <>
+            <SiteImg size="web" src={post.cover} alt={post.coverAlt} fetchPriority="high" className="absolute inset-0 w-full h-full object-cover opacity-40" />
+            <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/60 to-transparent" />
+          </>
+        )}
+        <div className={`relative max-w-4xl mx-auto px-4 ${post.clearCover ? 'pt-4 pb-12 lg:pt-20 lg:pb-16 lg:max-w-6xl' : 'pt-14 pb-12 sm:pt-20 sm:pb-16'}`}>
+          <div className={post.clearCover ? 'lg:max-w-[46%]' : ''}>
           <Link to="/blog" className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-200 hover:text-white">
             <ArrowLeft className="w-4 h-4" /> All articles
           </Link>
@@ -336,6 +392,7 @@ export default function BlogPost() {
             <button type="button" onClick={share} className="inline-flex items-center gap-1.5 hover:text-white">
               <Share2 className="w-4 h-4" /> Share
             </button>
+          </div>
           </div>
         </div>
       </header>

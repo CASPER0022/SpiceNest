@@ -227,6 +227,7 @@ const STATIC_PAGES = [
   ['/reviews', '0.5', 'weekly'],
   ['/gallery', '0.4', 'monthly'],
   ['/blog', '0.5', 'weekly'],
+  ['/blog/kerala-christmas-plum-cake-spices', '0.5', 'monthly'],
   ['/blog/cardamom-cultivation-from-plant-to-plate', '0.5', 'monthly'],
   ['/blog/the-spice-route-from-idukki', '0.5', 'monthly'],
   ['/contact', '0.5', 'monthly'],

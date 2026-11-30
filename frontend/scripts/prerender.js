@@ -25,10 +25,12 @@ import process from 'node:process';
 import { loadEnv } from 'vite';
 
 import { PAGE_META } from '../src/data/pageMeta.js';
-import { BLOG_POSTS, sortedPosts, formatPostDate } from '../src/data/blogPosts.js';
-import { productJsonLd, breadcrumbJsonLd, blogPostingJsonLd } from '../src/utils/structuredData.js';
+import { BLOG_POSTS, sortedPosts, formatPostDate, postsForProduct } from '../src/data/blogPosts.js';
+import { POST_BLOCKS } from '../src/data/blogPostBlocks.js';
+import { BAKING_PLANS, PLUM_CAKE_RECIPE, PLUM_CAKE_SPICES, SPICE_KIT, gramsText, recipeTextBoth, spoonText } from '../src/data/plumCakeSpices.js';
+import { productJsonLd, breadcrumbJsonLd, blogPostingJsonLd, faqJsonLd, recipeJsonLd } from '../src/utils/structuredData.js';
 import { shortDescription, DEFAULT_DESCRIPTION, DEFAULT_SHARE_IMAGE } from '../src/utils/usePageMeta.js';
-import { thumbSrc } from '../src/utils/images.js';
+import { thumbSrc, webSrc, phoneSrc, hasPhoneVersion } from '../src/utils/images.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -126,9 +128,10 @@ const HIDE_STYLE = '<style>@media (scripting: enabled) { #prerendered { display:
  * @param {string} [page.image]     link-preview picture (site path or URL)
  * @param {string} [page.type]      og:type: website, product, article or profile
  * @param {object[]} [page.jsonLd]  [id, data] pairs; the ids match the app's useJsonLd ids
+ * @param {string} [page.preloadImage]  the page's first large photo, fetched before the app's scripts run
  * @param {string} page.body        main text (HTML)
  */
-function renderPage({ path, title, description, image, type = 'website', jsonLd = [], body }) {
+function renderPage({ path, title, description, image, type = 'website', jsonLd = [], preloadImage, body }) {
   const fullTitle = title ? `${title} | ${SITE}` : HOME_TITLE;
   const text = description || DEFAULT_DESCRIPTION;
   const url = `${SITE_URL}${path === '/' ? '/' : encodeURI(path)}`;
@@ -152,6 +155,7 @@ function renderPage({ path, title, description, image, type = 'website', jsonLd 
 
   const extraHead = [
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
+    ...preloadLinks(preloadImage),
     HIDE_STYLE,
     ...jsonLd
       .filter(([, data]) => data)
@@ -164,6 +168,19 @@ function renderPage({ path, title, description, image, type = 'website', jsonLd 
   const file = path === '/' ? join(DIST, 'index.html') : join(DIST, ...path.split('/').filter(Boolean), 'index.html');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
+}
+
+// Asks the browser to download a page's first large photo straight away, instead of after the app's
+// scripts have run (it is usually the largest thing on screen). Same versions and the same phone /
+// computer split as SiteImg size="web", so the photo is downloaded only once.
+function preloadLinks(src) {
+  const built = (path) => path && path !== src && existsSync(join(DIST, decodeURI(path)));
+  const tag = (path, media) => `<link rel="preload" as="image" href="${escapeHtml(encodeURI(path))}"${media ? ` media="${media}"` : ''} fetchpriority="high" />`;
+  if (!src || !built(webSrc(src))) return [];
+  if (hasPhoneVersion(src) && built(phoneSrc(src))) {
+    return [tag(phoneSrc(src), '(max-width: 767px)'), tag(webSrc(src), '(min-width: 768px)')];
+  }
+  return [tag(webSrc(src))];
 }
 
 // Links on every page, so crawlers can find the whole site from any page
@@ -200,6 +217,7 @@ ${packs.length
     : '<p>Out of stock.</p>'}
 ${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : ''}
 ${product.story ? `<section>\n<h2>The story</h2>\n${paragraphs(product.story)}\n</section>` : ''}
+${postsForProduct(product.slug).length ? `<section>\n<h2>From the blog</h2>\n<ul>${postsForProduct(product.slug).map((post) => `<li>${link(`/blog/${post.slug}`, post.title)}</li>`).join('')}</ul>\n</section>` : ''}
 </article>`;
 }
 
@@ -214,14 +232,64 @@ ${grows.length ? `<h2>Spices from ${escapeHtml(farmer.name)}</h2>\n<ul>${grows.m
 </article>`;
 }
 
-// Blog content blocks as plain HTML; interactive blocks (map, quiz, timeline) are left out
+// "6 weeks", "10 days", "1 day": how long before Christmas a baking plan step is done
+const beforeChristmas = (days) => (days >= 14 && days % 7 === 0 ? `${days / 7} weeks` : `${days} day${days === 1 ? '' : 's'}`);
+const bakingStepWhen = (step) =>
+  step.to === 0 ? 'Christmas Eve and Christmas Day' : `${beforeChristmas(step.from)} to ${beforeChristmas(step.to)} before Christmas`;
+const productBySlug = (slug) => products.find((p) => p.slug === slug);
+
+// Blog content blocks as plain HTML. The interactive blocks of the plum cake article are written out
+// as text; the Spice Route map and the cardamom article's journey, calendar and pod sizer are left out.
 function blogBlock(block) {
   switch (block.type) {
+    case 'jump': return `<p>${link(block.href, block.text)}</p>`;
+    // The spice mixer: the classic mix for one cake
+    case 'spiceMix': {
+      const total = PLUM_CAKE_SPICES.reduce((sum, s) => sum + s.tspPerCake, 0);
+      return `<h3>Classic plum cake spice mix for one cake (250 g flour)</h3>
+<ul>${PLUM_CAKE_SPICES.map((s) => `<li>${escapeHtml(s.name)}: ${escapeHtml(spoonText(s.tspPerCake))} (${escapeHtml(gramsText(s.tspPerCake * s.gramsPerTsp))})</li>`).join('')}</ul>
+<p>Total: ${escapeHtml(spoonText(total))}. For 500 g of flour, use twice as much.</p>`;
+    }
+    // The Christmas Spice Kit with today's prices; spices that are out of stock are left out, as on the page
+    case 'spiceKit': {
+      const kit = SPICE_KIT.slugs.map(productBySlug).filter((p) => p && p.stock >= 0.1);
+      if (!kit.length) return '';
+      const total = kit.reduce((sum, p) => sum + p.price, 0);
+      return `<h3>Christmas Spice Kit</h3>
+<p>${kit.length} spices for your plum cake, ${SPICE_KIT.weight.replace('g', ' g')} each, for ${rupees(total)}${total >= 500 ? ' with free delivery' : ''}:</p>
+<ul>${kit.map((p) => `<li>${link(`/product/${p.slug}`, p.name)}: ${rupees(p.price)}</li>`).join('')}</ul>`;
+    }
+    // The baking plan: both versions, step by step
+    case 'bakingTimeline': return BAKING_PLANS.map((plan) => `<h3>Baking plan: ${escapeHtml(plan.label.toLowerCase())}</h3>
+<ol>${plan.steps.map((step) => `<li><strong>${escapeHtml(step.title)}</strong> (${escapeHtml(bakingStepWhen(step))}). ${escapeHtml(step.text)}</li>`).join('')}</ol>`).join('\n');
+    case 'quiz': return `<h3>${escapeHtml(block.title)}</h3>
+<ol>${(block.questions || []).map((item) => `<li>${escapeHtml(item.q)} Answer: ${escapeHtml(item.options[item.answer])}. ${escapeHtml(item.why)}</li>`).join('')}</ol>`;
+    case 'spices': {
+      // Without `only`, the cards show all five spices of the Spice Route (as in BlogPost.jsx)
+      const list = (block.only || ['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower']).map(productBySlug).filter(Boolean);
+      return list.length
+        ? `<h3>${escapeHtml(block.title || 'Spices from Idukki')}</h3>
+<ul>${list.map((p) => `<li>${link(`/product/${p.slug}`, p.name)}${block.notes?.[p.slug] ? `: ${escapeHtml(block.notes[p.slug])}` : ''}</li>`).join('')}</ul>`
+        : '';
+    }
+    case 'cta': return `<p>${escapeHtml(block.title || 'Spices from Idukki')}: ${link('/shop', 'shop spices')}.</p>`;
     case 'p': return `<p>${inlineText(block.text)}</p>`;
     case 'h2': return `<h2 id="${escapeHtml(block.id)}">${inlineText(block.text)}</h2>`;
     case 'quote': return `<blockquote><p>${inlineText(block.text)}</p>${block.cite ? `<cite>${escapeHtml(block.cite)}</cite>` : ''}</blockquote>`;
     case 'image': return `<figure>${img(block.src, block.alt)}${block.caption ? `<figcaption>${escapeHtml(block.caption)}</figcaption>` : ''}</figure>`;
     case 'facts': return `<dl>${(block.items || []).map((item) => `<dt>${escapeHtml(item.front)}</dt><dd>${escapeHtml(item.back)}</dd>`).join('')}</dl>`;
+    // The plum cake article's spice picker, as one short section per spice
+    case 'fiveSpices': return PLUM_CAKE_SPICES.map((spice) => `<h3>${escapeHtml(spice.name)} (${escapeHtml(spice.local)})</h3>
+<p>${escapeHtml(spice.text)}</p>
+<p>In one cake (250 g flour): ${escapeHtml(spoonText(spice.tspPerCake))} ground. ${escapeHtml(spice.tip)}</p>`).join('\n');
+    case 'faq': return (block.items || []).map((item) => `<h3>${escapeHtml(item.q)}</h3>\n<p>${escapeHtml(item.a)}</p>`).join('\n');
+    // The recipe card: ingredients and method (the rum version, with the alcohol-free choice in brackets)
+    case 'recipe': return `<h3>${escapeHtml(PLUM_CAKE_RECIPE.name)}</h3>
+<p>${escapeHtml(PLUM_CAKE_RECIPE.description)} Makes ${escapeHtml(PLUM_CAKE_RECIPE.makes)}, about ${PLUM_CAKE_RECIPE.slices} slices.</p>
+<h4>Ingredients</h4>
+${PLUM_CAKE_RECIPE.groups.map((group) => `<p>${escapeHtml(group.title)}</p><ul>${group.items.map((item) => `<li>${escapeHtml(recipeTextBoth(item))}</li>`).join('')}</ul>`).join('\n')}
+<h4>Method</h4>
+<ol>${PLUM_CAKE_RECIPE.steps.map((step, i) => `<li id="recipe-step-${i + 1}"><strong>${escapeHtml(step.title)}.</strong> ${escapeHtml(recipeTextBoth(step.text))}</li>`).join('')}</ol>`;
     default: return '';
   }
 }
@@ -327,16 +395,19 @@ add({
 ${postList(sortedPosts())}`
 });
 
-for (const post of BLOG_POSTS) {
+for (const post of BLOG_POSTS.map((details) => ({ ...details, blocks: POST_BLOCKS[details.slug] || [] }))) {
   add({
     path: `/blog/${post.slug}`,
-    title: post.title,
+    title: post.seoTitle || post.title,
     description: post.seoDescription || shortDescription(post.excerpt),
     image: post.cover,
+    preloadImage: post.cover,
     type: 'article',
     jsonLd: [
       ['blogpost-jsonld', blogPostingJsonLd(post)],
-      ['breadcrumb-jsonld', breadcrumbJsonLd([['Blog', '/blog'], [post.title, `/blog/${post.slug}`]])]
+      ['breadcrumb-jsonld', breadcrumbJsonLd([['Blog', '/blog'], [post.title, `/blog/${post.slug}`]])],
+      ...(post.blocks.some((b) => b.type === 'recipe') ? [['recipe-jsonld', recipeJsonLd(PLUM_CAKE_RECIPE, post, recipeTextBoth)]] : []),
+      ['faq-jsonld', faqJsonLd(post.blocks.find((b) => b.type === 'faq')?.items)]
     ],
     body: blogPostBody(post)
   });

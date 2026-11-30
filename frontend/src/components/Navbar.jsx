@@ -1,15 +1,25 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShoppingCart, User, Menu, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 export default function Navbar() {
   const { cartCount, setIsCartOpen } = useCart();
   const { user, logout } = useAuth();
   const { wishlistCount } = useWishlist();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  // The menu item for the section being viewed: product pages count as Shop, farmer pages as
+  // Our Farmers, and each blog article as Blog
+  const isCurrent = (path) => {
+    if (path === '/') return pathname === '/';
+    if (path === '/shop' && pathname.startsWith('/product/')) return true;
+    if (path === '/farmers' && pathname.startsWith('/farmer/')) return true;
+    return pathname === path || pathname.startsWith(`${path}/`);
+  };
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const isAdmin = user?.role === 'ADMIN';
@@ -25,6 +35,8 @@ export default function Navbar() {
   const textClass = "text-gray-900 hover:text-emerald-600";
   const logoClass = "text-gray-900";
   const mutedTextClass = "text-gray-600 hover:text-gray-900";
+  const navTextClass = (path) => (isCurrent(path) ? 'text-emerald-700 hover:text-emerald-800' : mutedTextClass);
+  const menuTextClass = (path) => (isCurrent(path) ? 'text-emerald-700' : 'text-gray-600');
   const borderClass = "border-gray-200";
 
   return (
@@ -45,11 +57,11 @@ export default function Navbar() {
           
           {/* Desktop Menu */}
           <div className="hidden md:ml-4 md:flex md:space-x-3 lg:space-x-4 items-center">
-            <Link to="/" className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${textClass}`}>Home</Link>
-            <Link to="/shop" className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${mutedTextClass}`}>Shop</Link>
-            <Link to="/farmers" className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${mutedTextClass}`}>Our Farmers</Link>
-            <Link to="/blog" className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${mutedTextClass}`}>Blog</Link>
-            <Link to="/wishlist" className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold relative mr-2 lg:mr-4 transition-colors whitespace-nowrap ${mutedTextClass}`}>
+            <Link to="/" aria-current={isCurrent('/') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/')}`}>Home</Link>
+            <Link to="/shop" aria-current={isCurrent('/shop') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/shop')}`}>Shop</Link>
+            <Link to="/farmers" aria-current={isCurrent('/farmers') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/farmers')}`}>Our Farmers</Link>
+            <Link to="/blog" aria-current={isCurrent('/blog') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/blog')}`}>Blog</Link>
+            <Link to="/wishlist" aria-current={isCurrent('/wishlist') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold relative mr-2 lg:mr-4 transition-colors whitespace-nowrap ${navTextClass('/wishlist')}`}>
               Wishlist
               {wishlistCount > 0 && (
                 <span className="absolute -top-2 -right-3 bg-rose-500 text-white rounded-full text-[10px] font-bold w-4 h-4 flex items-center justify-center animate-fadeIn">
@@ -57,12 +69,12 @@ export default function Navbar() {
                 </span>
               )}
             </Link>
-            <Link to="/track-order" className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${mutedTextClass}`}>Track Order</Link>
+            <Link to="/track-order" aria-current={isCurrent('/track-order') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/track-order')}`}>Track Order</Link>
             {user && (
-              <Link to="/orders" className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${mutedTextClass}`}>My Orders</Link>
+              <Link to="/orders" aria-current={isCurrent('/orders') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/orders')}`}>My Orders</Link>
             )}
             {isAdmin && (
-              <Link to="/dashboard" className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${mutedTextClass}`}>Dashboard</Link>
+              <Link to="/dashboard" aria-current={isCurrent('/dashboard') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/dashboard')}`}>Dashboard</Link>
             )}
             <button onClick={() => setIsCartOpen(true)} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold relative mr-2 lg:mr-4 transition-colors whitespace-nowrap ${mutedTextClass}`}>
               <ShoppingCart size={18} className="mr-1 shrink-0" />
@@ -110,11 +122,11 @@ export default function Navbar() {
       {isMenuOpen && (
         <div className="md:hidden bg-white shadow-2xl absolute w-full left-0 top-[calc(100%+0.5rem)] rounded-2xl overflow-hidden border border-gray-100">
           <div className="pt-2 pb-3 space-y-1">
-            <Link to="/" onClick={() => setIsMenuOpen(false)} className="block pl-6 pr-4 py-4 text-base font-bold text-gray-900 border-b border-gray-50">Home</Link>
-            <Link to="/shop" onClick={() => setIsMenuOpen(false)} className="block pl-6 pr-4 py-4 text-base font-bold text-gray-600 border-b border-gray-50">Shop</Link>
-            <Link to="/farmers" onClick={() => setIsMenuOpen(false)} className="block pl-6 pr-4 py-4 text-base font-bold text-gray-600 border-b border-gray-50">Our Farmers</Link>
-            <Link to="/blog" onClick={() => setIsMenuOpen(false)} className="block pl-6 pr-4 py-4 text-base font-bold text-gray-600 border-b border-gray-50">Blog</Link>
-            <Link to="/wishlist" onClick={() => setIsMenuOpen(false)} className="block pl-6 pr-4 py-4 text-base font-bold text-gray-600 border-b border-gray-50">
+            <Link to="/" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/')} border-b border-gray-50`}>Home</Link>
+            <Link to="/shop" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/shop') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/shop')} border-b border-gray-50`}>Shop</Link>
+            <Link to="/farmers" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/farmers') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/farmers')} border-b border-gray-50`}>Our Farmers</Link>
+            <Link to="/blog" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/blog') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/blog')} border-b border-gray-50`}>Blog</Link>
+            <Link to="/wishlist" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/wishlist') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/wishlist')} border-b border-gray-50`}>
               Wishlist
               {wishlistCount > 0 && (
                 <span className="inline-block bg-rose-500 text-white rounded-full text-[10px] font-bold px-2 py-0.5 ml-2 animate-fadeIn">
@@ -122,12 +134,12 @@ export default function Navbar() {
                 </span>
               )}
             </Link>
-            <Link to="/track-order" onClick={() => setIsMenuOpen(false)} className="block pl-6 pr-4 py-4 text-base font-bold text-gray-600 border-b border-gray-50">Track Order</Link>
+            <Link to="/track-order" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/track-order') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/track-order')} border-b border-gray-50`}>Track Order</Link>
             {user && (
-              <Link to="/orders" onClick={() => setIsMenuOpen(false)} className="block pl-6 pr-4 py-4 text-base font-bold text-gray-600 border-b border-gray-50">My Orders</Link>
+              <Link to="/orders" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/orders') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/orders')} border-b border-gray-50`}>My Orders</Link>
             )}
             {isAdmin && (
-              <Link to="/dashboard" onClick={() => setIsMenuOpen(false)} className="block pl-6 pr-4 py-4 text-base font-bold text-gray-600 border-b border-gray-50">Dashboard</Link>
+              <Link to="/dashboard" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/dashboard') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/dashboard')} border-b border-gray-50`}>Dashboard</Link>
             )}
           </div>
           <div className="pt-4 pb-6 bg-gray-50/50">

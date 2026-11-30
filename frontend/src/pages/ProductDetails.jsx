@@ -12,6 +12,7 @@ import usePageMeta, { shortDescription } from '../utils/usePageMeta';
 import { thumbSrc, onThumbError } from '../utils/images';
 import SiteImg from '../components/SiteImg';
 import { productJsonLd, breadcrumbJsonLd, useJsonLd } from '../utils/structuredData';
+import { postsForProduct } from '../data/blogPosts';
 
 const WEIGHT_OPTIONS = [
   { label: '100g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
@@ -775,6 +776,28 @@ export default function ProductDetails() {
           </p>
         </div>
       </div>
+
+      {/* Blog articles about this spice */}
+      {postsForProduct(product.slug).length > 0 && (
+        <div className="mt-12 border-t border-gray-200 pt-8">
+          <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">From the blog</h2>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {postsForProduct(product.slug).map((post) => (
+              <Link
+                key={post.slug}
+                to={`/blog/${post.slug}`}
+                className="group flex gap-4 rounded-3xl bg-white border border-gray-100 p-3 shadow-sm hover:shadow-md transition-shadow"
+              >
+                <SiteImg size="thumb" src={post.cover} alt="" loading="lazy" decoding="async" className="w-24 h-24 shrink-0 rounded-2xl object-cover" />
+                <span className="min-w-0 py-1">
+                  <span className="block font-extrabold text-gray-900 leading-snug group-hover:text-emerald-700">{post.title}</span>
+                  <span className="mt-1 block text-xs font-bold text-emerald-700">Read the article →</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
