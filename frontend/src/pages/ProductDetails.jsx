@@ -38,7 +38,8 @@ const TRUST_BADGES = [
   { icon: Leaf, title: 'FSSAI registered', text: 'Licensed food seller' }
 ];
 
-// Local names, origin, harvest season and storage (data/productFacts.js), under the description
+// Local names, origin, harvest season and storage (data/productFacts.js): a full-width section under
+// the product details (side by side on computers, stacked on phones), so the details column stays short
 function SpiceFacts({ facts }) {
   const rows = [
     {
@@ -57,23 +58,26 @@ function SpiceFacts({ facts }) {
     { icon: Archive, label: 'Storage', value: facts.storage }
   ];
   return (
-    <dl className="mb-6 md:mb-8 divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white">
-      {rows.map(({ icon: Icon, label, value }) => (
-        <div key={label} className="flex gap-3 px-4 py-3">
-          <Icon size={18} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
-          <div className="min-w-0">
-            <dt className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">{label}</dt>
-            <dd className="mt-0.5 text-sm text-gray-700 leading-relaxed">{value}</dd>
+    <section className="mt-10 md:mt-12 border-t border-gray-200 pt-8" aria-labelledby="good-to-know-heading">
+      <h2 id="good-to-know-heading" className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Good to know</h2>
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+        {rows.map(({ icon: Icon, label, value }) => (
+          <div key={label} className="flex gap-3 rounded-2xl border border-gray-100 bg-white p-4 lg:flex-col lg:p-5">
+            <Icon size={20} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+            <div className="min-w-0">
+              <dt className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">{label}</dt>
+              <dd className="mt-1 text-sm text-gray-700 leading-relaxed">{value}</dd>
+            </div>
           </div>
-        </div>
-      ))}
-    </dl>
+        ))}
+      </dl>
+    </section>
   );
 }
 
 function TrustBadges() {
   return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-2 md:mb-10">
+    <div className="grid grid-cols-3 gap-2 sm:gap-3">
       {TRUST_BADGES.map(({ icon: Icon, title, text }) => (
         <div key={title} className="flex flex-col items-center text-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-3 rounded-2xl bg-emerald-50/60 border border-emerald-100/70">
           <Icon size={20} className="text-emerald-600" />
@@ -437,12 +441,11 @@ export default function ProductDetails() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 lg:gap-16">
         
         {/* Left Column: Image (a gap rather than margins, so the thumbnails hidden on phones leave no space).
-            On computers it stays in view below the floating navbar while the details column scrolls, on
-            screens tall enough to show the whole gallery (photo and thumbnails are up to ~770 px tall);
-            shorter laptops keep it in place so the thumbnails are never stuck off screen. */}
-        <div className="flex flex-col gap-4 lg:self-start lg:top-28 lg:[@media(min-height:880px)]:sticky">
+            On computers both columns scroll together and end on the same line: the column stretches to
+            the height of the details, and the main photo's frame grows or shrinks to fill it. */}
+        <div className="flex flex-col gap-4">
           <div
-            className="aspect-square bg-stone-50 rounded-3xl overflow-hidden shadow-lg border border-gray-100 relative group touch-pan-y"
+            className="aspect-square lg:aspect-auto lg:flex-1 lg:min-h-[420px] bg-stone-50 rounded-3xl overflow-hidden shadow-lg border border-gray-100 relative group touch-pan-y"
             onTouchStart={onPhotoTouchStart}
             onTouchEnd={onPhotoTouchEnd}
           >
@@ -454,8 +457,8 @@ export default function ProductDetails() {
               src={activeImage || (product.images && product.images[0]) || '/images/placeholder.jpg'}
               alt={product.name}
               fetchPriority="high"
-              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
-            />
+              className="w-full h-full lg:absolute lg:inset-0 object-contain group-hover:scale-105 transition-transform duration-500"
+            />{/* lg:absolute: on computers the photo fills its frame without making it taller, so the details set the height */}
             {/* Previous / next arrows on computers (phones swipe) */}
             {product.images?.length > 1 && (
               <>
@@ -519,6 +522,10 @@ export default function ProductDetails() {
           </div>
           )}
 
+          {/* Computers: the delivery, quality and FSSAI badges sit under the photos, balancing the columns */}
+          <div className="hidden lg:block">
+            <TrustBadges />
+          </div>
         </div>
 
         {/* Right Column: Details */}
@@ -702,13 +709,13 @@ export default function ProductDetails() {
              </button>
           </div>
 
-          <p className="text-gray-600 mb-6 md:mb-8 leading-relaxed">
+          <p className={`text-gray-600 mb-6 md:mb-8 leading-relaxed ${product.farmer ? "" : "lg:mb-0"}`}>
             {product.description}
           </p>
 
           {/* Sourced By: under the description, so price and weights come first */}
           {product.farmer && (
-            <div className="mb-6 md:mb-8 p-5 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center justify-between transition-all hover:shadow-md">
+            <div className="mb-6 md:mb-8 lg:mb-0 p-5 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center justify-between transition-all hover:shadow-md">
               <div className="flex items-center space-x-4">
                 <SiteImg
                   size="thumb"
@@ -729,15 +736,16 @@ export default function ProductDetails() {
             </div>
           )}
 
-          {PRODUCT_FACTS[product.slug] && <SpiceFacts facts={PRODUCT_FACTS[product.slug]} />}
-
-          <TrustBadges />
-          
+          <div className="lg:hidden">
+            <TrustBadges />
+          </div>
         </div>
       </div>
 
+      {PRODUCT_FACTS[product.slug] && <SpiceFacts facts={PRODUCT_FACTS[product.slug]} />}
+
       {/* Reviews Section */}
-      <div className="mt-6 md:mt-8 border-t border-gray-200 pt-6 md:pt-8">
+      <div className="mt-10 md:mt-12 border-t border-gray-200 pt-8">
         <h2 className="text-2xl font-black text-gray-900 mb-8 tracking-tight">Customer Reviews</h2>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
@@ -867,7 +875,7 @@ export default function ProductDetails() {
       {/* You may also like: up to 4 other products, same farmer or category first (utils/relatedProducts.js).
           Phones: a row that scrolls sideways and snaps to each card; tablets 2 across, computers 4. */}
       {alsoLike.length > 0 && (
-        <section className="mt-12 border-t border-gray-200 pt-8" aria-labelledby="also-like-heading">
+        <section className="mt-10 md:mt-12 border-t border-gray-200 pt-8" aria-labelledby="also-like-heading">
           <h2 id="also-like-heading" className="text-2xl font-black text-gray-900 mb-6 tracking-tight">You may also like</h2>
           <div className="-mx-4 px-4 flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-px-4 pb-2 md:mx-0 md:px-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible md:snap-none md:pb-0">
             {alsoLike.map((p) => (
@@ -881,7 +889,7 @@ export default function ProductDetails() {
 
       {/* Product Story Section: markdown from the dashboard (components/ProductStory.jsx, loaded separately) */}
       {product.story?.trim() && (
-        <div className="mt-12 border-t border-gray-200 pt-8">
+        <div className="mt-10 md:mt-12 border-t border-gray-200 pt-8">
           <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Story of {product.name}</h2>
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm">
             <Suspense fallback={<div className="min-h-48" />}>
@@ -893,7 +901,7 @@ export default function ProductDetails() {
 
       {/* Blog articles about this spice */}
       {postsForProduct(product.slug).length > 0 && (
-        <div className="mt-12 border-t border-gray-200 pt-8">
+        <div className="mt-10 md:mt-12 border-t border-gray-200 pt-8">
           <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">From the blog</h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {postsForProduct(product.slug).map((post) => (
