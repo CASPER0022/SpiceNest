@@ -5,7 +5,9 @@ export default function Footer() {
   const socialIconClass = "w-10 h-10 bg-white/5 rounded-full flex items-center justify-center border border-white/10 hover:border-emerald-500 hover:bg-emerald-600 hover:shadow-lg hover:shadow-emerald-600/20 text-gray-400 hover:text-white transition-all duration-300";
 
   return (
-    <footer className="bg-[#0b0f0b] text-white pt-20 pb-8 px-4 sm:px-6 lg:px-8 border-t border-white/5">
+    // On phones the bottom menu (53 px) and, on product pages, the buy bar (--buy-bar-height) cover the
+    // bottom of the screen, so the footer gets that much extra room and its last line stays visible
+    <footer className="bg-[#0b0f0b] text-white pt-20 pb-[calc(2rem_+_53px_+_var(--buy-bar-height,0px))] md:pb-8 px-4 sm:px-6 lg:px-8 border-t border-white/5">
       <div className="max-w-7xl mx-auto">
         
         {/* Modern 5-column layout */}

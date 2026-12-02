@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import ProductToastIcon from './ProductToastIcon';
 import { thumbSrc, onThumbError } from '../utils/images';
+import { rupees } from '../utils/money';
 
 const WEIGHT_OPTIONS = [
   { label: '100g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
@@ -18,6 +19,12 @@ export default function ProductCard({ product }) {
   const [showWeightOverlay, setShowWeightOverlay] = useState(false);
   const [selectedWeightLabel, setSelectedWeightLabel] = useState('100g');
   const isOutOfStock = product.stock !== undefined && product.stock < 0.1;
+
+  // Starting price: the smallest pack in stock ("₹80 / 100g"), with "from" when more sizes can be bought
+  const packsInStock = WEIGHT_OPTIONS.filter((o) => product.stock === undefined || o.kg <= product.stock);
+  const startPack = packsInStock[0] || WEIGHT_OPTIONS[0];
+  const startPrice = product.price * startPack.multiplier * (1 - startPack.discountPercent / 100);
+  const hasMorePacks = packsInStock.length > 1;
 
   const handleOpenOverlay = (e) => {
     e.preventDefault();
@@ -128,7 +135,14 @@ export default function ProductCard({ product }) {
         <h3 className="text-lg font-bold text-gray-900 mb-2">{product.name}</h3>
         <p className="text-gray-600 text-sm mb-4 hidden md:line-clamp-2">{product.description}</p>
         <div className="flex items-center justify-between mt-auto">
-          <span className="text-xl font-bold text-gray-900">₹{Math.round(product.price)}</span>
+          {/* Phones: "from" on its own line so "₹400 / 100g" fits the narrow card; computers: one line */}
+          <span className="flex min-w-0 flex-col md:flex-row md:items-baseline md:gap-x-1">
+            {hasMorePacks && <span className="text-[11px] md:text-xs font-medium text-gray-500 leading-tight">from</span>}
+            <span className="flex items-baseline gap-x-1 whitespace-nowrap">
+              <span className="text-lg md:text-xl font-bold text-gray-900">{rupees(startPrice)}</span>
+              <span className="text-xs font-medium text-gray-400">/ {startPack.label}</span>
+            </span>
+          </span>
           <button 
             disabled={isOutOfStock}
             onClick={handleOpenOverlay}

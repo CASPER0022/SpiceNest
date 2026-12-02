@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { PRODUCT_FACTS } from '../data/productFacts.js';
 
 // Structured data (schema.org JSON-LD) for search engines. index.html describes the business;
 // pages add their own block with useJsonLd, which is removed again when the page closes.
@@ -70,6 +71,16 @@ export function productJsonLd(product) {
     brand: { '@type': 'Brand', name: 'Idukki Origins' },
     offers
   };
+  // Local names (Elakka, Elaichi...), origin and harvest season from data/productFacts.js
+  const facts = PRODUCT_FACTS[product.slug];
+  if (facts) {
+    data.alternateName = facts.names.map((n) => n.name);
+    data.countryOfOrigin = { '@type': 'Country', name: 'India' };
+    data.additionalProperty = [
+      { '@type': 'PropertyValue', name: 'Origin', value: facts.origin },
+      { '@type': 'PropertyValue', name: 'Harvest season', value: facts.harvest }
+    ];
+  }
   // Stars only from real reviews on the site
   if (product.reviewsCount > 0 && product.rating > 0) {
     data.aggregateRating = {

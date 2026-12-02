@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { Package, Calendar, CreditCard, ChevronDown, ChevronUp, MapPin, Truck, ExternalLink, ArrowRight, ShieldCheck, Box } from 'lucide-react';
 import toast from 'react-hot-toast';
 import usePageMeta from '../utils/usePageMeta';
+import { rupeesPaise } from '../utils/money';
 
 export default function Orders() {
   usePageMeta('My orders', undefined, { noindex: true });
@@ -270,7 +271,7 @@ export default function Orders() {
                   <div className="col-span-2 sm:col-span-1">
                     <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block mb-1">Total Paid</span>
                     <span className="text-sm font-extrabold text-emerald-600 flex items-center gap-1.5">
-                      <CreditCard size={14} className="opacity-80" /> ₹{order.totalAmount.toFixed(2)}
+                      <CreditCard size={14} className="opacity-80" /> {rupeesPaise(order.totalAmount)}
                     </span>
                   </div>
                 </div>
@@ -305,7 +306,7 @@ export default function Orders() {
                           </p>
                         </div>
                         <span className="text-sm sm:text-base font-bold text-gray-800 whitespace-nowrap text-right">
-                          ₹{item.price.toFixed(2)}
+                          {rupeesPaise(item.price)}
                         </span>
                       </div>
                       <div className="flex justify-between items-center mt-3 pt-3 border-t border-gray-50/50">

@@ -14,6 +14,7 @@ import OrderBreakdown from '../components/OrderBreakdown';
 import OrderHistory from '../components/OrderHistory';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
+import { rupees, rupeesPaise } from '../utils/money';
 
 // Date periods shared by Sales Analytics and the Order Registry
 const DATE_PERIODS = ['Today', 'Last 7 days', 'This month', 'Last month', 'Year', 'Custom'];
@@ -1593,7 +1594,7 @@ export default function Dashboard() {
           </div>
           <div className="text-left md:text-right">
             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Total Transaction Amount</span>
-            <span className="text-2xl font-black text-emerald-600 tracking-tight mt-1 block">₹{selectedOrder.totalAmount.toFixed(2)}</span>
+            <span className="text-2xl font-black text-emerald-600 tracking-tight mt-1 block">{rupeesPaise(selectedOrder.totalAmount)}</span>
           </div>
         </div>
 
@@ -1620,14 +1621,14 @@ export default function Dashboard() {
                         <div className="flex flex-col">
                           <span className="text-sm font-extrabold text-gray-800 leading-snug">{item.productName || (item.product ? item.product.name : 'Unknown Product')}</span>
                           <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded w-fit mt-1">{item.weight}</span>
-                          <span className="text-xs text-gray-400 font-bold mt-1">Qty: {item.quantity} × ₹{item.price.toFixed(2)}</span>
+                          <span className="text-xs text-gray-400 font-bold mt-1">Qty: {item.quantity} × {rupeesPaise(item.price)}</span>
                           {/* What the packer puts in the parcel for this line */}
                           <span className="mt-2 w-fit text-xs font-black text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
                             Pack: {item.quantity} × {item.weight} = {formatPackWeight(parseWeightToKg(item.weight) * item.quantity)}
                           </span>
                         </div>
                       </div>
-                      <span className="text-sm font-black text-gray-800">₹{(item.price * item.quantity).toFixed(2)}</span>
+                      <span className="text-sm font-black text-gray-800">{rupeesPaise(item.price * item.quantity)}</span>
                     </div>
                   );
                 })}
@@ -2079,7 +2080,7 @@ export default function Dashboard() {
           </div>
           <div className="text-left md:text-right">
             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Lifetime Value (Spent)</span>
-            <span className="text-2xl font-black text-emerald-600 tracking-tight mt-1 block">₹{custData.totalSpent.toFixed(2)}</span>
+            <span className="text-2xl font-black text-emerald-600 tracking-tight mt-1 block">{rupeesPaise(custData.totalSpent)}</span>
           </div>
         </div>
 
@@ -2109,7 +2110,7 @@ export default function Dashboard() {
                       return (
                         <g key={gridIdx} className="opacity-45">
                           <line x1={padding.left} y1={gridY} x2={svgWidth - padding.right} y2={gridY} stroke="#e5e7eb" strokeWidth="1" strokeDasharray="4 4" />
-                          <text x={padding.left - 10} y={gridY + 4} textAnchor="end" className="text-[9px] fill-gray-400 font-bold">₹{Math.round(gridVal)}</text>
+                          <text x={padding.left - 10} y={gridY + 4} textAnchor="end" className="text-[9px] fill-gray-400 font-bold">{rupees(gridVal)}</text>
                         </g>
                       );
                     })}
@@ -2161,7 +2162,7 @@ export default function Dashboard() {
                             </span>
                           </td>
                           <td className="py-3 text-right text-xs font-bold text-gray-800">{totalQty} units</td>
-                          <td className="py-3 text-right text-xs font-black text-emerald-600">₹{o.totalAmount.toFixed(2)}</td>
+                          <td className="py-3 text-right text-xs font-black text-emerald-600">{rupeesPaise(o.totalAmount)}</td>
                           <td className="py-3 text-center">
                             <button
                               onClick={() => {
@@ -2222,7 +2223,7 @@ export default function Dashboard() {
                 </div>
                 <div className="flex justify-between">
                   <span className="font-normal text-emerald-700">Average Order Size:</span>
-                  <span>₹{(custData.totalSpent / (custData.ordersCount || 1)).toFixed(2)}</span>
+                  <span>{rupeesPaise(custData.totalSpent / (custData.ordersCount || 1))}</span>
                 </div>
               </div>
             </div>
@@ -2294,12 +2295,12 @@ export default function Dashboard() {
                   {prodData.product.category}
                 </span>
               </div>
-              <p className="text-xs text-gray-405 font-bold mt-1">Base Price: ₹{prodData.product.price?.toFixed(2)}</p>
+              <p className="text-xs text-gray-405 font-bold mt-1">Base Price: {rupeesPaise(prodData.product.price)}</p>
             </div>
           </div>
           <div className="text-left md:text-right">
             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Total Product Revenue</span>
-            <span className="text-2xl font-black text-emerald-600 tracking-tight mt-1 block">₹{prodData.totalRevenue.toFixed(2)}</span>
+            <span className="text-2xl font-black text-emerald-600 tracking-tight mt-1 block">{rupeesPaise(prodData.totalRevenue)}</span>
           </div>
         </div>
 
@@ -2387,7 +2388,7 @@ export default function Dashboard() {
                             </span>
                           </td>
                           <td className="py-3 text-right text-xs font-bold text-gray-800">{o.quantity} units</td>
-                          <td className="py-3 text-right text-xs font-black text-emerald-600">₹{o.total.toFixed(2)}</td>
+                          <td className="py-3 text-right text-xs font-black text-emerald-600">{rupeesPaise(o.total)}</td>
                           <td className="py-3 text-center">
                             <button
                               onClick={() => {
@@ -2641,16 +2642,15 @@ export default function Dashboard() {
               {/* Left Column Stacked Metrics - Exact matching values from photo but with Premium UX! */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4 h-fit">
                 {(() => {
-                  const rupees = (n) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                   const dayText = `${metrics.days} day${metrics.days === 1 ? '' : 's'}`;
                   return [
-                    { label: 'gross sales in this period', value: rupees(metrics.grossSales), color: 'border-emerald-600', icon: TrendingUp,
+                    { label: 'gross sales in this period', value: rupeesPaise(metrics.grossSales), color: 'border-emerald-600', icon: TrendingUp,
                       info: 'Total amount customers paid for orders in this period, after coupon discounts and including shipping and GST. Refunded and cancelled orders are not included.' },
-                    { label: 'average gross daily sales', value: rupees(metrics.avgGrossDailySales), color: 'border-emerald-400', icon: Activity,
+                    { label: 'average gross daily sales', value: rupeesPaise(metrics.avgGrossDailySales), color: 'border-emerald-400', icon: Activity,
                       info: `Gross sales divided by the number of days in this period (${dayText}), including days with no orders.` },
-                    { label: 'net sales in this period', value: rupees(metrics.netSales), color: 'border-blue-600', icon: IndianRupee,
+                    { label: 'net sales in this period', value: rupeesPaise(metrics.netSales), color: 'border-blue-600', icon: IndianRupee,
                       info: 'What you earned from the products themselves: gross sales minus shipping charges and minus the 5% GST included in prices. This is the figure to compare against your costs.' },
-                    { label: 'average net daily sales', value: rupees(metrics.avgNetDailySales), color: 'border-blue-400', icon: Layers,
+                    { label: 'average net daily sales', value: rupeesPaise(metrics.avgNetDailySales), color: 'border-blue-400', icon: Layers,
                       info: `Net sales divided by the number of days in this period (${dayText}).` },
                     { label: 'orders placed', value: metrics.ordersPlaced, color: 'border-gray-300', icon: Package,
                       info: 'Number of paid orders in this period. Refunded, cancelled, failed and pending-payment orders are not counted.' },
@@ -2658,11 +2658,11 @@ export default function Dashboard() {
                       info: 'Number of packs sold. For example, 2 × Pepper 250g + 1 × Cardamom 100g counts as 3 items.' },
                     { label: 'quantity purchased (kg)', value: `${metrics.kgPurchased.toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg`, color: 'border-gray-300', icon: Scale,
                       info: 'Total weight of spices sold. For example, 2 × 250g + 1 × 1kg = 1.5 kg. Packaging is not included.' },
-                    { label: 'refunded / cancelled orders', value: `${rupees(metrics.refunded)} (${metrics.refundedCount})`, color: 'border-red-500', icon: ArrowRightLeft,
+                    { label: 'refunded / cancelled orders', value: `${rupeesPaise(metrics.refunded)} (${metrics.refundedCount})`, color: 'border-red-500', icon: ArrowRightLeft,
                       info: 'Value (and number) of orders in this period with status Refunded or Cancelled in the Order Registry. These are left out of all the sales figures above.' },
-                    { label: 'charged for shipping', value: rupees(metrics.chargedForShipping), color: 'border-amber-500', icon: MapPin,
+                    { label: 'charged for shipping', value: rupeesPaise(metrics.chargedForShipping), color: 'border-amber-500', icon: MapPin,
                       info: 'Delivery charges customers paid: ₹100 on orders under ₹500 (before coupon), free above that. Already included in gross sales.' },
-                    { label: 'worth of coupons used', value: rupees(metrics.worthOfCouponsUsed), color: 'border-purple-500', icon: Percent,
+                    { label: 'worth of coupons used', value: rupeesPaise(metrics.worthOfCouponsUsed), color: 'border-purple-500', icon: Percent,
                       info: 'Total discount given through coupon codes such as SPICE50 and STARTER. Gross sales are already after these discounts.' }
                   ];
                 })().map((item) => (
@@ -2733,7 +2733,7 @@ export default function Dashboard() {
                             textAnchor="end" 
                             className="text-[9px] fill-gray-400 font-bold"
                           >
-                            ₹{Math.round(gridVal)}
+                            {rupees(gridVal)}
                           </text>
                         </g>
                       );
@@ -2804,7 +2804,7 @@ export default function Dashboard() {
                       }}
                     >
                       <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">{hoveredPoint.date}</span>
-                      <span className="text-sm font-black text-emerald-600 mt-0.5">₹{hoveredPoint.value.toFixed(2)}</span>
+                      <span className="text-sm font-black text-emerald-600 mt-0.5">{rupeesPaise(hoveredPoint.value)}</span>
                     </div>
                   )}
                 </div>
@@ -2872,13 +2872,13 @@ export default function Dashboard() {
                           <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">{item.category}</span>
                         </td>
                         <td className="py-4 pr-4 text-right text-xs font-bold text-gray-700">
-                          ₹{item.price.toFixed(2)}
+                          {rupeesPaise(item.price)}
                         </td>
                         <td className="py-4 pr-4 text-right text-sm font-black text-gray-800">
                           {item.quantitySold} units
                         </td>
                         <td className="py-4 pr-4 text-right text-sm font-black text-emerald-600">
-                          ₹{item.revenue.toFixed(2)}
+                          {rupeesPaise(item.revenue)}
                         </td>
                         <td className="py-4 pr-4 text-center">
                           <span className="text-xs font-black text-emerald-700 bg-emerald-50/50 border border-emerald-100 px-2 py-0.5 rounded">
@@ -2958,7 +2958,7 @@ export default function Dashboard() {
                           {cust.ordersCount} orders
                         </td>
                         <td className="py-4 pr-4 text-right text-sm font-black text-emerald-600">
-                          ₹{cust.totalSpent.toFixed(2)}
+                          {rupeesPaise(cust.totalSpent)}
                         </td>
                         <td className="py-4 pr-4 text-center text-xs text-gray-500 font-bold">
                           {new Date(cust.lastOrderDate).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
@@ -3143,7 +3143,7 @@ export default function Dashboard() {
                               <span className="inline-block mt-1 text-[9px] font-black uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">{checkout.couponCode}</span>
                             )}
                           </td>
-                          <td className="px-6 py-5 whitespace-nowrap text-sm font-extrabold text-orange-600">₹{checkout.cartValue.toFixed(2)}</td>
+                          <td className="px-6 py-5 whitespace-nowrap text-sm font-extrabold text-orange-600">{rupeesPaise(checkout.cartValue)}</td>
                           <td className="px-6 py-5 whitespace-nowrap text-sm font-medium text-gray-600">
                             {new Date(checkout.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
                             <span className="block text-[10px] text-gray-400">
@@ -3341,7 +3341,7 @@ export default function Dashboard() {
                           {new Date(order.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
                         </td>
                         <td className="px-4 py-5 whitespace-nowrap text-sm font-extrabold text-emerald-600">
-                          ₹{order.totalAmount.toFixed(2)}
+                          {rupeesPaise(order.totalAmount)}
                         </td>
                         <td className="px-4 py-5 whitespace-nowrap">
                           <div className="relative inline-flex items-center">
@@ -3452,7 +3452,7 @@ export default function Dashboard() {
                   <h3 id="delete-order-title" className="text-lg font-black text-gray-900">Delete order #{orderToDelete.id}?</h3>
                 </div>
                 <p className="text-sm text-gray-600 mb-1">
-                  {orderToDelete.customerName} · ₹{orderToDelete.totalAmount.toFixed(2)}
+                  {orderToDelete.customerName} · {rupeesPaise(orderToDelete.totalAmount)}
                 </p>
                 <p className="text-sm text-gray-600 mb-5">
                   This permanently removes the order from the dashboard and analytics. It cannot be undone.
@@ -3644,7 +3644,7 @@ export default function Dashboard() {
                     placeholder="Enter aromatic details, drying methods, and source notes..."
                     value={editProductForm.description}
                     onChange={(e) => setEditProductForm(prev => ({ ...prev, description: e.target.value }))}
-                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 resize-none font-sans"
+                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 resize-y font-sans"
                   />
                 </div>
 
@@ -3653,12 +3653,15 @@ export default function Dashboard() {
                   <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Product Story</label>
                   <textarea
                     required
-                    rows={4}
+                    rows={10}
                     placeholder="Write the background story of this product..."
                     value={editProductForm.story}
                     onChange={(e) => setEditProductForm(prev => ({ ...prev, story: e.target.value }))}
-                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 resize-none font-sans"
+                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 resize-y font-sans"
                   />
+                  <p className="text-[10px] font-semibold text-gray-400 leading-snug [&_code]:rounded [&_code]:bg-gray-100 [&_code]:px-1 [&_code]:font-mono [&_code]:text-gray-600">
+                    Formatting: <code>### Subheading</code> on its own line, <code>- **Label:** text</code> for a bullet with a bold label, and a blank line between paragraphs.
+                  </p>
                 </div>
 
                 {/* Action Buttons */}
@@ -3803,12 +3806,15 @@ export default function Dashboard() {
                       <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Product Story</label>
                       <textarea
                         required
-                        rows={3}
+                        rows={10}
                         placeholder="Write the background story of this product..."
                         value={addProductForm.story}
                         onChange={(e) => setAddProductForm(prev => ({ ...prev, story: e.target.value }))}
                         className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 resize-none font-sans"
                       />
+                      <p className="text-[10px] font-semibold text-gray-400 leading-snug [&_code]:rounded [&_code]:bg-gray-100 [&_code]:px-1 [&_code]:font-mono [&_code]:text-gray-600">
+                        Formatting: <code>### Subheading</code> on its own line, <code>- **Label:** text</code> for a bullet with a bold label, and a blank line between paragraphs.
+                      </p>
                     </div>
 
                     {/* Action Buttons */}
@@ -3864,7 +3870,7 @@ export default function Dashboard() {
 
                             {/* Price */}
                             <td className="py-5 pr-4 text-right">
-                              <span className="text-sm font-black text-gray-800">₹{prod.price.toFixed(2)}</span>
+                              <span className="text-sm font-black text-gray-800">{rupeesPaise(prod.price)}</span>
                             </td>
 
                             {/* Stock */}

@@ -4,6 +4,7 @@ import { Search, Calendar, MapPin, Loader2, AlertCircle, Phone, Mail, Truck, Sho
 import toast from 'react-hot-toast';
 import { useAuth, RECENT_ORDERS_KEY } from '../context/AuthContext';
 import usePageMeta from '../utils/usePageMeta';
+import { rupeesPaise } from '../utils/money';
 
 const statusTimeline = [
   { status: 'PAID', label: 'Order Paid', desc: 'Transaction approved. Spices reserved from local farm inventory.' },
@@ -302,7 +303,7 @@ export default function TrackOrder() {
                     <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusStyles[item.status] || 'bg-gray-50 text-gray-600 border-gray-100'}`}>
                       {item.status}
                     </span>
-                    <span className="text-xs font-black text-gray-800">₹{item.totalAmount.toFixed(2)}</span>
+                    <span className="text-xs font-black text-gray-800">{rupeesPaise(item.totalAmount)}</span>
                   </div>
                 </div>
               );
@@ -438,10 +439,10 @@ export default function TrackOrder() {
                         <div className="flex flex-col">
                           <span className="text-sm font-extrabold text-gray-800 leading-snug">{item.productName}</span>
                           <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded w-fit mt-1">{item.weight}</span>
-                          <span className="text-xs text-gray-400 font-bold mt-1">Qty: {item.quantity} × ₹{item.price.toFixed(2)}</span>
+                          <span className="text-xs text-gray-400 font-bold mt-1">Qty: {item.quantity} × {rupeesPaise(item.price)}</span>
                         </div>
                       </div>
-                      <span className="text-sm font-black text-gray-800">₹{(item.price * item.quantity).toFixed(2)}</span>
+                      <span className="text-sm font-black text-gray-800">{rupeesPaise(item.price * item.quantity)}</span>
                     </div>
                   ))}
                 </div>
@@ -451,7 +452,7 @@ export default function TrackOrder() {
                     <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Total Amount Paid</span>
                     <span className="text-xs text-gray-400 font-bold">(Inclusive of farm taxes & packaging)</span>
                   </div>
-                  <span className="text-2xl font-black text-emerald-600">₹{order.totalAmount?.toFixed(2)}</span>
+                  <span className="text-2xl font-black text-emerald-600">{rupeesPaise(order.totalAmount)}</span>
                 </div>
               </div>
 

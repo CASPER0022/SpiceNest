@@ -4,6 +4,7 @@ import { CheckCircle, Package, MapPin, Calendar, Loader2, AlertCircle } from 'lu
 import { useEffect, useState } from 'react';
 import { trackPurchase } from '../utils/analytics';
 import usePageMeta from '../utils/usePageMeta';
+import { rupeesPaise } from '../utils/money';
 
 // Product photo for the order summary, or a package icon when there is none / it fails to load
 function ItemImage({ src, alt }) {
@@ -122,7 +123,7 @@ export default function Success() {
                 </div>
                 <div className="flex justify-between items-center py-3 border-b border-gray-50">
                   <span className="text-gray-500">Total Paid</span>
-                  <span className="text-xl font-black text-emerald-600">₹{order?.totalAmount?.toFixed(2)}</span>
+                  <span className="text-xl font-black text-emerald-600">{rupeesPaise(order?.totalAmount)}</span>
                 </div>
               </div>
 
@@ -139,7 +140,7 @@ export default function Success() {
                           <span className="ml-2">× {item.quantity}</span>
                         </p>
                       </div>
-                      <span className="font-medium shrink-0">₹{(item.price * item.quantity).toFixed(2)}</span>
+                      <span className="font-medium shrink-0">{rupeesPaise(item.price * item.quantity)}</span>
                     </div>
                   ))}
                 </div>

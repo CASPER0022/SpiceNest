@@ -116,7 +116,8 @@ function AppLayout() {
       {/* If it's not the home page, add top padding to account for the fixed navbar */}
       {/* At least one screen tall, so the footer starts below the fold while a page is still loading
           and is not pushed down (a big layout jump) when the products or content arrive */}
-      <main className={`flex-grow min-h-screen ${!isHome ? 'pt-20' : ''} pb-16 md:pb-0`}>
+      {/* No bottom padding here: the footer makes room for the phone bottom menu (Footer.jsx) */}
+      <main className={`flex-grow min-h-screen ${!isHome ? 'pt-20' : ''}`}>
         <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -167,7 +168,8 @@ function AppLayout() {
           animation: floatUpDown 3s ease-in-out infinite;
         }
       `}</style>
-      <div className="fixed bottom-20 md:bottom-8 right-4 md:right-8 z-50 animate-float-slow select-none">
+      {/* --buy-bar-height: set by the product page while its phone buy bar shows, to lift this button above it */}
+      <div className="fixed bottom-[calc(5rem_+_var(--buy-bar-height,0px))] md:bottom-8 right-4 md:right-8 z-50 animate-float-slow select-none transition-[bottom] duration-300">
         <a
           href="https://wa.me/918129074658"
           target="_blank"

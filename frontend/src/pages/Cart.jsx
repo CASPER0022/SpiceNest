@@ -9,6 +9,7 @@ import { INDIAN_STATES, INDIAN_UNION_TERRITORIES, matchIndianState } from '../ut
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
 import usePageMeta from '../utils/usePageMeta';
+import { rupees } from '../utils/money';
 
 const loadRazorpayScript = () => {
   return new Promise((resolve) => {
@@ -317,7 +318,7 @@ export default function Cart() {
                   <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
                     <div className="flex-1 min-w-0">
                       <h3 className="text-base sm:text-lg font-bold text-gray-900 leading-snug">{item.name} <span className="text-sm text-gray-500 font-normal">({item.weight || '100g'})</span></h3>
-                      <p className="text-emerald-600 font-bold">₹{Math.round(item.price)}</p>
+                      <p className="text-emerald-600 font-bold">{rupees(item.price)}</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="flex items-center border rounded-lg overflow-hidden">
@@ -340,7 +341,7 @@ export default function Cart() {
             <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider opacity-70">Have a Coupon?</h3>
             {appliedCoupon ? (
               <div className="flex items-center justify-between bg-emerald-100 text-emerald-800 p-3 rounded-xl text-sm font-black border border-emerald-200">
-                <span>🎉 Coupon Applied: {appliedCoupon.code} (-₹{appliedCoupon.discount})</span>
+                <span>🎉 Coupon Applied: {appliedCoupon.code} (-{rupees(appliedCoupon.discount)})</span>
                 <button 
                   onClick={() => setAppliedCoupon(null)} 
                   className="text-xs bg-emerald-200 hover:bg-emerald-300 text-emerald-950 font-bold px-3 py-1.5 rounded-lg cursor-pointer transition-colors"
@@ -593,16 +594,16 @@ export default function Cart() {
                 <div className="space-y-3 mb-6">
                   <div className="flex justify-between text-gray-600 font-medium">
                     <span>Subtotal</span>
-                    <span>₹{Math.round(cartTotal)}</span>
+                    <span>{rupees(cartTotal)}</span>
                   </div>
                   <div className="flex justify-between text-gray-600 font-medium">
                     <span>Shipping</span>
-                    <span>{shippingCharges > 0 ? `₹${Math.round(shippingCharges)}` : 'Free'}</span>
+                    <span>{shippingCharges > 0 ? rupees(shippingCharges) : 'Free'}</span>
                   </div>
                   {appliedCoupon && (
                     <div className="flex justify-between text-emerald-600 font-black">
                       <span>Discount ({appliedCoupon.code})</span>
-                      <span>-₹{Math.round(appliedCoupon.discount)}</span>
+                      <span>-{rupees(appliedCoupon.discount)}</span>
                     </div>
                   )}
                   {/* Prices include GST; the GST amounts are on the invoice */}
@@ -610,7 +611,7 @@ export default function Cart() {
                   <div className="border-t pt-4 flex justify-between items-end">
                     <span className="text-lg font-bold text-gray-900">Total</span>
                     <span className="text-3xl font-black text-emerald-600">
-                      ₹{finalTotal}
+                      {rupees(finalTotal)}
                     </span>
                   </div>
                 </div>

@@ -22,11 +22,16 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import Markdown from 'react-markdown';
 import { loadEnv } from 'vite';
 
 import { PAGE_META } from '../src/data/pageMeta.js';
 import { BLOG_POSTS, sortedPosts, formatPostDate, postsForProduct } from '../src/data/blogPosts.js';
 import { POST_BLOCKS } from '../src/data/blogPostBlocks.js';
+import { PRODUCT_FACTS } from '../src/data/productFacts.js';
+import { relatedProducts } from '../src/utils/relatedProducts.js';
 import { BAKING_PLANS, PLUM_CAKE_RECIPE, PLUM_CAKE_SPICES, SPICE_KIT, gramsText, recipeTextBoth, spoonText } from '../src/data/plumCakeSpices.js';
 import { productJsonLd, breadcrumbJsonLd, blogPostingJsonLd, faqJsonLd, recipeJsonLd } from '../src/utils/structuredData.js';
 import { shortDescription, DEFAULT_DESCRIPTION, DEFAULT_SHARE_IMAGE } from '../src/utils/usePageMeta.js';
@@ -199,6 +204,19 @@ ${img(product.images?.[0], product.name)}
 <p>From ${rupees(product.price)} for 100 g</p>
 </li>`;
 
+// A product story (markdown, as on the product page) as plain HTML; raw HTML in the text is ignored
+const storyHtml = (markdown) => renderToStaticMarkup(createElement(Markdown, { skipHtml: true }, markdown));
+
+// Local names, origin, harvest season and storage, as on the product page
+const spiceFactsHtml = (facts) => (facts
+  ? `<dl>
+<dt>Also called</dt><dd>${facts.names.map((n) => `${escapeHtml(n.name)} (${escapeHtml(n.script)}) in ${escapeHtml(n.language)}`).join('; ')}</dd>
+<dt>Origin</dt><dd>${escapeHtml(facts.origin)}</dd>
+<dt>Harvest season</dt><dd>${escapeHtml(facts.harvest)}</dd>
+<dt>Storage</dt><dd>${escapeHtml(facts.storage)}</dd>
+</dl>`
+  : '');
+
 function productBody(product) {
   const packs = PACKS.filter((pack) => pack.kg <= (product.stock ?? 0));
   return `<nav aria-label="Breadcrumb">${link('/', 'Home')} › ${link('/shop', 'Shop')} › ${escapeHtml(product.name)}</nav>
@@ -207,6 +225,7 @@ function productBody(product) {
 ${(product.images || []).slice(0, 3).map((src, i) => img(src, i === 0 ? product.name : `${product.name}, photo ${i + 1}`)).join('\n')}
 ${product.category ? `<p>${escapeHtml(product.category)}</p>` : ''}
 ${paragraphs(product.description)}
+${spiceFactsHtml(PRODUCT_FACTS[product.slug])}
 <h2>Pack sizes and prices</h2>
 ${packs.length
     ? `<ul>${packs.map((pack) => {
@@ -216,7 +235,8 @@ ${packs.length
 <p>In stock. Free shipping on orders above ₹500.</p>`
     : '<p>Out of stock.</p>'}
 ${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : ''}
-${product.story ? `<section>\n<h2>The story</h2>\n${paragraphs(product.story)}\n</section>` : ''}
+${product.story?.trim() ? `<section>\n<h2>The story</h2>\n${storyHtml(product.story)}\n</section>` : ''}
+${relatedProducts(product, products).length ? `<section>\n<h2>You may also like</h2>\n<ul>${relatedProducts(product, products).map(productCard).join('\n')}</ul>\n</section>` : ''}
 ${postsForProduct(product.slug).length ? `<section>\n<h2>From the blog</h2>\n<ul>${postsForProduct(product.slug).map((post) => `<li>${link(`/blog/${post.slug}`, post.title)}</li>`).join('')}</ul>\n</section>` : ''}
 </article>`;
 }

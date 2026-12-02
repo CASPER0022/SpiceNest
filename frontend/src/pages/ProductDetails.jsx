@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useViewed } from '../context/ViewedContext';
 import { useAuth } from '../context/AuthContext';
@@ -13,6 +13,13 @@ import { thumbSrc, onThumbError } from '../utils/images';
 import SiteImg from '../components/SiteImg';
 import { productJsonLd, breadcrumbJsonLd, useJsonLd } from '../utils/structuredData';
 import { postsForProduct } from '../data/blogPosts';
+import { PRODUCT_FACTS } from '../data/productFacts';
+import ProductCard from '../components/ProductCard';
+import { relatedProducts } from '../utils/relatedProducts';
+
+// The story renderer brings the markdown library, so it loads on its own after the page
+const ProductStory = lazy(() => import('../components/ProductStory'));
+import { rupees } from '../utils/money';
 
 const WEIGHT_OPTIONS = [
   { label: '100g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
@@ -21,12 +28,48 @@ const WEIGHT_OPTIONS = [
   { label: '1kg', multiplier: 10.0, kg: 1.0, discountPercent: 15 },
 ];
 
+// Height of the phone buy bar, in px (the WhatsApp button moves up by this much while it shows)
+const BUY_BAR_HEIGHT = 64;
+
 // Delivery, quality and FSSAI promises: one compact row of three under the description
 const TRUST_BADGES = [
   { icon: Truck, title: 'Free delivery', text: 'Orders over ₹500' },
   { icon: ShieldCheck, title: 'Quality guarantee', text: '100% farm fresh' },
   { icon: Leaf, title: 'FSSAI registered', text: 'Licensed food seller' }
 ];
+
+// Local names, origin, harvest season and storage (data/productFacts.js), under the description
+function SpiceFacts({ facts }) {
+  const rows = [
+    {
+      icon: Languages,
+      label: 'Also called',
+      value: facts.names.map((n) => (
+        <span key={n.language} className="block">
+          <strong className="font-bold text-gray-900">{n.name}</strong>{' '}
+          <span lang={n.language === 'Hindi' ? 'hi' : 'ml'}>{n.script}</span>{' '}
+          <span className="text-gray-400">({n.language})</span>
+        </span>
+      ))
+    },
+    { icon: MapPin, label: 'Origin', value: facts.origin },
+    { icon: CalendarDays, label: 'Harvest season', value: facts.harvest },
+    { icon: Archive, label: 'Storage', value: facts.storage }
+  ];
+  return (
+    <dl className="mb-6 md:mb-8 divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white">
+      {rows.map(({ icon: Icon, label, value }) => (
+        <div key={label} className="flex gap-3 px-4 py-3">
+          <Icon size={18} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+          <div className="min-w-0">
+            <dt className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">{label}</dt>
+            <dd className="mt-0.5 text-sm text-gray-700 leading-relaxed">{value}</dd>
+          </div>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function TrustBadges() {
   return (
@@ -172,6 +215,18 @@ export default function ProductDetails() {
       });
   }, [slug, API_URL, navigate]);
 
+  // All products, for "You may also like" (the server caches this list, and the shop loads it too)
+  const [allProducts, setAllProducts] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_URL}/api/products`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list) => { if (!cancelled && Array.isArray(list)) setAllProducts(list); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [API_URL]);
+  const alsoLike = useMemo(() => relatedProducts(product, allProducts), [product, allProducts]);
+
   // Product name in the browser tab and search results, with its description. Until the product
   // has loaded, the name comes from the URL (/product/black-pepper -> "Black Pepper"): a generic
   // "Shop" title here made Google list a product page as "Shop" when it crawled it mid-load.
@@ -221,6 +276,23 @@ export default function ProductDetails() {
     if (!product) return 0;
     return originalPrice * (1 - selectedWeight.discountPercent / 100);
   }, [originalPrice, selectedWeight]);
+
+  // Phones: a bar fixed above the bottom menu with the weight, price and Add to Cart. The page's own
+  // buttons sit below a screen of photos, so the bar shows whenever they are off screen.
+  const buyBoxRef = useRef(null);
+  const [showBuyBar, setShowBuyBar] = useState(false);
+  useEffect(() => {
+    const box = buyBoxRef.current;
+    if (!box) return undefined;
+    const observer = new IntersectionObserver(([entry]) => setShowBuyBar(!entry.isIntersecting));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [product, loading]);
+  // Lifts the floating WhatsApp button (App.jsx) above the bar while it shows
+  useEffect(() => {
+    document.documentElement.style.setProperty('--buy-bar-height', showBuyBar ? `${BUY_BAR_HEIGHT}px` : '0px');
+    return () => document.documentElement.style.removeProperty('--buy-bar-height');
+  }, [showBuyBar]);
 
   const handleAddToCart = () => {
     // Add multiple times based on quantity, or adjust addToCart to accept quantity.
@@ -352,16 +424,23 @@ export default function ProductDetails() {
     );
   }
 
+  const hasReviews = product.reviewsCount > 0 && product.rating > 0;
+  const isSoldOut = product.stock !== undefined && product.stock < 0.1;
+  const scrollToReviewForm = () => document.getElementById('review-form-section')?.scrollIntoView({ behavior: 'smooth' });
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <Link to="/shop" className="inline-flex items-center text-sm text-gray-600 hover:text-emerald-600 font-medium mb-8 transition-colors">
         <ChevronLeft size={16} className="mr-1" /> Back to Shop
       </Link>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-16">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 lg:gap-16">
         
-        {/* Left Column: Image */}
-        <div className="space-y-4">
+        {/* Left Column: Image (a gap rather than margins, so the thumbnails hidden on phones leave no space).
+            On computers it stays in view below the floating navbar while the details column scrolls, on
+            screens tall enough to show the whole gallery (photo and thumbnails are up to ~770 px tall);
+            shorter laptops keep it in place so the thumbnails are never stuck off screen. */}
+        <div className="flex flex-col gap-4 lg:self-start lg:top-28 lg:[@media(min-height:880px)]:sticky">
           <div
             className="aspect-square bg-stone-50 rounded-3xl overflow-hidden shadow-lg border border-gray-100 relative group touch-pan-y"
             onTouchStart={onPhotoTouchStart}
@@ -417,9 +496,10 @@ export default function ProductDetails() {
             )}
           </div>
           {/* Thumbnails: a full-width row of square tiles (up to 4 across), so the photos fill the
-              column beside the product details */}
+              column beside the product details. Not on phones, where the photo swipes and its dots
+              show which one is on screen. */}
           {product.images?.length > 1 && (
-          <div className={`grid gap-3 ${product.images.length >= 4 ? 'grid-cols-4' : product.images.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <div className={`hidden md:grid gap-3 ${product.images.length >= 4 ? 'grid-cols-4' : product.images.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {product.images.map((img, i) => (
               <button 
                 key={i} 
@@ -470,64 +550,49 @@ export default function ProductDetails() {
             {product.name}
           </h1>
 
+          {/* Stars only once someone has reviewed; before that, "0.0" and empty stars would read as a bad rating */}
           <div className="flex items-center space-x-4 mb-6">
-            <div className="flex text-amber-400">
-              {[...Array(5)].map((_, i) => {
-                const isFilled = i < Math.round(product.rating);
-                return (
-                  <Star key={i} size={18} fill={isFilled ? "currentColor" : "none"} className={isFilled ? "" : "text-gray-300"} />
-                );
-              })}
-            </div>
-            <span className="text-sm font-bold text-gray-600">
-              {product.rating ? product.rating.toFixed(1) : '0.0'} ({product.reviewsCount || 0} {product.reviewsCount === 1 ? 'review' : 'reviews'})
-            </span>
-            <span className="text-gray-300">|</span>
-            <button 
-              onClick={() => {
-                const element = document.getElementById('review-form-section');
-                if (element) {
-                  element.scrollIntoView({ behavior: 'smooth' });
-                }
-              }}
-              className="text-xs font-black text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer transition-all uppercase tracking-wider"
-            >
-              {existingReview ? 'Edit Review' : 'Add Review'}
-            </button>
+            {hasReviews ? (
+              <>
+                <div className="flex text-amber-400">
+                  {[...Array(5)].map((_, i) => {
+                    const isFilled = i < Math.round(product.rating);
+                    return (
+                      <Star key={i} size={18} fill={isFilled ? "currentColor" : "none"} className={isFilled ? "" : "text-gray-300"} />
+                    );
+                  })}
+                </div>
+                <span className="text-sm font-bold text-gray-600">
+                  {product.rating.toFixed(1)} ({product.reviewsCount} {product.reviewsCount === 1 ? 'review' : 'reviews'})
+                </span>
+                <span className="text-gray-300">|</span>
+                <button
+                  onClick={scrollToReviewForm}
+                  className="text-xs font-black text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer transition-all uppercase tracking-wider"
+                >
+                  {existingReview ? 'Edit Review' : 'Add Review'}
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={scrollToReviewForm}
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+              >
+                <Star size={16} className="text-amber-400" aria-hidden="true" />
+                {existingReview ? 'Edit your review' : 'Be the first to review'}
+              </button>
+            )}
           </div>
 
           <div className="flex items-end space-x-4 mb-6">
-            <span className="text-4xl font-black text-gray-900">₹{Math.round(currentPrice)}</span>
+            <span className="text-4xl font-black text-gray-900">{rupees(currentPrice)}</span>
             {selectedWeight.discountPercent > 0 && (
               <>
-                <span className="text-lg text-gray-400 line-through font-medium pb-1">₹{Math.round(originalPrice)}</span>
+                <span className="text-lg text-gray-400 line-through font-medium pb-1">{rupees(originalPrice)}</span>
                 <span className="px-2 py-1 bg-red-500 text-white text-xs font-bold rounded mb-1.5">{selectedWeight.discountPercent}% OFF</span>
               </>
             )}
           </div>
-
-          {/* Sourced By */}
-          {product.farmer && (
-            <div className="mb-8 p-5 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center justify-between transition-all hover:shadow-md">
-              <div className="flex items-center space-x-4">
-                <SiteImg
-                  size="thumb"
-                  loading="lazy"
-                  src={product.farmer.image || 'https://ui-avatars.com/api/?name=Farmer&background=10b981&color=fff&size=128'} 
-                  alt={product.farmer.name} 
-                  className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm" 
-                  onError={(e) => { e.target.src = 'https://ui-avatars.com/api/?name=Farmer&background=10b981&color=fff&size=128' }}
-                />
-                <div>
-                  <p className="text-xs text-emerald-600 font-bold uppercase tracking-wider mb-0.5">from farmer</p>
-                  <p className="text-gray-900 font-bold">{product.farmer.name}</p>
-                </div>
-              </div>
-              <Link to={`/farmer/${product.farmer.id}`} className="text-sm bg-white border border-emerald-200 text-emerald-700 font-bold py-2 px-4 rounded-xl hover:bg-emerald-600 hover:text-white transition-colors">
-                View Profile
-              </Link>
-            </div>
-          )}
 
           {/* Weight Selection */}
           <div className="mb-6">
@@ -549,7 +614,7 @@ export default function ProductDetails() {
                     }`}
                   >
                     <span className="font-bold text-sm">{option.label}</span>
-                    <span className="text-[10px] opacity-80">₹{Math.round(product.price * option.multiplier * (1 - option.discountPercent / 100))}</span>
+                    <span className="text-[10px] opacity-80">{rupees(product.price * option.multiplier * (1 - option.discountPercent / 100))}</span>
                   </button>
                 );
               })}
@@ -593,7 +658,8 @@ export default function ProductDetails() {
             </div>
           </div>
 
-          {/* Action Buttons */}
+          {/* Action Buttons (the phone buy bar shows while these are off screen) */}
+          <div ref={buyBoxRef}>
           {product.stock !== undefined && product.stock < 0.1 ? (
             <div className="mb-6 p-4 bg-rose-50 border border-rose-150 text-rose-800 rounded-2xl text-center font-bold text-sm flex items-center justify-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
@@ -617,6 +683,7 @@ export default function ProductDetails() {
               </button>
             </div>
           )}
+          </div>
 
           {/* Meta Actions */}
           <div className="grid grid-cols-2 gap-3 mb-8">
@@ -639,6 +706,31 @@ export default function ProductDetails() {
             {product.description}
           </p>
 
+          {/* Sourced By: under the description, so price and weights come first */}
+          {product.farmer && (
+            <div className="mb-6 md:mb-8 p-5 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center justify-between transition-all hover:shadow-md">
+              <div className="flex items-center space-x-4">
+                <SiteImg
+                  size="thumb"
+                  loading="lazy"
+                  src={product.farmer.image || 'https://ui-avatars.com/api/?name=Farmer&background=10b981&color=fff&size=128'}
+                  alt={product.farmer.name}
+                  className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"
+                  onError={(e) => { e.target.src = 'https://ui-avatars.com/api/?name=Farmer&background=10b981&color=fff&size=128' }}
+                />
+                <div>
+                  <p className="text-xs text-emerald-600 font-bold uppercase tracking-wider mb-0.5">from farmer</p>
+                  <p className="text-gray-900 font-bold">{product.farmer.name}</p>
+                </div>
+              </div>
+              <Link to={`/farmer/${product.farmer.id}`} className="text-sm bg-white border border-emerald-200 text-emerald-700 font-bold py-2 px-4 rounded-xl hover:bg-emerald-600 hover:text-white transition-colors">
+                View Profile
+              </Link>
+            </div>
+          )}
+
+          {PRODUCT_FACTS[product.slug] && <SpiceFacts facts={PRODUCT_FACTS[product.slug]} />}
+
           <TrustBadges />
           
         </div>
@@ -651,17 +743,27 @@ export default function ProductDetails() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* Reviews Stats Summary */}
           <div className="bg-white rounded-3xl p-8 border border-gray-100 shadow-lg flex flex-col justify-center items-center text-center h-fit">
-            <span className="text-5xl font-black text-emerald-800 mb-2">
-              {product.rating ? product.rating.toFixed(1) : '0.0'}
-            </span>
-            <div className="flex text-amber-400 mb-2">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} size={20} fill={i < Math.round(product.rating) ? "currentColor" : "none"} className={i < Math.round(product.rating) ? "" : "text-gray-300"} />
-              ))}
-            </div>
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">
-              Based on {product.reviewsCount || 0} {product.reviewsCount === 1 ? 'review' : 'reviews'}
-            </span>
+            {hasReviews ? (
+              <>
+                <span className="text-5xl font-black text-emerald-800 mb-2">
+                  {product.rating.toFixed(1)}
+                </span>
+                <div className="flex text-amber-400 mb-2">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} size={20} fill={i < Math.round(product.rating) ? "currentColor" : "none"} className={i < Math.round(product.rating) ? "" : "text-gray-300"} />
+                  ))}
+                </div>
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">
+                  Based on {product.reviewsCount} {product.reviewsCount === 1 ? 'review' : 'reviews'}
+                </span>
+              </>
+            ) : (
+              <>
+                <Star size={32} className="text-amber-400 mb-3" aria-hidden="true" />
+                <span className="text-lg font-black text-gray-900">No reviews yet</span>
+                <span className="mt-1 text-sm text-gray-500">Bought this spice? Be the first to tell others how you liked it.</span>
+              </>
+            )}
           </div>
 
           {/* Reviews List & Write Form */}
@@ -756,26 +858,38 @@ export default function ProductDetails() {
                     <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap pl-1">{rev.comment}</p>
                   </div>
                 ))
-              ) : (
-                <div className="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-                  <p className="text-gray-400 text-sm font-semibold">No reviews yet for this product.</p>
-                  <p className="text-gray-400 text-xs mt-1">Be the first to share your feedback!</p>
-                </div>
-              )}
+              ) : null /* with no reviews, the summary card on the left already says "No reviews yet" */}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Product Story Section */}
-      <div className="mt-12 border-t border-gray-200 pt-8">
-        <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Story of {product.name}</h2>
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm">
-          <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap">
-            {product.story || "Write bibin John"}
-          </p>
+      {/* You may also like: up to 4 other products, same farmer or category first (utils/relatedProducts.js).
+          Phones: a row that scrolls sideways and snaps to each card; tablets 2 across, computers 4. */}
+      {alsoLike.length > 0 && (
+        <section className="mt-12 border-t border-gray-200 pt-8" aria-labelledby="also-like-heading">
+          <h2 id="also-like-heading" className="text-2xl font-black text-gray-900 mb-6 tracking-tight">You may also like</h2>
+          <div className="-mx-4 px-4 flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-px-4 pb-2 md:mx-0 md:px-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible md:snap-none md:pb-0">
+            {alsoLike.map((p) => (
+              <div key={p.id} className="snap-start shrink-0 w-[44%] min-w-[160px] md:w-auto md:min-w-0">
+                <ProductCard product={p} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Product Story Section: markdown from the dashboard (components/ProductStory.jsx, loaded separately) */}
+      {product.story?.trim() && (
+        <div className="mt-12 border-t border-gray-200 pt-8">
+          <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Story of {product.name}</h2>
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm">
+            <Suspense fallback={<div className="min-h-48" />}>
+              <ProductStory story={product.story} />
+            </Suspense>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Blog articles about this spice */}
       {postsForProduct(product.slug).length > 0 && (
@@ -798,6 +912,54 @@ export default function ProductDetails() {
           </div>
         </div>
       )}
+
+      {/* Phone buy bar: weight, price and Add to Cart, just above the bottom menu (the footer makes
+          room for it at the end of the page, see --buy-bar-height in Footer.jsx) */}
+      <div
+        className={`md:hidden fixed inset-x-0 bottom-[53px] z-40 border-t border-gray-100 bg-white/95 backdrop-blur-md px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] transition-all duration-300 ${
+          showBuyBar ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'
+        }`}
+        style={{ height: BUY_BAR_HEIGHT }}
+        aria-hidden={!showBuyBar}
+      >
+        <div className="flex h-full items-center gap-3">
+          <label className="relative shrink-0">
+            <span className="sr-only">Weight</span>
+            <select
+              value={selectedWeight.label}
+              onChange={(e) => setSelectedWeight(WEIGHT_OPTIONS.find((o) => o.label === e.target.value))}
+              disabled={isSoldOut}
+              tabIndex={showBuyBar ? 0 : -1}
+              className="appearance-none rounded-xl border border-gray-200 bg-white py-2.5 pl-3 pr-8 text-sm font-bold text-gray-900 disabled:opacity-50"
+            >
+              {WEIGHT_OPTIONS.map((option) => (
+                <option key={option.label} value={option.label} disabled={product.stock !== undefined && option.kg > product.stock}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+          </label>
+          <div className="shrink-0 leading-tight">
+            <p className="text-lg font-black text-gray-900">{rupees(currentPrice)}</p>
+            {selectedWeight.discountPercent > 0 && (
+              <p className="text-[11px] font-semibold text-gray-400">
+                <span className="line-through">{rupees(originalPrice)}</span>{' '}
+                <span className="text-red-500">{selectedWeight.discountPercent}% off</span>
+              </p>
+            )}
+          </div>
+          <button
+            onClick={handleAddToCart}
+            disabled={isSoldOut || (product.stock !== undefined && selectedWeight.kg * quantity > product.stock)}
+            tabIndex={showBuyBar ? 0 : -1}
+            className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-700/20 active:scale-[0.98] disabled:bg-gray-300 disabled:shadow-none"
+          >
+            <ShoppingCart size={18} />
+            {isSoldOut ? 'Out of stock' : quantity > 1 ? `Add ${quantity} to Cart` : 'Add to Cart'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

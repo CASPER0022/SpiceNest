@@ -3,6 +3,7 @@ import { Search, RotateCcw, SlidersHorizontal, Star, X } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import usePageMeta from '../utils/usePageMeta';
 import { pageMeta } from '../data/pageMeta';
+import { rupees } from '../utils/money';
 
 export default function Shop() {
   usePageMeta(...pageMeta('/shop'));
@@ -176,7 +177,7 @@ export default function Shop() {
       <div>
         <div className="flex justify-between items-center mb-2">
           <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Max Price</h3>
-          <span className="text-sm font-black text-emerald-700">₹{priceRange}</span>
+          <span className="text-sm font-black text-emerald-700">{rupees(priceRange)}</span>
         </div>
         <input
           type="range"
@@ -188,7 +189,7 @@ export default function Shop() {
         />
         <div className="flex justify-between text-xs text-gray-400 font-bold mt-1">
           <span>₹50</span>
-          <span>₹{maxProductPrice}</span>
+          <span>{rupees(maxProductPrice)}</span>
         </div>
       </div>
 
@@ -227,26 +228,30 @@ export default function Shop() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      
-      {/* Header Area */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8 border-b border-gray-150 pb-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-10 md:py-10">
+
+      {/* Header Area. Phones: a compact header (short title, search on one row, Sort and Filters side
+          by side, no divider) so the first row of products shows without scrolling. */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-6 mb-4 md:mb-8 md:border-b md:border-gray-150 md:pb-6">
         <div>
-          <p className="text-xs font-black text-emerald-600 uppercase tracking-widest mb-1">Direct from Western Ghats</p>
-          <h1 className="text-3xl font-black text-gray-900 uppercase tracking-tight">Idukki Origins Spice Store</h1>
+          <p className="text-[11px] md:text-xs font-black text-emerald-600 uppercase tracking-widest md:mb-1">Direct from Western Ghats</p>
+          <h1 className="text-2xl md:text-3xl font-black text-gray-900 uppercase tracking-tight">
+            <span className="md:hidden">Spice Store</span>
+            <span className="hidden md:inline">Idukki Origins Spice Store</span>
+          </h1>
         </div>
-        
-        {/* Search Bar & Sort combo */}
-        <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center w-full md:w-auto">
+
+        {/* Search Bar & Sort combo: on phones search fills one row, Sort and Filters share the next */}
+        <div className="grid grid-cols-2 gap-2 md:flex md:flex-row md:gap-4 md:items-center w-full md:w-auto">
           {/* Search Box */}
-          <div className="relative flex-1 sm:w-80">
+          <div className="relative col-span-2 md:flex-1 md:w-80">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
               type="text"
               placeholder="Search spices, powders..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-250 focus:border-emerald-500 focus:outline-none transition-colors text-sm shadow-sm"
+              className="w-full pl-11 pr-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-gray-250 focus:border-emerald-500 focus:outline-none transition-colors text-sm shadow-sm"
             />
             {searchQuery && (
               <button 
@@ -262,7 +267,7 @@ export default function Shop() {
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="px-4 py-3 rounded-2xl border border-gray-250 focus:border-emerald-500 focus:outline-none transition-colors text-sm font-semibold text-gray-700 bg-white shadow-sm cursor-pointer"
+            className="w-full md:w-auto min-w-0 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-gray-250 focus:border-emerald-500 focus:outline-none transition-colors text-sm font-semibold text-gray-700 bg-white shadow-sm cursor-pointer"
           >
             <option value="default">Sort: Default</option>
             <option value="price-low">Price: Low to High</option>
@@ -274,7 +279,7 @@ export default function Shop() {
           {/* Mobile Filter Button */}
           <button
             onClick={() => setIsMobileFiltersOpen(true)}
-            className="md:hidden flex items-center justify-center space-x-2 px-5 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-2xl transition-all shadow-sm text-sm"
+            className="md:hidden flex items-center justify-center space-x-2 px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-xl transition-all shadow-sm text-sm"
           >
             <SlidersHorizontal size={16} />
             <span>Filters</span>
