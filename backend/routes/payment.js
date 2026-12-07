@@ -11,6 +11,7 @@ import { invalidateProducts } from '../utils/cache.js';
 import { normalizeIndianMobile } from '../utils/phone.js';
 import { renderInvoicePdf, renderInvoicesPdf, invoiceFileName, invoiceData } from '../utils/invoice.js';
 import { orderAmounts } from '../utils/tax.js';
+import { buildOrdersExcel } from '../utils/ordersReport.js';
 import { renderShippingLabelPdf, renderShippingLabelsPdf, labelFileName } from '../utils/shippingLabel.js';
 import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './auth.js';
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
@@ -98,6 +99,23 @@ function sanitizeAddress(raw, clientIp) {
   clean.clientIp = clientIp;
   return clean;
 }
+
+// Stored with the order (inside its address JSON, like clientIp and browser) for the orders report:
+// the coupon used and where the visitor came from ({ source, medium, campaign } from the browser,
+// see frontend/src/utils/visitSource.js). Never shown to customers.
+const SOURCE_TEXT = /^[\p{L}\p{N} ._\-+/:|()&,'@#%]{0,100}$/u;
+function addReportDetails(address, rawSource, priced) {
+  address.coupon = priced.couponCode || '';
+  const source = {};
+  for (const field of ['source', 'medium', 'campaign']) {
+    const value = String(rawSource?.[field] ?? '').trim().slice(0, 100);
+    source[field] = SOURCE_TEXT.test(value) ? value : '';
+  }
+  address.source = source;
+}
+
+// Hidden details kept when an admin edits the delivery address (the form only has the visible fields)
+const HIDDEN_ADDRESS_FIELDS = ['clientIp', 'browser', 'coupon', 'source'];
 
 function parseAddress(address) {
   try {
@@ -414,6 +432,7 @@ router.post('/create-razorpay-order', optionalAuth, async (req, res) => {
     // Price the cart entirely on the server (prices, stock, coupon, shipping come from our DB/config)
     const priced = await priceCart(prisma, items, couponCode);
     await assertCouponAllowed(priced, req.user);
+    addReportDetails(cleanAddress, req.body.source, priced);
 
     const razorpay = new Razorpay({
       key_id: RAZORPAY_KEY_ID,
@@ -470,6 +489,7 @@ router.post('/create-checkout-session', optionalAuth, async (req, res) => {
     // Price the cart entirely on the server (prices, stock, coupon, shipping come from our DB/config)
     const priced = await priceCart(prisma, items, couponCode);
     await assertCouponAllowed(priced, req.user);
+    addReportDetails(cleanAddress, req.body.source, priced);
 
     // 1. Transform our server-priced cart lines into the format Stripe expects
     const lineItems = priced.lines.map((line) => {
@@ -979,7 +999,8 @@ export async function listAbandonedCheckouts() {
     const discount = coupon ? Math.min(coupon.discount, subtotal) : 0;
     const shipping = subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_CHARGE : 0;
 
-    const { clientIp, browser, ...shippingAddress } = address;
+    // eslint-disable-next-line no-unused-vars
+    const { clientIp, browser, coupon: _coupon, source, ...shippingAddress } = address;
     byCustomer.set(customerKey, {
       id: checkout.id,
       provider: checkout.provider,
@@ -1333,6 +1354,52 @@ async function requireAdminUser(req, res) {
   }
   return adminUser;
 }
+
+// ==========================================
+// ORDERS REPORT (ADMIN ONLY): Excel file of all orders placed between two dates (Indian time)
+//   GET /admin/reports/orders?from=2026-11-01&to=2026-11-30
+// ==========================================
+const REPORT_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const REPORT_IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const MAX_REPORT_DAYS = 400;
+
+router.get('/admin/reports/orders', verifyToken, async (req, res) => {
+  try {
+    if (!(await requireAdminUser(req, res))) return;
+
+    const { from, to } = req.query;
+    if (!REPORT_DATE.test(String(from)) || !REPORT_DATE.test(String(to))) {
+      return res.status(400).json({ error: 'Choose a start and end date.' });
+    }
+    // Midnight IST at the start of "from" to midnight IST after "to"
+    const start = new Date(Date.parse(`${from}T00:00:00Z`) - REPORT_IST_OFFSET_MS);
+    const end = new Date(Date.parse(`${to}T00:00:00Z`) + 24 * 60 * 60 * 1000 - REPORT_IST_OFFSET_MS);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+      return res.status(400).json({ error: 'The end date must be on or after the start date.' });
+    }
+    if (end - start > MAX_REPORT_DAYS * 24 * 60 * 60 * 1000) {
+      return res.status(400).json({ error: `Choose at most ${MAX_REPORT_DAYS} days.` });
+    }
+
+    const orders = await prisma.order.findMany({
+      where: { createdAt: { gte: start, lt: end } },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true, createdAt: true, status: true, totalAmount: true, address: true,
+        user: { select: { name: true, email: true } },
+        items: { select: { productName: true, weight: true, quantity: true, price: true, product: { select: { name: true } } } }
+      }
+    });
+
+    const buffer = await buildOrdersExcel(orders, `Orders placed ${from} to ${to} (Indian time). Order value is what the customer paid, including GST and shipping.`);
+    res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.set('Content-Disposition', `attachment; filename="Orders ${from} to ${to}.xlsx"`);
+    res.send(Buffer.from(buffer));
+  } catch (error) {
+    console.error('Orders report error:', error);
+    res.status(500).json({ error: 'Failed to build the orders report' });
+  }
+});
 
 // Validated, de-duplicated order IDs from the request body (in the order given), or null
 function bulkOrderIds(body) {
@@ -1697,7 +1764,17 @@ router.put('/admin/orders/:id/address', verifyToken, async (req, res) => {
       return res.status(400).json({ error: 'Address data is required' });
     }
 
-    const addressString = typeof address === 'string' ? address : JSON.stringify(address);
+    // Keep the hidden details (IP, Meta browser IDs, coupon, visit source) the edit form doesn't carry
+    const existing = await prisma.order.findUnique({ where: { id: parseInt(id, 10) }, select: { address: true } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    const stored = parseAddress(existing.address);
+    const edited = parseAddress(address);
+    for (const field of HIDDEN_ADDRESS_FIELDS) {
+      if (stored[field] !== undefined && !edited[field]) edited[field] = stored[field];
+    }
+    const addressString = JSON.stringify(edited);
 
     const updatedOrder = await prisma.order.update({
       where: { id: parseInt(id, 10) },

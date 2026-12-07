@@ -10,6 +10,7 @@ import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees } from '../utils/money';
+import { visitSource } from '../utils/visitSource';
 
 const loadRazorpayScript = () => {
   return new Promise((resolve) => {
@@ -214,7 +215,8 @@ export default function Cart() {
           items: checkoutItems, // Only id/weight/quantity: the server prices everything
           address: JSON.stringify(address), // Use the fresh local state!
           couponCode: appliedCoupon ? appliedCoupon.code : '',
-          meta: metaBrowserIds(metaEventId) // for the server-side Meta events (Conversions API)
+          meta: metaBrowserIds(metaEventId), // for the server-side Meta events (Conversions API)
+          source: visitSource() // UTM source / medium / campaign, for the orders report
         }),
       });
       

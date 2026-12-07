@@ -13,6 +13,10 @@ import Footer from './components/Footer';
 import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
+import { rememberVisitSource } from './utils/visitSource';
+
+// UTM tags / referring site of this visit, for the orders report (read before the app changes the URL)
+rememberVisitSource();
 
 // Every page except Home and Shop loads its own code only when it is opened, so a first visit
 // downloads much less (the admin dashboard alone is a large part of the app).

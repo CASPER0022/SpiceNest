@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import TaxReport from '../components/TaxReport';
+import OrdersReport from '../components/OrdersReport';
 import WebsiteAnalytics from '../components/WebsiteAnalytics';
 import ReviewManager from '../components/ReviewManager';
 import OrderBreakdown from '../components/OrderBreakdown';
@@ -2980,6 +2981,8 @@ export default function Dashboard() {
         
         /* Order Registry Details Tab */
         <div className="space-y-6">
+          <OrdersReport apiUrl={API_URL} />
+
           {/* Premium Search Bar */}
           <div className="bg-white rounded-2xl border border-gray-150/70 p-4 shadow-sm flex items-center gap-3">
             <div className="relative flex-grow">
