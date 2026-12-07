@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash2, Plus, Minus, ArrowRight, MapPin, Check, Edit2 } from 'lucide-react';
+import { Trash2, Plus, Minus, ArrowRight, MapPin, Check, Edit2, Info } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useState } from 'react';
@@ -80,6 +80,19 @@ export default function Cart() {
   const [couponError, setCouponError] = useState('');
   // The coupon that counts: an applied coupon whose minimum order the cart no longer reaches is set aside
   const activeCoupon = appliedCoupon && cartTotal >= (appliedCoupon.minSubtotal || 0) ? appliedCoupon : null;
+  // A coupon the server refused at checkout (e.g. STARTER for a returning customer): shown in the
+  // coupon box and above the pay button, with a button to remove it, instead of a passing toast
+  const [couponProblem, setCouponProblem] = useState(null); // { code, title, message }
+  const shownCouponProblem = couponProblem && appliedCoupon?.code === couponProblem.code ? couponProblem : null;
+  const totalWithoutCoupon = Math.round(cartTotal + (cartTotal < 500 ? 50 : 0));
+  const removeCoupon = () => {
+    const hadProblem = Boolean(shownCouponProblem);
+    setAppliedCoupon(null);
+    setCouponProblem(null);
+    if (hadProblem) {
+      toast.success(`Coupon removed. Your total is now ${rupees(totalWithoutCoupon)}.`, { duration: 4000 });
+    }
+  };
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -286,6 +299,19 @@ export default function Cart() {
       
     } catch (error) {
       console.error(error);
+      if (activeCoupon && error.message.includes(activeCoupon.code)) {
+        const firstOrder = /first order/i.test(error.message);
+        setCouponProblem({
+          code: activeCoupon.code,
+          title: `${activeCoupon.code} can't be used on this order`,
+          message: firstOrder
+            ? `${activeCoupon.code} is for first orders only, and we found an earlier order with your email or mobile number. Remove the coupon to continue.`
+            : error.message
+        });
+        // Bring the explanation into view (on phones the pay button is far from the coupon box)
+        setTimeout(() => document.getElementById('coupon-problem')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+        return;
+      }
       toast.error('Checkout Failed: ' + error.message, {
         duration: 5000,
         style: { borderRadius: '10px', background: '#333', color: '#fff' }
@@ -357,11 +383,22 @@ export default function Cart() {
                   Remove
                 </button>
               </div>
+            ) : shownCouponProblem ? (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-xl" role="alert">
+                <p className="font-black text-sm flex items-center gap-2"><Info size={18} className="shrink-0 text-amber-600" /> {shownCouponProblem.title}</p>
+                <p className="text-sm mt-1.5 leading-relaxed">{shownCouponProblem.message}</p>
+                <button
+                  onClick={removeCoupon}
+                  className="mt-3 text-sm bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold px-4 py-2 rounded-lg cursor-pointer transition-colors"
+                >
+                  Remove coupon
+                </button>
+              </div>
             ) : appliedCoupon ? (
               <div className="flex items-center justify-between bg-emerald-100 text-emerald-800 p-3 rounded-xl text-sm font-black border border-emerald-200">
                 <span>🎉 Coupon Applied: {appliedCoupon.code} (-{rupees(appliedCoupon.discount)})</span>
                 <button 
-                  onClick={() => setAppliedCoupon(null)} 
+                  onClick={removeCoupon} 
                   className="text-xs bg-emerald-200 hover:bg-emerald-300 text-emerald-950 font-bold px-3 py-1.5 rounded-lg cursor-pointer transition-colors"
                 >
                   Remove Coupon
@@ -501,7 +538,7 @@ export default function Cart() {
 
             {/* Total Section */}
             {(() => {
-              const discountedSubtotal = Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0));
+              const discountedSubtotal = Math.max(0, cartTotal - (activeCoupon && !shownCouponProblem ? activeCoupon.discount : 0)); // a refused coupon takes nothing off
               const shippingCharges = cartTotal < 500 ? 50 : 0; // same as the server (backend/utils/pricing.js)
               const finalTotal = Math.round(discountedSubtotal + shippingCharges);
 
@@ -516,7 +553,7 @@ export default function Cart() {
                     <span>{shippingCharges > 0 ? rupees(shippingCharges) : 'Free'}</span>
                   </div>
                   {activeCoupon && (
-                    <div className="flex justify-between text-emerald-600 font-black">
+                    <div className={`flex justify-between font-black ${shownCouponProblem ? 'text-gray-400 line-through' : 'text-emerald-600'}`}>
                       <span>Discount ({activeCoupon.code})</span>
                       <span>-{rupees(activeCoupon.discount)}</span>
                     </div>
@@ -533,10 +570,23 @@ export default function Cart() {
               );
             })()}
 
+            {shownCouponProblem && (
+              <div id="coupon-problem" className="mb-4 bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-xl" role="alert">
+                <p className="font-black text-sm flex items-center gap-2"><Info size={18} className="shrink-0 text-amber-600" /> {shownCouponProblem.title}</p>
+                <p className="text-sm mt-1.5 leading-relaxed">{shownCouponProblem.message}</p>
+                <button
+                  onClick={removeCoupon}
+                  className="mt-3 w-full text-sm bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold px-4 py-2.5 rounded-lg cursor-pointer transition-colors"
+                >
+                  Remove coupon
+                </button>
+              </div>
+            )}
+
             <button 
               onClick={handleCheckout} 
-              disabled={isProcessing || isSavingAddress}
-              className={`w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-transform duration-200 transform hover:scale-[1.02] shadow-lg ${isProcessing ? 'opacity-70 cursor-not-allowed' : ''}`}
+              disabled={isProcessing || isSavingAddress || Boolean(shownCouponProblem)}
+              className={`w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-transform duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${isProcessing ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               {isProcessing ? 'Connecting...' : (
                 <>
