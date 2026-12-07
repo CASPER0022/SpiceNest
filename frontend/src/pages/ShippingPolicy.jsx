@@ -22,7 +22,7 @@ export default function ShippingPolicy() {
           <h2 className="text-xl font-bold text-emerald-800">Shipping charges</h2>
           <div className="bg-gray-50 border border-gray-100 p-6 rounded-2xl text-sm font-semibold text-gray-700 space-y-2">
             <p>Orders of <strong>₹500 or more</strong>: <strong className="text-emerald-700">free shipping</strong></p>
-            <p>Orders below ₹500: <strong>₹40</strong> flat shipping charge</p>
+            <p>Orders below ₹500: <strong>₹50</strong> flat shipping charge</p>
           </div>
           <p>The shipping charge, if any, is shown in your cart before you pay. There are no other delivery charges.</p>
         </section>

@@ -78,12 +78,25 @@ const periodDays = (range) => {
   return Math.max(1, Math.ceil((end - range.from) / (24 * 60 * 60 * 1000)));
 };
 
-// Sales figures: GST is included in all prices, shipping is ₹40 below ₹500 (same as checkout)
+// Sales figures: GST is included in all prices, shipping is ₹50 below ₹500 (same as checkout)
 const GST_RATE = 0.05;
 const FREE_SHIPPING_THRESHOLD = 500;
-// Current charge first, then earlier ones (₹100 until December 2026). Orders don't store their shipping,
-// so each order is read with the charge that fits its numbers. Keep in sync with backend/utils/pricing.js.
-const SHIPPING_CHARGES = [40, 100];
+// Shipping charges over time, oldest first (until = when the next one was pushed; null = current).
+// Orders don't store their shipping, so each is read with the charge in force when it was placed, or a
+// neighbouring one if that doesn't fit its numbers. Keep in sync with backend/utils/pricing.js.
+const SHIPPING_HISTORY = [
+  { charge: 100, until: '2026-12-07T23:26:45+05:30' },
+  { charge: 40, until: '2026-12-08T00:18:58+05:30' },
+  { charge: 50, until: null }
+];
+const shippingChargesFor = (date) => {
+  const time = date ? new Date(date).getTime() : Date.now();
+  const index = Math.max(0, SHIPPING_HISTORY.findIndex((period) => !period.until || time < Date.parse(period.until)));
+  return SHIPPING_HISTORY
+    .map((period, i) => ({ charge: period.charge, i, distance: Math.abs(i - index) }))
+    .sort((a, b) => a.distance - b.distance || b.i - a.i) // equally close: the newer charge first
+    .map((period) => period.charge);
+};
 const COUPON_DISCOUNTS = [50, 70]; // SPICE50, STARTER (backend/utils/pricing.js COUPONS)
 // Statuses that are not a sale. Refunded / Cancelled are shown separately; Failed and
 // Pending Payment were never paid.
@@ -98,7 +111,8 @@ const orderBreakdown = (order) => {
   if (itemsTotal > 0 && itemsTotal < FREE_SHIPPING_THRESHOLD) {
     const discounts = [0, ...COUPON_DISCOUNTS.map((d) => Math.min(d, itemsTotal))];
     const fits = (charge) => discounts.some((d) => Math.abs(itemsTotal + charge - order.totalAmount - d) < 1);
-    shipping = SHIPPING_CHARGES.find(fits) ?? SHIPPING_CHARGES[0];
+    const charges = shippingChargesFor(order.createdAt);
+    shipping = charges.find(fits) ?? charges[0];
   }
   const gap = itemsTotal + shipping - order.totalAmount;
   const discount = gap >= 1 ? Math.round(gap) : 0; // coupons are whole rupees; smaller gaps are rounding
@@ -2670,7 +2684,7 @@ export default function Dashboard() {
                     { label: 'refunded / cancelled orders', value: `${rupeesPaise(metrics.refunded)} (${metrics.refundedCount})`, color: 'border-red-500', icon: ArrowRightLeft,
                       info: 'Value (and number) of orders in this period with status Refunded or Cancelled in the Order Registry. These are left out of all the sales figures above.' },
                     { label: 'charged for shipping', value: rupeesPaise(metrics.chargedForShipping), color: 'border-amber-500', icon: MapPin,
-                      info: 'Delivery charges customers paid: ₹40 on orders under ₹500 (₹100 before December 2026) (before coupon), free above that. Already included in gross sales.' },
+                      info: 'Delivery charges customers paid on orders under ₹500 (before coupon): ₹50 now, ₹100 before December 2026; free above that. Already included in gross sales.' },
                     { label: 'worth of coupons used', value: rupeesPaise(metrics.worthOfCouponsUsed), color: 'border-purple-500', icon: Percent,
                       info: 'Total discount given through coupon codes such as SPICE50 and STARTER. Gross sales are already after these discounts.' }
                   ];

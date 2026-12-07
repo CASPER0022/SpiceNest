@@ -78,7 +78,7 @@ router.get('/report', verifyToken, async (req, res) => {
     const orders = await prisma.order.findMany({
       where: { createdAt: { gte: start, lt: end } },
       // Items are needed to tell the shipping charge (18% GST) apart from the goods (5%)
-      select: { id: true, totalAmount: true, status: true, address: true, items: { select: { price: true, quantity: true } } }
+      select: { id: true, createdAt: true, totalAmount: true, status: true, address: true, items: { select: { price: true, quantity: true } } }
     });
     const report = buildTaxReport(orders);
     const period = `${MONTH_NAMES[month - 1]} ${year}`;

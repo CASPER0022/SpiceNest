@@ -501,7 +501,7 @@ export default function Cart() {
             {/* Total Section */}
             {(() => {
               const discountedSubtotal = Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0));
-              const shippingCharges = cartTotal < 500 ? 40 : 0; // same as the server (backend/utils/pricing.js)
+              const shippingCharges = cartTotal < 500 ? 50 : 0; // same as the server (backend/utils/pricing.js)
               const finalTotal = Math.round(discountedSubtotal + shippingCharges);
 
               return (

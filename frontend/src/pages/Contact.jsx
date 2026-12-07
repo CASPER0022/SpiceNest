@@ -76,7 +76,7 @@ const FAQS = [
   },
   {
     q: 'Is shipping free?',
-    a: 'Yes, on orders of ₹500 or more. Orders below ₹500 have a flat ₹40 shipping charge, shown in your cart before you pay.'
+    a: 'Yes, on orders of ₹500 or more. Orders below ₹500 have a flat ₹50 shipping charge, shown in your cart before you pay.'
   },
   {
     q: 'Where is my order?',

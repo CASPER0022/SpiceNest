@@ -28,26 +28,41 @@ export const MIN_PACK_KG = Math.min(...Object.values(WEIGHT_OPTIONS).map((option
 export const isInStock = (product) => product.stock >= MIN_PACK_KG;
 
 export const FREE_SHIPPING_THRESHOLD = 500;
-export const SHIPPING_CHARGE = 40;
-// Charges used before (₹100 until December 2026). Orders don't store their shipping charge, so past
-// orders are read with whichever charge fits their numbers (shippingForOrder below).
-// Keep in sync with SHIPPING_CHARGES in frontend/src/pages/Dashboard.jsx.
-export const PAST_SHIPPING_CHARGES = [100];
+export const SHIPPING_CHARGE = 50;
+// Earlier charges, oldest first, each with the time the next one was pushed. Orders don't store their
+// shipping charge, so shippingForOrder reads each order with the charge in force when it was placed.
+// Keep in sync with SHIPPING_HISTORY in frontend/src/pages/Dashboard.jsx.
+export const SHIPPING_HISTORY = [
+  { charge: 100, until: '2026-12-07T23:26:45+05:30' },
+  { charge: 40, until: '2026-12-08T00:18:58+05:30' }
+];
+
+// Charges to try for an order placed at `date`, most likely first: the one in force then, then the
+// ones next to it in time (the server can switch a little after the push, when Render redeploys).
+function chargesByLikelihood(date) {
+  const periods = [...SHIPPING_HISTORY, { charge: SHIPPING_CHARGE, until: null }];
+  const time = date ? new Date(date).getTime() : Date.now();
+  const index = Math.max(0, periods.findIndex((period) => !period.until || time < Date.parse(period.until)));
+  return periods
+    .map((period, i) => ({ charge: period.charge, i, distance: Math.abs(i - index) }))
+    .sort((a, b) => a.distance - b.distance || b.i - a.i) // equally close: the newer charge first
+    .map((period) => period.charge);
+}
 
 /**
- * Shipping charged on a recorded order, from its items total and the amount paid: the current or
- * a past charge, whichever leaves a gap that is no discount or a coupon's discount (plus rupee
- * rounding). Free from FREE_SHIPPING_THRESHOLD.
+ * Shipping charged on a recorded order, from its items total, the amount paid and when it was
+ * placed: the charge in force then, or a neighbouring one, whichever leaves a gap that is no
+ * discount or a coupon's discount (plus rupee rounding). Free from FREE_SHIPPING_THRESHOLD.
  */
-export function shippingForOrder(itemsTotal, total) {
+export function shippingForOrder(itemsTotal, total, date) {
   if (!(itemsTotal > 0) || itemsTotal >= FREE_SHIPPING_THRESHOLD) return 0;
   const discounts = [0, ...Object.values(COUPONS).map((coupon) => Math.min(coupon.discount, itemsTotal))];
-  const charges = [SHIPPING_CHARGE, ...PAST_SHIPPING_CHARGES];
+  const charges = chargesByLikelihood(date);
   const fits = (charge) => {
     const gap = itemsTotal + charge - total;
     return discounts.some((discount) => Math.abs(gap - discount) < 1);
   };
-  return charges.find(fits) ?? SHIPPING_CHARGE;
+  return charges.find(fits) ?? charges[0];
 }
 export const MAX_LINES = 50;
 export const MAX_QUANTITY_PER_LINE = 50;

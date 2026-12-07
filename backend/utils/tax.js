@@ -65,7 +65,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 export function orderAmounts(order) {
   const total = Number(order.totalAmount) || 0;
   const itemsTotal = round2((order.items || []).reduce((sum, item) => sum + Number(item.price) * item.quantity, 0));
-  const shipping = shippingForOrder(itemsTotal, total);
+  const shipping = shippingForOrder(itemsTotal, total, order.createdAt);
   const gap = round2(itemsTotal + shipping - total);
   const discount = gap >= 1 ? Math.round(gap) : 0; // coupons are whole rupees
   const roundOff = round2(total - (itemsTotal + shipping - discount));
