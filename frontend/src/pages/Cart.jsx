@@ -28,7 +28,8 @@ const loadRazorpayScript = () => {
 };
 
 const AVAILABLE_COUPONS = [
-  { code: 'STARTER', discount: 70, firstOrderOnly: true, description: '₹70 off on your first premium spice purchase! (Log in to use)' },
+  // minSubtotal / firstOrderOnly: same rules as the server (backend/utils/pricing.js COUPONS)
+  { code: 'STARTER', discount: 70, firstOrderOnly: true, minSubtotal: 500, description: '₹70 off your first order of ₹500 or more!' },
   { code: 'SPICE50', discount: 50, description: '₹50 off on our farm-fresh Western Ghats spices!' }
 ];
 
@@ -76,14 +77,16 @@ export default function Cart() {
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null); // { code: 'STARTER', discount: 70 }
   const [couponError, setCouponError] = useState('');
+  // The coupon that counts: an applied coupon whose minimum order the cart no longer reaches is set aside
+  const activeCoupon = appliedCoupon && cartTotal >= (appliedCoupon.minSubtotal || 0) ? appliedCoupon : null;
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-  // The server makes the final decision (e.g. STARTER only on a first order); this just gives
-  // guests an immediate hint instead of an error at payment time.
+  // The server makes the final decision (STARTER only on a first order, checked by email and mobile
+  // number at payment); the minimum order is checked here too, so the hint comes straight away.
   const applyCoupon = (coupon) => {
-    if (coupon.firstOrderOnly && !user) {
-      setCouponError(`${coupon.code} is for your first order. Please log in to use it.`);
+    if (coupon.minSubtotal && cartTotal < coupon.minSubtotal) {
+      setCouponError(`${coupon.code} is for orders of ${rupees(coupon.minSubtotal)} or more. Add ${rupees(Math.ceil(coupon.minSubtotal - cartTotal))} more to use it.`);
       return;
     }
     setAppliedCoupon(coupon);
@@ -194,7 +197,7 @@ export default function Cart() {
       weight: item.weight,
       quantity: item.quantity
     }));
-    const metaEventId = trackBeginCheckout(cartItems, Math.max(0, cartTotal - (appliedCoupon ? appliedCoupon.discount : 0)));
+    const metaEventId = trackBeginCheckout(cartItems, Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0)));
     setIsProcessing(true);
     try {
       const isLoaded = await loadRazorpayScript();
@@ -215,7 +218,7 @@ export default function Cart() {
         body: JSON.stringify({
           items: checkoutItems, // Only id/weight/quantity: the server prices everything
           address: JSON.stringify(address), // Use the fresh local state!
-          couponCode: appliedCoupon ? appliedCoupon.code : '',
+          couponCode: activeCoupon ? activeCoupon.code : '',
           meta: metaBrowserIds(metaEventId), // for the server-side Meta events (Conversions API)
           source: visitSource() // UTM source / medium / campaign, for the orders report
         }),
@@ -342,7 +345,18 @@ export default function Cart() {
           {/* Coupon Code Section */}
           <div className="p-5 bg-white border border-gray-100 rounded-2xl shadow-md">
             <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider opacity-70">Have a Coupon?</h3>
-            {appliedCoupon ? (
+            {appliedCoupon && !activeCoupon ? (
+              // Applied, then the cart went below the coupon's minimum: not used until it is back up
+              <div className="flex items-center justify-between gap-3 bg-amber-50 text-amber-800 p-3 rounded-xl text-sm font-bold border border-amber-200">
+                <span>Add {rupees(Math.ceil(appliedCoupon.minSubtotal - cartTotal))} more to use {appliedCoupon.code} (orders of {rupees(appliedCoupon.minSubtotal)} or more).</span>
+                <button
+                  onClick={() => setAppliedCoupon(null)}
+                  className="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-3 py-1.5 rounded-lg cursor-pointer transition-colors shrink-0"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : appliedCoupon ? (
               <div className="flex items-center justify-between bg-emerald-100 text-emerald-800 p-3 rounded-xl text-sm font-black border border-emerald-200">
                 <span>🎉 Coupon Applied: {appliedCoupon.code} (-{rupees(appliedCoupon.discount)})</span>
                 <button 
@@ -486,7 +500,7 @@ export default function Cart() {
 
             {/* Total Section */}
             {(() => {
-              const discountedSubtotal = Math.max(0, cartTotal - (appliedCoupon ? appliedCoupon.discount : 0));
+              const discountedSubtotal = Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0));
               const shippingCharges = cartTotal < 500 ? 40 : 0; // same as the server (backend/utils/pricing.js)
               const finalTotal = Math.round(discountedSubtotal + shippingCharges);
 
@@ -500,10 +514,10 @@ export default function Cart() {
                     <span>Shipping</span>
                     <span>{shippingCharges > 0 ? rupees(shippingCharges) : 'Free'}</span>
                   </div>
-                  {appliedCoupon && (
+                  {activeCoupon && (
                     <div className="flex justify-between text-emerald-600 font-black">
-                      <span>Discount ({appliedCoupon.code})</span>
-                      <span>-{rupees(appliedCoupon.discount)}</span>
+                      <span>Discount ({activeCoupon.code})</span>
+                      <span>-{rupees(activeCoupon.discount)}</span>
                     </div>
                   )}
                   {/* Prices include GST; the GST amounts are on the invoice */}

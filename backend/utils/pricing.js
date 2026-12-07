@@ -14,9 +14,10 @@ export const WEIGHT_OPTIONS = {
 };
 
 // Keep in sync with AVAILABLE_COUPONS in frontend/src/pages/Cart.jsx (display only there)
-// firstOrderOnly coupons need a logged-in customer with no previous orders (checked in payment.js)
+// firstOrderOnly: no earlier order with the same email, phone number or account (checked in
+// payment.js); guests can use them too. minSubtotal: items total (before the coupon) it needs.
 export const COUPONS = {
-  STARTER: { discount: 70, firstOrderOnly: true },
+  STARTER: { discount: 70, firstOrderOnly: true, minSubtotal: 500 },
   SPICE50: { discount: 50 },
 };
 
@@ -168,6 +169,11 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
   }
 
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+  // Checked at checkout only: an order that has been paid for is recorded as priced then
+  const minSubtotal = appliedCoupon ? COUPONS[appliedCoupon.code].minSubtotal : 0;
+  if (enforceAvailability && minSubtotal && subtotal < minSubtotal) {
+    throw new CheckoutError(`${appliedCoupon.code} is for orders of ₹${minSubtotal} or more. Add ₹${Math.ceil(minSubtotal - subtotal)} more to use it.`);
+  }
   const discount = appliedCoupon ? Math.min(appliedCoupon.discount, subtotal) : 0;
   const shipping = subtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_CHARGE : 0;
   const total = Math.round(Math.max(0, subtotal - discount) + shipping);

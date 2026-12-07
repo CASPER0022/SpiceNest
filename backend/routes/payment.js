@@ -403,16 +403,34 @@ function sendProcessingInBackground(orderId, actor) {
   sendProcessingEmail(orderId, actor).catch((e) => console.error('Packing email task failed:', e));
 }
 
-// First-order coupons (e.g. STARTER) need a logged-in customer who has never ordered before.
-// Guests can't be recognised across orders, so they can't use them.
-async function assertCouponAllowed(priced, user) {
+// First-order coupons (e.g. STARTER) are for customers who have never ordered before, guests
+// included. An earlier order counts when it has the same account, email or mobile number (from the
+// delivery details), unless it was never paid or was cancelled.
+const NOT_AN_EARLIER_ORDER = ['Failed', 'Pending Payment', 'Cancelled'];
+
+async function hasEarlierOrder(user, address) {
+  const where = { status: { notIn: NOT_AN_EARLIER_ORDER } };
+  if (user && (await prisma.order.count({ where: { ...where, userId: user.id } })) > 0) return true;
+
+  const emails = new Set([address.email, user?.email].filter(Boolean).map((e) => String(e).trim().toLowerCase()));
+  const phone = normalizeIndianMobile(address.mobileNumber);
+  // Addresses are stored as JSON text: find candidates by text, then compare the parsed fields
+  const textMatches = [...emails].map((email) => ({ address: { contains: email, mode: 'insensitive' } }));
+  if (phone) textMatches.push({ address: { contains: phone } });
+  if (textMatches.length === 0) return false;
+
+  const candidates = await prisma.order.findMany({ where: { ...where, OR: textMatches }, select: { address: true } });
+  return candidates.some((order) => {
+    const earlier = parseAddress(order.address);
+    return emails.has(String(earlier.email || '').trim().toLowerCase())
+      || (phone && normalizeIndianMobile(earlier.mobileNumber) === phone);
+  });
+}
+
+async function assertCouponAllowed(priced, user, address) {
   if (!priced.couponFirstOrderOnly) return;
-  if (!user) {
-    throw new CheckoutError(`${priced.couponCode} is a first-order coupon. Please log in to use it.`);
-  }
-  const previousOrders = await prisma.order.count({ where: { userId: user.id } });
-  if (previousOrders > 0) {
-    throw new CheckoutError(`${priced.couponCode} can only be used on your first order.`);
+  if (await hasEarlierOrder(user, address)) {
+    throw new CheckoutError(`${priced.couponCode} is only for your first order, and we have an earlier order with this email or mobile number. Please remove the coupon to continue.`);
   }
 }
 
@@ -482,7 +500,7 @@ router.post('/create-razorpay-order', optionalAuth, async (req, res) => {
 
     // Price the cart entirely on the server (prices, stock, coupon, shipping come from our DB/config)
     const priced = await priceCart(prisma, items, couponCode);
-    await assertCouponAllowed(priced, req.user);
+    await assertCouponAllowed(priced, req.user, cleanAddress);
     addReportDetails(cleanAddress, req.body.source, priced);
 
     const razorpay = new Razorpay({
@@ -539,7 +557,7 @@ router.post('/create-checkout-session', optionalAuth, async (req, res) => {
 
     // Price the cart entirely on the server (prices, stock, coupon, shipping come from our DB/config)
     const priced = await priceCart(prisma, items, couponCode);
-    await assertCouponAllowed(priced, req.user);
+    await assertCouponAllowed(priced, req.user, cleanAddress);
     addReportDetails(cleanAddress, req.body.source, priced);
 
     // 1. Transform our server-priced cart lines into the format Stripe expects
