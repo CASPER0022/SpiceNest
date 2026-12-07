@@ -58,3 +58,15 @@ export const PRODUCT_FACTS = {
     storage: 'Airtight container in a cool, dry place, away from strong smells, which cocoa picks up easily. Roast the beans just before you use them.'
   }
 };
+
+// "Kali Mirch": the Hindi name, shown in brackets after the product name on shop cards and the
+// product page. Empty for products without one.
+const titleCase = (text) => text.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+export function localNames(slug) {
+  const names = PRODUCT_FACTS[slug]?.names || [];
+  return ['Hindi']
+    .map((language) => names.find((entry) => entry.language === language)?.name)
+    .filter(Boolean)
+    .map(titleCase)
+    .join(' / ');
+}

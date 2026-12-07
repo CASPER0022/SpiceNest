@@ -30,7 +30,7 @@ import { loadEnv } from 'vite';
 import { PAGE_META } from '../src/data/pageMeta.js';
 import { BLOG_POSTS, sortedPosts, formatPostDate, postsForProduct } from '../src/data/blogPosts.js';
 import { POST_BLOCKS } from '../src/data/blogPostBlocks.js';
-import { PRODUCT_FACTS } from '../src/data/productFacts.js';
+import { PRODUCT_FACTS, localNames } from '../src/data/productFacts.js';
 import { relatedProducts } from '../src/utils/relatedProducts.js';
 import { BAKING_PLANS, PLUM_CAKE_RECIPE, PLUM_CAKE_SPICES, SPICE_KIT, gramsText, recipeTextBoth, spoonText } from '../src/data/plumCakeSpices.js';
 import { productJsonLd, breadcrumbJsonLd, blogPostingJsonLd, faqJsonLd, recipeJsonLd } from '../src/utils/structuredData.js';
@@ -81,6 +81,8 @@ const smallImage = (src) => {
 const img = (src, alt) => (src ? `<img src="${escapeHtml(encodeURI(smallImage(src)))}" alt="${escapeHtml(alt)}" loading="lazy" width="600">` : '');
 
 const link = (path, text) => `<a href="${escapeHtml(path)}">${escapeHtml(text)}</a>`;
+// "Black Pepper (Kali Mirch)", as on the shop cards and product page
+const nameWithLocal = (product) => (localNames(product.slug) ? `${product.name} (${localNames(product.slug)})` : product.name);
 
 const rupees = (amount) => `₹${Math.round(amount).toLocaleString('en-IN')}`;
 
@@ -199,7 +201,7 @@ const siteFooter = `<footer><ul>${['/certifications', '/shipping-policy', '/canc
 
 const productCard = (product) => `<li>
 ${img(product.images?.[0], product.name)}
-<h3>${link(`/product/${product.slug}`, product.name)}</h3>
+<h3>${link(`/product/${product.slug}`, nameWithLocal(product))}</h3>
 <p>${escapeHtml(shortDescription(product.description, 200))}</p>
 <p>From ${rupees(product.price)} for 100 g</p>
 </li>`;
@@ -221,7 +223,7 @@ function productBody(product) {
   const packs = PACKS.filter((pack) => pack.kg <= (product.stock ?? 0));
   return `<nav aria-label="Breadcrumb">${link('/', 'Home')} › ${link('/shop', 'Shop')} › ${escapeHtml(product.name)}</nav>
 <article>
-<h1>${escapeHtml(product.name)}</h1>
+<h1>${escapeHtml(nameWithLocal(product))}</h1>
 ${(product.images || []).slice(0, 3).map((src, i) => img(src, i === 0 ? product.name : `${product.name}, photo ${i + 1}`)).join('\n')}
 ${product.category ? `<p>${escapeHtml(product.category)}</p>` : ''}
 ${paragraphs(product.description)}

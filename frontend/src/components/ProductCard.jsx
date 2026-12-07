@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import ProductToastIcon from './ProductToastIcon';
 import { thumbSrc, onThumbError } from '../utils/images';
 import { rupees } from '../utils/money';
+import { localNames } from '../data/productFacts';
 
 const WEIGHT_OPTIONS = [
   { label: '100g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
@@ -132,7 +133,10 @@ export default function ProductCard({ product }) {
       {/* Product Details Area */}
       <div className="p-5 flex flex-col flex-grow">
         <div className="text-xs text-emerald-600 font-semibold uppercase tracking-wider mb-1">{product.category}</div>
-        <h3 className="text-lg font-bold text-gray-900 mb-2">{product.name}</h3>
+        <h3 className="text-lg font-bold text-gray-900 mb-2">
+          {product.name}
+          {localNames(product.slug) && <span className="font-medium text-gray-500"> ({localNames(product.slug)})</span>}
+        </h3>
         <p className="text-gray-600 text-sm mb-4 hidden md:line-clamp-2">{product.description}</p>
         <div className="flex items-center justify-between mt-auto">
           {/* Phones: "from" on its own line so "₹400 / 100g" fits the narrow card; computers: one line */}

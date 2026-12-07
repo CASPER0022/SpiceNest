@@ -4,6 +4,7 @@ import ProductCard from '../components/ProductCard';
 import usePageMeta from '../utils/usePageMeta';
 import { pageMeta } from '../data/pageMeta';
 import { rupees } from '../utils/money';
+import { localNames } from '../data/productFacts';
 
 export default function Shop() {
   usePageMeta(...pageMeta('/shop'));
@@ -83,6 +84,7 @@ export default function Shop() {
       result = result.filter(
         p => 
           p.name.toLowerCase().includes(query) || 
+          localNames(p.slug).toLowerCase().includes(query) || // e.g. "elaichi", "kali mirch"
           p.description.toLowerCase().includes(query) ||
           (p.category && p.category.toLowerCase().includes(query))
       );
