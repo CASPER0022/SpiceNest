@@ -5,7 +5,7 @@
 // ==========================================
 import ExcelJS from 'exceljs';
 import { orderAmounts } from './tax.js';
-import { COUPONS, WEIGHT_OPTIONS } from './pricing.js';
+import { WEIGHT_OPTIONS } from './pricing.js';
 
 const RUPEES = '"₹"#,##0.00';
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -19,13 +19,13 @@ function parseAddress(address) {
   }
 }
 
-// Orders placed before coupons were saved with the order: the coupon is worked out from the discount
-// when exactly one coupon gives that amount off
+// Orders placed before coupons were saved with the order: the coupon is worked out from the discount,
+// using the amounts of that time (STARTER ₹70, SPICE50 ₹50)
+const EARLY_COUPON_DISCOUNTS = { 70: 'STARTER', 50: 'SPICE50' };
 function couponFor(address, discount) {
   if (typeof address.coupon === 'string') return address.coupon || (discount ? 'Unknown' : '');
   if (!discount) return '';
-  const matches = Object.entries(COUPONS).filter(([, coupon]) => coupon.discount === discount);
-  return matches.length === 1 ? matches[0][0] : 'Unknown';
+  return EARLY_COUPON_DISCOUNTS[discount] || 'Unknown';
 }
 
 const weightKg = (weight) => WEIGHT_OPTIONS[String(weight || '').toLowerCase()]?.kg || 0;

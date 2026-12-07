@@ -97,7 +97,7 @@ const shippingChargesFor = (date) => {
     .sort((a, b) => a.distance - b.distance || b.i - a.i) // equally close: the newer charge first
     .map((period) => period.charge);
 };
-const COUPON_DISCOUNTS = [50, 70]; // SPICE50, STARTER (backend/utils/pricing.js COUPONS)
+const COUPON_DISCOUNTS = [50, 70]; // STARTER and SPICE50 ₹50; STARTER was ₹70 until December 2026 (backend/utils/pricing.js)
 // Statuses that are not a sale. Refunded / Cancelled are shown separately; Failed and
 // Pending Payment were never paid.
 const REFUNDED_STATUSES = ['Refunded', 'Cancelled'];

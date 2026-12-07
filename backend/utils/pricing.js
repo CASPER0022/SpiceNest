@@ -17,7 +17,7 @@ export const WEIGHT_OPTIONS = {
 // firstOrderOnly: no earlier order with the same email, phone number or account (checked in
 // payment.js); guests can use them too. minSubtotal: items total (before the coupon) it needs.
 export const COUPONS = {
-  STARTER: { discount: 70, firstOrderOnly: true, minSubtotal: 500 },
+  STARTER: { discount: 50, firstOrderOnly: true, minSubtotal: 500 },
   SPICE50: { discount: 50 },
 };
 
@@ -26,6 +26,9 @@ export const COUPONS = {
 // dashboard, and reappear by themselves when restocked.
 export const MIN_PACK_KG = Math.min(...Object.values(WEIGHT_OPTIONS).map((option) => option.kg));
 export const isInStock = (product) => product.stock >= MIN_PACK_KG;
+
+// Coupon amounts no longer offered, still found on past orders: STARTER was ₹70 until December 2026
+export const PAST_COUPON_DISCOUNTS = [70];
 
 export const FREE_SHIPPING_THRESHOLD = 500;
 export const SHIPPING_CHARGE = 50;
@@ -56,7 +59,7 @@ function chargesByLikelihood(date) {
  */
 export function shippingForOrder(itemsTotal, total, date) {
   if (!(itemsTotal > 0) || itemsTotal >= FREE_SHIPPING_THRESHOLD) return 0;
-  const discounts = [0, ...Object.values(COUPONS).map((coupon) => Math.min(coupon.discount, itemsTotal))];
+  const discounts = [0, ...[...Object.values(COUPONS).map((coupon) => coupon.discount), ...PAST_COUPON_DISCOUNTS].map((d) => Math.min(d, itemsTotal))];
   const charges = chargesByLikelihood(date);
   const fits = (charge) => {
     const gap = itemsTotal + charge - total;

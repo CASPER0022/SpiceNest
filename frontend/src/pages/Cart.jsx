@@ -29,8 +29,9 @@ const loadRazorpayScript = () => {
 
 const AVAILABLE_COUPONS = [
   // minSubtotal / firstOrderOnly: same rules as the server (backend/utils/pricing.js COUPONS)
-  { code: 'STARTER', discount: 70, firstOrderOnly: true, minSubtotal: 500, description: '₹70 off your first order of ₹500 or more!' },
-  { code: 'SPICE50', discount: 50, description: '₹50 off on our farm-fresh Western Ghats spices!' }
+  { code: 'STARTER', discount: 50, firstOrderOnly: true, minSubtotal: 500, description: '₹50 off your first order of ₹500 or more!' },
+  // hidden: not in the Available Coupons list; still works when typed in (e.g. shared with a customer)
+  { code: 'SPICE50', discount: 50, hidden: true, description: '₹50 off on our farm-fresh Western Ghats spices!' }
 ];
 
 // Derives the checkout form from the user's saved address, and whether it still needs editing
@@ -75,7 +76,7 @@ export default function Cart() {
   const [isSavingAddress, setIsSavingAddress] = useState(false);
 
   const [couponCode, setCouponCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState(null); // { code: 'STARTER', discount: 70 }
+  const [appliedCoupon, setAppliedCoupon] = useState(null); // { code: 'STARTER', discount: 50 }
   const [couponError, setCouponError] = useState('');
   // The coupon that counts: an applied coupon whose minimum order the cart no longer reaches is set aside
   const activeCoupon = appliedCoupon && cartTotal >= (appliedCoupon.minSubtotal || 0) ? appliedCoupon : null;
@@ -401,7 +402,7 @@ export default function Cart() {
                 <div className="pt-4 border-t border-gray-150">
                   <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">Available Coupons</h4>
                   <div className="space-y-3">
-                    {AVAILABLE_COUPONS.map((coupon) => (
+                    {AVAILABLE_COUPONS.filter((coupon) => !coupon.hidden).map((coupon) => (
                       <div 
                         key={coupon.code} 
                         className="flex items-center justify-between p-3.5 bg-emerald-50/20 border border-dashed border-emerald-200 rounded-2xl hover:bg-emerald-50/40 transition-all duration-200 group"
