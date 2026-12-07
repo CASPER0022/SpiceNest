@@ -38,7 +38,12 @@ const STATE_ALIASES = {
   'uttaranchal': 'Uttarakhand',
   'j&k': 'Jammu and Kashmir',
   'andaman & nicobar': 'Andaman and Nicobar Islands',
-  'andaman and nicobar': 'Andaman and Nicobar Islands'
+  'andaman and nicobar': 'Andaman and Nicobar Islands',
+  // Merged into one union territory in 2020; India Post still uses the old names
+  'daman & diu': 'Dadra and Nagar Haveli and Daman and Diu',
+  'daman and diu': 'Dadra and Nagar Haveli and Daman and Diu',
+  'dadra & nagar haveli': 'Dadra and Nagar Haveli and Daman and Diu',
+  'dadra and nagar haveli': 'Dadra and Nagar Haveli and Daman and Diu'
 };
 
 // Free text from an order address ("kerala", "Orissa") -> official name, or null if unknown

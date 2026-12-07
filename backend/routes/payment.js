@@ -10,7 +10,7 @@ import { CARRIERS, DEFAULT_CARRIER, carrierFor, trackingInfo } from '../utils/ca
 import { invalidateProducts } from '../utils/cache.js';
 import { normalizeIndianMobile } from '../utils/phone.js';
 import { renderInvoicePdf, renderInvoicesPdf, invoiceFileName, invoiceData } from '../utils/invoice.js';
-import { orderAmounts } from '../utils/tax.js';
+import { orderAmounts, matchState } from '../utils/tax.js';
 import { buildOrdersExcel } from '../utils/ordersReport.js';
 import { renderShippingLabelPdf, renderShippingLabelsPdf, labelFileName } from '../utils/shippingLabel.js';
 import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './auth.js';
@@ -415,6 +415,57 @@ async function assertCouponAllowed(priced, user) {
     throw new CheckoutError(`${priced.couponCode} can only be used on your first order.`);
   }
 }
+
+// ==========================================
+// PINCODE LOOKUP (public): fills in city and state on the address form
+//   GET /pincode/685601 -> { city: 'Idukki', state: 'Kerala', places: ['Karippalangad', 'Kulamavu'] }
+// Asks India Post's free pincode service (api.postalpincode.in) from the server, so the browser
+// never contacts another site. Answers are kept in memory; unknown pincodes give 404.
+// ==========================================
+const PINCODE_REGEX = /^[1-9]\d{5}$/;
+const PINCODE_CACHE_MAX = 2000;
+const pincodeCache = new Map();
+
+// "Bangalore Urban" -> "Bangalore"; Delhi's districts ("Central Delhi", "South West Delhi") -> "Delhi"
+function cityFromDistrict(district, state) {
+  if (state === 'Delhi') return 'Delhi';
+  return String(district || '').replace(/\s+(Urban|Rural)$/i, '').trim();
+}
+
+router.get('/pincode/:pin', async (req, res) => {
+  const pin = String(req.params.pin);
+  if (!PINCODE_REGEX.test(pin)) {
+    return res.status(400).json({ error: 'A PIN code has 6 digits.' });
+  }
+  if (pincodeCache.has(pin)) {
+    const cached = pincodeCache.get(pin);
+    return cached ? res.json(cached) : res.status(404).json({ error: 'PIN code not found.' });
+  }
+
+  try {
+    const response = await fetch(`https://api.postalpincode.in/pincode/${pin}`, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error(`status ${response.status}`);
+    const offices = (await response.json())?.[0]?.PostOffice;
+
+    let result = null;
+    if (Array.isArray(offices) && offices.length > 0) {
+      // Leh and Kargil became Ladakh in 2019; India Post still lists them under Jammu and Kashmir
+      const state = /^(leh|kargil)/i.test(offices[0].District || '') ? 'Ladakh' : (matchState(offices[0].State) || '');
+      result = {
+        city: cityFromDistrict(offices[0].District, state),
+        state,
+        places: [...new Set(offices.map((office) => String(office.Name || '').trim()).filter(Boolean))].slice(0, 20)
+      };
+    }
+    if (pincodeCache.size >= PINCODE_CACHE_MAX) pincodeCache.delete(pincodeCache.keys().next().value);
+    pincodeCache.set(pin, result);
+    return result ? res.json(result) : res.status(404).json({ error: 'PIN code not found.' });
+  } catch (error) {
+    // Service down or slow: the customer just types city and state themselves
+    console.warn(`Pincode lookup failed for ${pin}:`, error.message);
+    return res.status(503).json({ error: 'Could not look up the PIN code.' });
+  }
+});
 
 // ==========================================
 // RAZORPAY CHECKOUT ROUTE

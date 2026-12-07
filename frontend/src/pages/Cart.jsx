@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
-import { INDIAN_STATES, INDIAN_UNION_TERRITORIES, matchIndianState } from '../utils/indianStates';
+import { matchIndianState } from '../utils/indianStates';
+import AddressForm from '../components/AddressForm';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
 import usePageMeta from '../utils/usePageMeta';
@@ -442,110 +443,7 @@ export default function Cart() {
                       </Link>
                     </div>
                   )}
-                  <div className="grid grid-cols-1 gap-3">
-                    <input
-                      type="text"
-                      placeholder="Full Name (Required)"
-                      value={address.fullName}
-                      onChange={(e) => setAddress({...address, fullName: e.target.value})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                    <div>
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        autoComplete="tel-national"
-                        placeholder="10-digit Mobile Number (Required)"
-                        value={address.mobileNumber}
-                        onChange={(e) => {
-                          // Digits only; a pasted "+91 94467 20133" or "09446720133" becomes the 10 digits
-                          const digits = e.target.value.replace(/\D/g, '');
-                          const mobileNumber = digits.length > 10 ? (normalizeIndianMobile(digits) || digits.slice(0, 10)) : digits;
-                          setAddress({ ...address, mobileNumber });
-                        }}
-                        aria-invalid={address.mobileNumber.length > 0 && !normalizeIndianMobile(address.mobileNumber)}
-                        aria-describedby="mobile-number-error"
-                        className={`w-full p-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none ${
-                          address.mobileNumber.length === 10 && !normalizeIndianMobile(address.mobileNumber) ? 'border-red-400' : 'border-gray-300'
-                        }`}
-                      />
-                      {address.mobileNumber.length === 10 && !normalizeIndianMobile(address.mobileNumber) && (
-                        <p id="mobile-number-error" className="text-xs text-red-600 mt-1">Indian mobile numbers start with 6, 7, 8 or 9.</p>
-                      )}
-                      {address.mobileNumber.length > 0 && address.mobileNumber.length < 10 && (
-                        <p id="mobile-number-error" className="text-xs text-gray-400 mt-1">{10 - address.mobileNumber.length} more digit{address.mobileNumber.length === 9 ? '' : 's'}</p>
-                      )}
-                    </div>
-                    <input
-                      type="email"
-                      placeholder="Email Address (Required for Confirmation)"
-                      value={address.email}
-                      onChange={(e) => setAddress({...address, email: e.target.value})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                    <div className="grid grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        placeholder="Pincode"
-                        value={address.pincode}
-                        onChange={(e) => setAddress({...address, pincode: e.target.value})}
-                        className="p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                      />
-                      <input
-                        type="text"
-                        placeholder="City"
-                        value={address.city}
-                        onChange={(e) => setAddress({...address, city: e.target.value})}
-                        className="p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="House No., Building Name (Required)"
-                      value={address.houseNo}
-                      onChange={(e) => setAddress({...address, houseNo: e.target.value})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Road name, Area, Colony (Required)"
-                      value={address.area}
-                      onChange={(e) => setAddress({...address, area: e.target.value})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                    <div className="grid grid-cols-2 gap-3">
-                      <select
-                        aria-label="State (Required)"
-                        value={address.state}
-                        onChange={(e) => setAddress({...address, state: e.target.value})}
-                        className={`w-full p-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none ${address.state ? 'text-gray-900' : 'text-gray-400'}`}
-                      >
-                        <option value="" disabled>State (Required)</option>
-                        <optgroup label="States">
-                          {INDIAN_STATES.map(state => <option key={state} value={state} className="text-gray-900">{state}</option>)}
-                        </optgroup>
-                        <optgroup label="Union Territories">
-                          {INDIAN_UNION_TERRITORIES.map(state => <option key={state} value={state} className="text-gray-900">{state}</option>)}
-                        </optgroup>
-                      </select>
-                      {/* We only ship within India */}
-                      <select
-                        aria-label="Country"
-                        value="India"
-                        onChange={() => {}}
-                        className="w-full p-2.5 border border-gray-300 rounded-lg text-sm bg-white text-gray-900 focus:ring-2 focus:ring-emerald-500 outline-none"
-                      >
-                        <option value="India">India</option>
-                      </select>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Landmark (Optional)"
-                      value={address.landmark}
-                      onChange={(e) => setAddress({...address, landmark: e.target.value})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                  </div>
+                  <AddressForm value={address} onChange={setAddress} />
                   
                   <button 
                     onClick={user ? handleSaveAddress : () => {
