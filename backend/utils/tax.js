@@ -6,7 +6,7 @@
 //   Other states and UTs:   goods 5% IGST,                shipping 18% IGST
 // Row labels follow the format of the monthly sheets used so far, e.g. "IN-KL-2.5% CGST-1".
 // ==========================================
-import { FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE } from './pricing.js';
+import { shippingForOrder } from './pricing.js';
 
 export const GST_RATE = 0.05; // spices
 export const SHIPPING_GST_RATE = 0.18; // delivery charge
@@ -60,7 +60,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 export function orderAmounts(order) {
   const total = Number(order.totalAmount) || 0;
   const itemsTotal = round2((order.items || []).reduce((sum, item) => sum + Number(item.price) * item.quantity, 0));
-  const shipping = itemsTotal > 0 && itemsTotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_CHARGE : 0;
+  const shipping = shippingForOrder(itemsTotal, total);
   const gap = round2(itemsTotal + shipping - total);
   const discount = gap >= 1 ? Math.round(gap) : 0; // coupons are whole rupees
   const roundOff = round2(total - (itemsTotal + shipping - discount));

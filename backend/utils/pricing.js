@@ -27,7 +27,27 @@ export const MIN_PACK_KG = Math.min(...Object.values(WEIGHT_OPTIONS).map((option
 export const isInStock = (product) => product.stock >= MIN_PACK_KG;
 
 export const FREE_SHIPPING_THRESHOLD = 500;
-export const SHIPPING_CHARGE = 100;
+export const SHIPPING_CHARGE = 40;
+// Charges used before (₹100 until December 2026). Orders don't store their shipping charge, so past
+// orders are read with whichever charge fits their numbers (shippingForOrder below).
+// Keep in sync with SHIPPING_CHARGES in frontend/src/pages/Dashboard.jsx.
+export const PAST_SHIPPING_CHARGES = [100];
+
+/**
+ * Shipping charged on a recorded order, from its items total and the amount paid: the current or
+ * a past charge, whichever leaves a gap that is no discount or a coupon's discount (plus rupee
+ * rounding). Free from FREE_SHIPPING_THRESHOLD.
+ */
+export function shippingForOrder(itemsTotal, total) {
+  if (!(itemsTotal > 0) || itemsTotal >= FREE_SHIPPING_THRESHOLD) return 0;
+  const discounts = [0, ...Object.values(COUPONS).map((coupon) => Math.min(coupon.discount, itemsTotal))];
+  const charges = [SHIPPING_CHARGE, ...PAST_SHIPPING_CHARGES];
+  const fits = (charge) => {
+    const gap = itemsTotal + charge - total;
+    return discounts.some((discount) => Math.abs(gap - discount) < 1);
+  };
+  return charges.find(fits) ?? SHIPPING_CHARGE;
+}
 export const MAX_LINES = 50;
 export const MAX_QUANTITY_PER_LINE = 50;
 
