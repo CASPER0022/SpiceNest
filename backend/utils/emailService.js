@@ -249,66 +249,136 @@ export async function sendOrderConfirmation(to, order, trackingUrl, { includeBuy
   }
 }
 
-/**
- * Sends an email-verification link to a newly registered customer using Brevo API.
- * @param {string} to - Customer's email address
- * @param {string} name - Customer's name
- * @param {string} verifyUrl - The verification URL
- */
-export async function sendVerificationEmail(to, name, verifyUrl) {
+// ---------- Account emails (verify email, reset password) ----------
+// Same farm-direct look as the order emails: logo, green heading, one clear button, the link as
+// text for mail apps that block buttons, and a short safety note. No emoji.
+function accountEmailHtml({ title, preheader, name, heading, intro, buttonText, url, validity, safety }) {
+  const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
+  const logo = absoluteImageUrl('/images/logo.jpg');
+  const safeUrl = escapeHtml(url);
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0;padding:0;background:${BRAND.cream};">
+  <div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(preheader)}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.cream};">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${BRAND.paper};border:1px solid ${BRAND.line};border-radius:16px;overflow:hidden;">
+
+        <!-- Logo -->
+        <tr><td align="center" style="padding:24px 24px 16px;">
+          <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct spices from the hills of Idukki, Kerala</div>
+        </td></tr>
+
+        <!-- Heading -->
+        <tr><td style="padding:28px 32px 26px;background:${BRAND.green};">
+          <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">${escapeHtml(heading)}</div>
+          <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
+            Hi${firstName ? ` ${firstName}` : ' there'}, ${escapeHtml(intro)}
+          </div>
+        </td></tr>
+
+        <!-- Button -->
+        <tr><td align="center" style="padding:32px 32px 8px;">
+          <a href="${safeUrl}" style="display:inline-block;background:${BRAND.green};color:#ffffff;text-decoration:none;font-family:${SANS};font-weight:bold;font-size:16px;padding:14px 36px;border-radius:30px;">${escapeHtml(buttonText)}</a>
+          <div style="margin-top:12px;font-family:${SANS};font-size:13px;color:${BRAND.ink};">${validity}</div>
+        </td></tr>
+
+        <!-- Safety note -->
+        <tr><td style="padding:22px 32px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="border-left:3px solid ${BRAND.earth};padding:4px 0 4px 14px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.ink};">
+              ${safety}
+            </td>
+          </tr></table>
+        </td></tr>
+
+        <!-- Link as text -->
+        <tr><td style="padding:22px 32px 0;font-family:${SANS};font-size:12px;line-height:1.6;color:${BRAND.muted};">
+          Button not working? Copy this link into your browser:<br>
+          <a href="${safeUrl}" style="color:${BRAND.green};word-break:break-all;">${safeUrl}</a>
+        </td></tr>
+
+        <!-- Help + footer -->
+        <tr><td style="padding:28px 32px 0;">
+          <div style="border-top:1px solid ${BRAND.line};"></div>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 32px 28px;font-family:${SANS};font-size:13px;line-height:1.7;color:${BRAND.muted};">
+          Need help? Reply to this email, or WhatsApp us at
+          <a href="https://wa.me/918129074658" style="color:${BRAND.green};font-weight:bold;text-decoration:none;">+91 81290 74658</a>.
+          <div style="margin-top:16px;font-family:${SERIF};font-size:15px;color:${BRAND.green};">Idukki Origins</div>
+          <div style="font-size:11px;color:${BRAND.muted};">Kanjikuzhy, Idukki, Kerala 685606 &middot; <a href="${escapeHtml(PUBLIC_SITE_URL)}" style="color:${BRAND.muted};">idukkiorigins.com</a></div>
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+/** HTML of the "verify your email" email (also used for previews). */
+export const verificationEmailHtml = (name, verifyUrl) => accountEmailHtml({
+  title: 'Verify your Idukki Origins account',
+  preheader: 'One click to confirm your email and finish setting up your account.',
+  name,
+  heading: 'Welcome to Idukki Origins',
+  intro: 'thank you for joining us. Please confirm your email address to finish setting up your account.',
+  buttonText: 'Verify my email',
+  url: verifyUrl,
+  validity: 'This link works for <strong>24 hours</strong>.',
+  safety: `<strong style="font-family:${SERIF};font-size:14px;">Didn't sign up?</strong> Someone may have typed your email by mistake. You can ignore this email and no account will be activated.`
+});
+
+/** HTML of the "reset your password" email (also used for previews). */
+export const passwordResetEmailHtml = (name, resetUrl) => accountEmailHtml({
+  title: 'Reset your Idukki Origins password',
+  preheader: 'Use this link within 1 hour to choose a new password.',
+  name,
+  heading: 'Reset your password',
+  intro: 'we received a request to reset the password of your Idukki Origins account. Choose a new one with the button below.',
+  buttonText: 'Choose a new password',
+  url: resetUrl,
+  validity: 'This link works for <strong>1 hour</strong> and can be used once.',
+  safety: `<strong style="font-family:${SERIF};font-size:14px;">Didn't ask for this?</strong> You can ignore this email: your password stays the same. Please don't forward this email or share the link with anyone.`
+});
+
+async function sendAccountEmail(to, name, subject, htmlContent, label) {
   try {
     if (!process.env.BREVO_API_KEY) {
       console.error('❌ BREVO_API_KEY is missing');
       return false;
     }
-
     const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
-    const safeName = escapeHtml(name || 'Valued Customer');
-    const safeUrl = escapeHtml(verifyUrl);
-
-    const htmlContent = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
-          <h1 style="color: #059669; text-align: center;">Verify Your Email 🌿</h1>
-          <p>Hi ${safeName},</p>
-          <p>Welcome to Idukki Origins! Please confirm your email address to activate your account.</p>
-
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="${safeUrl}" style="background: #059669; color: #fff; text-decoration: none; padding: 12px 25px; border-radius: 8px; font-weight: bold; display: inline-block;">
-              Verify Email
-            </a>
-          </div>
-
-          <p style="font-size: 14px; color: #555;">
-            This link is valid for <strong>24 hours</strong>. If you didn't create an account, you can safely ignore this email.
-          </p>
-
-          <p style="font-size: 12px; color: #999;">
-            If the button above does not work, copy and paste this URL into your browser:<br>
-            <a href="${safeUrl}" style="color: #059669;">${safeUrl}</a>
-          </p>
-
-          <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;">
-          <p style="font-size: 12px; color: #999; text-align: center;">
-            Idukki Origins - From our farms to your kitchen.<br>
-            Kerala, India
-          </p>
-        </div>
-    `;
-
     const response = await client.transactionalEmails.sendTransacEmail({
-      subject: "Verify your Idukki Origins account 🌿",
-      htmlContent: htmlContent,
+      subject,
+      htmlContent,
       sender: { name: "Idukki Origins", email: SENDER_EMAIL },
       to: [{ email: to, name: name || "Valued Customer" }],
       replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }
     });
-
-    console.log('✅ Verification email sent via Brevo:', response.data?.messageId || response.messageId || 'Success');
+    console.log(`✅ ${label} email sent via Brevo:`, response.data?.messageId || response.messageId || 'Success');
     return true;
   } catch (error) {
-    console.error('❌ Failed to send verification email via Brevo:', error.response?.body || error);
+    console.error(`❌ Failed to send ${label.toLowerCase()} email via Brevo:`, error.response?.body || error);
     return false;
   }
+}
+
+/**
+ * Sends the email verification link to a new customer using Brevo API.
+ * @param {string} to - Customer's email address
+ * @param {string} name - Customer's name
+ * @param {string} verifyUrl - The verification URL
+ */
+export function sendVerificationEmail(to, name, verifyUrl) {
+  return sendAccountEmail(to, name, 'Verify your Idukki Origins account', verificationEmailHtml(name, verifyUrl), 'Verification');
 }
 
 /**
@@ -317,60 +387,8 @@ export async function sendVerificationEmail(to, name, verifyUrl) {
  * @param {string} name - Customer's name
  * @param {string} resetUrl - The password reset URL
  */
-export async function sendPasswordResetEmail(to, name, resetUrl) {
-  try {
-    if (!process.env.BREVO_API_KEY) {
-      console.error('❌ BREVO_API_KEY is missing');
-      return false;
-    }
-
-    const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
-    const safeName = escapeHtml(name || 'Valued Customer');
-    const safeUrl = escapeHtml(resetUrl);
-
-    const htmlContent = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
-          <h1 style="color: #059669; text-align: center;">Reset Your Password 🌿</h1>
-          <p>Hi ${safeName},</p>
-          <p>We received a request to reset your Idukki Origins account password. If you didn't request a password reset, you can safely ignore this email.</p>
-          
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="${safeUrl}" style="background: #059669; color: #fff; text-decoration: none; padding: 12px 25px; border-radius: 8px; font-weight: bold; display: inline-block; box-shadow: 0 4px 6px rgba(5,150,105,0.2);">
-              Reset Password
-            </a>
-          </div>
-
-          <p style="font-size: 14px; color: #555;">
-            This link is valid for <strong>1 hour</strong>. For security, please do not forward or share this link.
-          </p>
-
-          <p style="font-size: 12px; color: #999;">
-            If the button above does not work, copy and paste this URL into your browser:<br>
-            <a href="${safeUrl}" style="color: #059669;">${safeUrl}</a>
-          </p>
-
-          <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;">
-          <p style="font-size: 12px; color: #999; text-align: center;">
-            Idukki Origins - From our farms to your kitchen.<br>
-            Kerala, India
-          </p>
-        </div>
-    `;
-
-    const response = await client.transactionalEmails.sendTransacEmail({
-      subject: "Reset Your Idukki Origins Password 🌿",
-      htmlContent: htmlContent,
-      sender: { name: "Idukki Origins", email: SENDER_EMAIL },
-      to: [{ email: to, name: name || "Valued Customer" }],
-      replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }
-    });
-
-    console.log('✅ Reset email sent via Brevo:', response.data?.messageId || response.messageId || 'Success');
-    return true;
-  } catch (error) {
-    console.error('❌ Failed to send reset email via Brevo:', error.response?.body || error);
-    return false;
-  }
+export function sendPasswordResetEmail(to, name, resetUrl) {
+  return sendAccountEmail(to, name, 'Reset your Idukki Origins password', passwordResetEmailHtml(name, resetUrl), 'Reset');
 }
 
 /**
