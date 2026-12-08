@@ -7,7 +7,8 @@ import toast from 'react-hot-toast';
 import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
 import { matchIndianState } from '../utils/indianStates';
 import AddressForm from '../components/AddressForm';
-import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
+import { addressProblems, addressError, focusFirstAddressProblem } from '../utils/address';
+import { normalizeIndianMobile } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees } from '../utils/money';
@@ -85,6 +86,7 @@ export default function Cart() {
   });
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
+  const [showAddressProblems, setShowAddressProblems] = useState(false); // after a try with boxes still empty
 
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null); // { code: 'STARTER', discount: 50 }
@@ -159,20 +161,19 @@ export default function Cart() {
     setIsEditingAddress(saved.editing);
   }
 
-  const handleSaveAddress = async () => {
-    const required = ['fullName', 'mobileNumber', 'email', 'pincode', 'houseNo', 'area', 'city', 'state'];
-    const missing = required.filter(field => !address[field]?.trim());
+  // Marks the boxes that still need something and moves to the first; false when there are any
+  const checkAddress = () => {
+    const problems = addressProblems(address);
+    if (Object.keys(problems).length === 0) return true;
+    setShowAddressProblems(true);
+    setIsEditingAddress(true);
+    toast.error(addressError(address), { style: { borderRadius: '10px', background: '#333', color: '#fff' } });
+    focusFirstAddressProblem(problems);
+    return false;
+  };
 
-    if (missing.length === 0 && !normalizeIndianMobile(address.mobileNumber)) {
-      toast.error(PHONE_ERROR, { style: { borderRadius: '10px', background: '#333', color: '#fff' } });
-      return false;
-    }
-    if (missing.length > 0) {
-      toast.error('Please fill in all required address fields.', {
-        style: { borderRadius: '10px', background: '#333', color: '#fff' }
-      });
-      return false;
-    }
+  const handleSaveAddress = async () => {
+    if (!checkAddress()) return false;
     
     const addressString = JSON.stringify(address);
     
@@ -214,21 +215,7 @@ export default function Cart() {
 
   const handleCheckout = async () => {
     // 1. Validate Address Completion
-    const required = ['fullName', 'mobileNumber', 'email', 'pincode', 'houseNo', 'area', 'city', 'state'];
-    const isComplete = required.every(field => address[field]?.trim());
-
-    if (!isComplete) {
-       toast.error('Please complete all required shipping address fields.', {
-         style: { borderRadius: '10px', background: '#333', color: '#fff' }
-       });
-       setIsEditingAddress(true);
-       return;
-    }
-    if (!normalizeIndianMobile(address.mobileNumber)) {
-       toast.error(PHONE_ERROR, { style: { borderRadius: '10px', background: '#333', color: '#fff' } });
-       setIsEditingAddress(true);
-       return;
-    }
+    if (!checkAddress()) return;
 
     // 2. Must save address if currently editing and user is logged in
     if (isEditingAddress && user) {
@@ -508,11 +495,11 @@ export default function Cart() {
 
         {/* Checkout & Address Column */}
         <div className="lg:w-[400px] shrink-0">
-          <div id="order-summary" className="bg-white shadow-xl rounded-2xl p-6 border border-gray-100 sticky top-24 scroll-mt-24">
+          <div id="order-summary" className="bg-white shadow-xl rounded-2xl p-4 sm:p-6 border border-gray-100 sticky top-24 scroll-mt-24">
             <h2 className="text-xl font-bold text-gray-900 mb-6">Order Summary</h2>
             
             {/* Address Collection Section */}
-            <div className="mb-8 border border-gray-100 rounded-xl p-4 bg-gray-50">
+            <div className="mb-8 border border-gray-100 rounded-xl p-3 sm:p-4 bg-gray-50">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-bold text-gray-900 flex items-center">
                   <MapPin size={18} className="mr-2 text-emerald-600" />
@@ -528,7 +515,7 @@ export default function Cart() {
               {isEditingAddress ? (
                 <div className="space-y-4">
                   {!user && (
-                    <div className="mb-4 text-xs text-gray-600 bg-emerald-50/50 border border-emerald-100 p-3.5 rounded-xl">
+                    <div className="mb-4 text-sm text-gray-700 bg-emerald-50/50 border border-emerald-100 p-3.5 rounded-xl">
                       <p className="font-bold text-emerald-800 mb-1">Checking out as a Guest</p>
                       <p className="mb-2 leading-relaxed">Save addresses and track orders in real time by logging in.</p>
                       <Link to="/login?redirect=cart" className="text-emerald-700 font-black hover:underline">
@@ -536,29 +523,21 @@ export default function Cart() {
                       </Link>
                     </div>
                   )}
-                  <AddressForm value={address} onChange={setAddress} />
+                  <AddressForm value={address} onChange={setAddress} showProblems={showAddressProblems} />
                   
                   <button 
-                    onClick={user ? handleSaveAddress : () => {
-                      const required = ['fullName', 'mobileNumber', 'email', 'pincode', 'houseNo', 'area', 'city', 'state'];
-                      const missing = required.filter(field => !address[field]?.trim());
-                      
-                      if (missing.length > 0) {
-                        toast.error('Please fill in all required address fields.', {
-                          style: { borderRadius: '10px', background: '#333', color: '#fff' }
-                        });
-                        return;
-                      }
-                      if (!normalizeIndianMobile(address.mobileNumber)) {
-                        toast.error(PHONE_ERROR, { style: { borderRadius: '10px', background: '#333', color: '#fff' } });
-                        return;
-                      }
+                    onClick={async () => {
+                      // The form closes into a short address card; without scrolling, the page would
+                      // stay where the tall form's button was and show the footer
+                      const done = user ? await handleSaveAddress() : checkAddress();
+                      if (!done) return;
                       setIsEditingAddress(false);
+                      setTimeout(showPayButton, 50);
                     }}
                     disabled={isSavingAddress}
-                    className="w-full bg-emerald-600 text-white font-bold py-3 px-4 rounded-xl text-sm hover:bg-emerald-700 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
+                    className="w-full !mt-6 bg-emerald-600 text-white font-bold py-4 px-4 rounded-xl text-lg hover:bg-emerald-700 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
                   >
-                    {isSavingAddress ? 'Saving...' : <><Check size={16} className="mr-2" /> {user ? 'Save & Deliver Here' : 'Use this Address'}</>}
+                    {isSavingAddress ? 'Saving...' : <><Check size={20} className="mr-2" /> {user ? 'Save & Deliver Here' : 'Use this Address'}</>}
                   </button>
                 </div>
               ) : (

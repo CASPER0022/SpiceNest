@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { User, Mail, MapPin, LogOut, Package, Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AddressForm from '../components/AddressForm';
-import { addressError } from '../utils/address';
+import { addressError, addressProblems, focusFirstAddressProblem } from '../utils/address';
 import { matchIndianState } from '../utils/indianStates';
 import { normalizeIndianMobile } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
@@ -38,6 +38,7 @@ export default function Profile() {
   // Address being edited in the Shipping Details card (null when not editing)
   const [addressDraft, setAddressDraft] = useState(null);
   const [savingAddress, setSavingAddress] = useState(false);
+  const [showAddressProblems, setShowAddressProblems] = useState(false); // after a try with boxes still empty
 
   if (authLoading) {
     return (
@@ -83,7 +84,9 @@ export default function Profile() {
   const handleSaveAddress = async () => {
     const problem = addressError(addressDraft);
     if (problem) {
+      setShowAddressProblems(true);
       toast.error(problem);
+      focusFirstAddressProblem(addressProblems(addressDraft));
       return;
     }
     const token = localStorage.getItem('token');
@@ -173,7 +176,7 @@ export default function Profile() {
                 <h3 className="text-sm font-black text-gray-900 uppercase tracking-[0.2em]">Shipping Details</h3>
                 {addressDraft === null && (
                   <button
-                    onClick={() => setAddressDraft(savedAddressFields(user))}
+                    onClick={() => { setAddressDraft(savedAddressFields(user)); setShowAddressProblems(false); }}
                     className="text-[10px] font-black text-emerald-600 uppercase border border-emerald-100 px-3 py-1.5 rounded-lg hover:bg-emerald-50 transition-colors"
                   >
                     {user.address ? 'Change' : 'Add address'}
@@ -184,7 +187,7 @@ export default function Profile() {
               {addressDraft !== null ? (
                 /* Edit the saved address (used to pre-fill checkout) */
                 <div className="max-w-xl">
-                  <AddressForm value={addressDraft} onChange={setAddressDraft} />
+                  <AddressForm value={addressDraft} onChange={setAddressDraft} showProblems={showAddressProblems} />
                   <div className="flex justify-end gap-3 mt-5">
                     <button
                       onClick={() => setAddressDraft(null)}
