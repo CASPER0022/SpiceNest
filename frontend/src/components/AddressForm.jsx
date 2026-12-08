@@ -98,35 +98,38 @@ export default function AddressForm({ value, onChange, showProblems = false }) {
             aria-invalid={Boolean(problems.fullName)} aria-describedby={describedBy(problems.fullName && 'address-fullName-problem')} className={inputClass(problems.fullName)} />
         </Field>
 
-        <Field id="address-mobileNumber" label="Mobile number" help="The delivery person will call this number." problem={mobileProblem}>
-          <div className="flex items-stretch">
-            <span className="flex items-center px-3 bg-gray-100 border-2 border-r-0 border-gray-300 rounded-l-xl text-base font-semibold text-gray-700" aria-hidden="true">+91</span>
-            <input
-              id="address-mobileNumber"
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel-national"
-              placeholder="10 digits"
-              value={mobile}
-              onChange={(e) => {
-                // Digits only; a pasted "+91 94467 20133" or "09446720133" becomes the 10 digits
-                const digits = e.target.value.replace(/\D/g, '');
-                onChange({ ...value, mobileNumber: digits.length > 10 ? (normalizeIndianMobile(digits) || digits.slice(0, 10)) : digits });
-              }}
-              aria-invalid={Boolean(mobileProblem)}
-              aria-describedby={describedBy('address-mobileNumber-help', mobileProblem && 'address-mobileNumber-problem')}
-              className={`${inputClass(mobileProblem)} rounded-l-none tracking-wide`}
-            />
-          </div>
-          {!mobileProblem && mobile.length > 0 && mobile.length < 10 && (
-            <p className="text-sm text-gray-600 mt-1.5">{10 - mobile.length} more digit{mobile.length === 9 ? '' : 's'}</p>
-          )}
-        </Field>
+        {/* Two to a row when the form is wide (the checkout on a computer); one per line otherwise */}
+        <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-5">
+          <Field id="address-mobileNumber" label="Mobile number" help="The delivery person will call this number." problem={mobileProblem}>
+            <div className="flex items-stretch">
+              <span className="flex items-center px-3 bg-gray-100 border-2 border-r-0 border-gray-300 rounded-l-xl text-base font-semibold text-gray-700" aria-hidden="true">+91</span>
+              <input
+                id="address-mobileNumber"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                placeholder="10 digits"
+                value={mobile}
+                onChange={(e) => {
+                  // Digits only; a pasted "+91 94467 20133" or "09446720133" becomes the 10 digits
+                  const digits = e.target.value.replace(/\D/g, '');
+                  onChange({ ...value, mobileNumber: digits.length > 10 ? (normalizeIndianMobile(digits) || digits.slice(0, 10)) : digits });
+                }}
+                aria-invalid={Boolean(mobileProblem)}
+                aria-describedby={describedBy('address-mobileNumber-help', mobileProblem && 'address-mobileNumber-problem')}
+                className={`${inputClass(mobileProblem)} rounded-l-none tracking-wide`}
+              />
+            </div>
+            {!mobileProblem && mobile.length > 0 && mobile.length < 10 && (
+              <p className="text-sm text-gray-600 mt-1.5">{10 - mobile.length} more digit{mobile.length === 9 ? '' : 's'}</p>
+            )}
+          </Field>
 
-        <Field id="address-email" label="Email" help="We send your order details and tracking here." problem={problems.email}>
-          <input id="address-email" type="email" inputMode="email" autoCapitalize="none" placeholder="e.g. name@gmail.com" value={value.email || ''} onChange={set('email')} autoComplete="email"
-            aria-invalid={Boolean(problems.email)} aria-describedby={describedBy('address-email-help', problems.email && 'address-email-problem')} className={inputClass(problems.email)} />
-        </Field>
+          <Field id="address-email" label="Email" help="We send your order details and tracking here." problem={problems.email}>
+            <input id="address-email" type="email" inputMode="email" autoCapitalize="none" placeholder="e.g. name@gmail.com" value={value.email || ''} onChange={set('email')} autoComplete="email"
+              aria-invalid={Boolean(problems.email)} aria-describedby={describedBy('address-email-help', problems.email && 'address-email-problem')} className={inputClass(problems.email)} />
+          </Field>
+        </div>
 
         {/* PIN code first: it fills in the city and the state */}
         <div className="grid grid-cols-1 @md:grid-cols-2 gap-5">
@@ -183,31 +186,33 @@ export default function AddressForm({ value, onChange, showProblems = false }) {
           </div>
         )}
 
-        <Field id="address-houseNo" label="House number or house name" help="Add the flat or building name if there is one." problem={problems.houseNo}>
-          <input id="address-houseNo" type="text" placeholder="e.g. Thekkel House, or Flat 4B" value={value.houseNo || ''} onChange={set('houseNo')} autoComplete="address-line1"
-            aria-invalid={Boolean(problems.houseNo)} aria-describedby={describedBy('address-houseNo-help', problems.houseNo && 'address-houseNo-problem')} className={inputClass(problems.houseNo)} />
-        </Field>
+        <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-5">
+          <Field id="address-houseNo" label="House number or house name" help="Add the flat or building name if there is one." problem={problems.houseNo}>
+            <input id="address-houseNo" type="text" placeholder="e.g. Thekkel House, or Flat 4B" value={value.houseNo || ''} onChange={set('houseNo')} autoComplete="address-line1"
+              aria-invalid={Boolean(problems.houseNo)} aria-describedby={describedBy('address-houseNo-help', problems.houseNo && 'address-houseNo-problem')} className={inputClass(problems.houseNo)} />
+          </Field>
 
-        {/* Suggests the post offices of the PIN code as areas; any text is fine */}
-        <Field id="address-area" label="Road, area or village" problem={problems.area}>
-          <input
-            id="address-area"
-            type="text"
-            placeholder="e.g. Church Road, Vazhavara"
-            value={value.area || ''}
-            onChange={set('area')}
-            autoComplete="address-line2"
-            list={lookup.places.length > 0 && lookupNow === 'found' ? 'pincode-areas' : undefined}
-            aria-invalid={Boolean(problems.area)}
-            aria-describedby={describedBy(problems.area && 'address-area-problem')}
-            className={inputClass(problems.area)}
-          />
-          {lookupNow === 'found' && lookup.places.length > 0 && (
-            <datalist id="pincode-areas">
-              {lookup.places.map((place) => <option key={place} value={place} />)}
-            </datalist>
-          )}
-        </Field>
+          {/* Suggests the post offices of the PIN code as areas; any text is fine */}
+          <Field id="address-area" label="Road, area or village" help="The street or place your house is in." problem={problems.area}>
+            <input
+              id="address-area"
+              type="text"
+              placeholder="e.g. Church Road, Vazhavara"
+              value={value.area || ''}
+              onChange={set('area')}
+              autoComplete="address-line2"
+              list={lookup.places.length > 0 && lookupNow === 'found' ? 'pincode-areas' : undefined}
+              aria-invalid={Boolean(problems.area)}
+              aria-describedby={describedBy('address-area-help', problems.area && 'address-area-problem')}
+              className={inputClass(problems.area)}
+            />
+            {lookupNow === 'found' && lookup.places.length > 0 && (
+              <datalist id="pincode-areas">
+                {lookup.places.map((place) => <option key={place} value={place} />)}
+              </datalist>
+            )}
+          </Field>
+        </div>
 
         {showLandmark || value.landmark ? (
           <Field id="address-landmark" label="Landmark" optional help="Something near your house that helps the delivery person find it.">

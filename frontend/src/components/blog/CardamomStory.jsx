@@ -89,7 +89,7 @@ const STEPS = [
   {
     icon: Truck,
     title: 'To your table',
-    when: '1–10 days',
+    when: '3–14 days',
     image: '/images/blog/spice-route-cover.jpg',
     alt: 'Cardamom pods and black pepper on a wooden table',
     text: 'Your order is dispatched from Idukki and delivered anywhere in India. From the forest garden to your kitchen, the cardamom passes through just two pairs of hands: the farmer’s and ours.'

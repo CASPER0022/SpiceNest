@@ -69,7 +69,7 @@ const FAQS = [
     q: 'How long does delivery take?',
     a: (
       <>
-        We dispatch within 1–2 working days (Monday to Saturday). Delivery takes 1–10 days after dispatch depending on your location, through Delhivery, DTDC or
+        We dispatch within 2 working days (Monday to Saturday). Delivery usually takes 1–8 days after dispatch depending on your location (up to 12 days for the North-East, J&amp;K, Ladakh and the islands), through Delhivery, DTDC or
         India Post. See our <Link to="/shipping-policy" className="font-bold text-emerald-700 hover:underline">shipping policy</Link>.
       </>
     )

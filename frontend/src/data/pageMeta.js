@@ -37,7 +37,7 @@ export const PAGE_META = {
   },
   '/shipping-policy': {
     title: 'Shipping Policy',
-    description: 'Idukki Origins ships across India with Delhivery, DTDC and India Post. Orders dispatch in 1–2 working days and arrive in 1–10 days. Free shipping above ₹500.'
+    description: 'Idukki Origins ships across India with Delhivery, DTDC and India Post. Orders dispatch within 2 working days and usually arrive in 1–8 days. Free shipping above ₹500.'
   },
   '/cancellation-return': {
     title: 'Cancellation & Return Policy',

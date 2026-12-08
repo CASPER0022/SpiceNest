@@ -2,12 +2,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, Plus, Minus, ArrowRight, MapPin, Check, Edit2, Info } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import toast from 'react-hot-toast';
 import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
 import { matchIndianState } from '../utils/indianStates';
 import AddressForm from '../components/AddressForm';
+import DeliveryNote from '../components/DeliveryNote';
 import { addressProblems, addressError, focusFirstAddressProblem } from '../utils/address';
 import { normalizeIndianMobile } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
@@ -84,11 +85,23 @@ function forgetAddressDraft(user) {
   try { localStorage.removeItem(addressDraftKey(user)); } catch { /* storage blocked */ }
 }
 
+// Computers (Tailwind's lg and up): the address form sits in the wide left column under the cart
+// items, and the right column keeps only the totals and the pay button. Phones and tablets: the
+// address is inside the order summary, just above the pay button.
+const DESKTOP_QUERY = '(min-width: 1024px)';
+const watchDesktop = (onChange) => {
+  const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+const useIsDesktop = () => useSyncExternalStore(watchDesktop, () => window.matchMedia(DESKTOP_QUERY).matches, () => false);
+
 export default function Cart() {
   usePageMeta('Cart', undefined, { noindex: true });
   const { cartItems, updateQuantity, canAddMore, stockProblem, removeFromCart, cartTotal, clearCart } = useCart();
   const { user, updateAddress } = useAuth();
   const navigate = useNavigate();
+  const isDesktop = useIsDesktop();
   
   const [isProcessing, setIsProcessing] = useState(false);
   const [address, setAddress] = useState(EMPTY_ADDRESS);
@@ -146,6 +159,12 @@ export default function Cart() {
   // footer for a moment.)
   const closeAddressForm = () => {
     flushSync(() => setIsEditingAddress(false));
+    if (isDesktop) {
+      // The summary (with the pay button) stays on screen beside it; bring the saved address into view
+      const card = document.getElementById('address-card')?.getBoundingClientRect();
+      if (card && card.top < 96) window.scrollTo({ top: window.scrollY + card.top - 110, behavior: 'auto' });
+      return;
+    }
     showPayButton(false);
   };
 
@@ -405,6 +424,68 @@ export default function Cart() {
     }
   };
 
+  // Shipping address: the saved address with an Edit button, or the form (see useIsDesktop for where)
+  const addressSection = (
+    <div
+      id="address-card"
+      className={isDesktop
+        ? 'bg-white shadow-md rounded-2xl border border-gray-100 p-6 scroll-mt-28'
+        : 'mb-8 border border-gray-100 rounded-xl p-3 sm:p-4 bg-gray-50'}
+    >
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="font-bold text-gray-900 flex items-center">
+          <MapPin size={18} className="mr-2 text-emerald-600" />
+          Shipping Address
+        </h3>
+        {!isEditingAddress && (
+          <button onClick={() => setIsEditingAddress(true)} className="text-emerald-600 hover:text-emerald-700 text-sm font-bold flex items-center">
+            <Edit2 size={14} className="mr-1" /> Edit
+          </button>
+        )}
+      </div>
+
+      {isEditingAddress ? (
+        <div className="space-y-4">
+          {!user && (
+            <div className="mb-4 text-sm text-gray-700 bg-emerald-50/50 border border-emerald-100 p-3.5 rounded-xl">
+              <p className="font-bold text-emerald-800 mb-1">Checking out as a Guest</p>
+              <p className="mb-2 leading-relaxed">Save addresses and track orders in real time by logging in.</p>
+              <Link to="/login?redirect=cart" className="text-emerald-700 font-black hover:underline">
+                Login or Create Account →
+              </Link>
+            </div>
+          )}
+          <AddressForm value={address} onChange={setAddress} showProblems={showAddressProblems} />
+          
+          <button 
+            onClick={async () => {
+              // Closing the form also moves the page to the summary (see closeAddressForm)
+              if (user) await handleSaveAddress(); // closes the form itself once saved
+              else if (checkAddress()) closeAddressForm();
+            }}
+            disabled={isSavingAddress}
+            className="w-full !mt-6 bg-emerald-600 text-white font-bold py-4 px-4 rounded-xl text-lg hover:bg-emerald-700 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
+          >
+            {isSavingAddress ? 'Saving...' : <><Check size={20} className="mr-2" /> {user ? 'Save & Deliver Here' : 'Use this Address'}</>}
+          </button>
+        </div>
+      ) : (
+        <div className="bg-white p-4 rounded-xl border border-emerald-100 text-sm text-gray-700 shadow-sm">
+          <p className="font-bold text-gray-900 mb-1">{address.fullName}</p>
+          <p className="mb-1">{address.houseNo}, {address.area}</p>
+          {address.landmark && <p className="mb-1 text-gray-500 text-xs">Landmark: {address.landmark}</p>}
+          <p className="mb-2">{address.city}, {address.state} - {address.pincode}</p>
+          <p className="font-medium text-gray-900 flex items-center mb-1">
+            <span className="text-gray-500 font-normal mr-2">Phone:</span> {address.mobileNumber}
+          </p>
+          <p className="font-medium text-gray-900 flex items-center">
+            <span className="text-gray-500 font-normal mr-2">Email:</span> {address.email}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+
   if (cartItems.length === 0) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
@@ -453,6 +534,8 @@ export default function Cart() {
               )})}
             </ul>
           </div>
+
+          {isDesktop && addressSection}
 
           {/* Coupon Code Section */}
           <div className="p-5 bg-white border border-gray-100 rounded-2xl shadow-md">
@@ -555,60 +638,7 @@ export default function Cart() {
           <div id="order-summary" className="bg-white shadow-xl rounded-2xl p-4 sm:p-6 border border-gray-100 sticky top-24 scroll-mt-24">
             <h2 className="text-xl font-bold text-gray-900 mb-6">Order Summary</h2>
             
-            {/* Address Collection Section */}
-            <div className="mb-8 border border-gray-100 rounded-xl p-3 sm:p-4 bg-gray-50">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-bold text-gray-900 flex items-center">
-                  <MapPin size={18} className="mr-2 text-emerald-600" />
-                  Shipping Address
-                </h3>
-                {!isEditingAddress && (
-                  <button onClick={() => setIsEditingAddress(true)} className="text-emerald-600 hover:text-emerald-700 text-sm font-bold flex items-center">
-                    <Edit2 size={14} className="mr-1" /> Edit
-                  </button>
-                )}
-              </div>
-
-              {isEditingAddress ? (
-                <div className="space-y-4">
-                  {!user && (
-                    <div className="mb-4 text-sm text-gray-700 bg-emerald-50/50 border border-emerald-100 p-3.5 rounded-xl">
-                      <p className="font-bold text-emerald-800 mb-1">Checking out as a Guest</p>
-                      <p className="mb-2 leading-relaxed">Save addresses and track orders in real time by logging in.</p>
-                      <Link to="/login?redirect=cart" className="text-emerald-700 font-black hover:underline">
-                        Login or Create Account →
-                      </Link>
-                    </div>
-                  )}
-                  <AddressForm value={address} onChange={setAddress} showProblems={showAddressProblems} />
-                  
-                  <button 
-                    onClick={async () => {
-                      // Closing the form also moves the page to the summary (see closeAddressForm)
-                      if (user) await handleSaveAddress(); // closes the form itself once saved
-                      else if (checkAddress()) closeAddressForm();
-                    }}
-                    disabled={isSavingAddress}
-                    className="w-full !mt-6 bg-emerald-600 text-white font-bold py-4 px-4 rounded-xl text-lg hover:bg-emerald-700 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
-                  >
-                    {isSavingAddress ? 'Saving...' : <><Check size={20} className="mr-2" /> {user ? 'Save & Deliver Here' : 'Use this Address'}</>}
-                  </button>
-                </div>
-              ) : (
-                <div className="bg-white p-4 rounded-xl border border-emerald-100 text-sm text-gray-700 shadow-sm">
-                  <p className="font-bold text-gray-900 mb-1">{address.fullName}</p>
-                  <p className="mb-1">{address.houseNo}, {address.area}</p>
-                  {address.landmark && <p className="mb-1 text-gray-500 text-xs">Landmark: {address.landmark}</p>}
-                  <p className="mb-2">{address.city}, {address.state} - {address.pincode}</p>
-                  <p className="font-medium text-gray-900 flex items-center mb-1">
-                    <span className="text-gray-500 font-normal mr-2">Phone:</span> {address.mobileNumber}
-                  </p>
-                  <p className="font-medium text-gray-900 flex items-center">
-                    <span className="text-gray-500 font-normal mr-2">Email:</span> {address.email}
-                  </p>
-                </div>
-              )}
-            </div>
+            {!isDesktop && addressSection}
 
             {/* Total Section */}
             {(() => {
@@ -679,6 +709,7 @@ export default function Cart() {
                 </>
               )}
             </button>
+            <DeliveryNote className="mt-4 text-xs sm:text-sm" pincode={address.pincode} city={address.city} />
           </div>
         </div>
       </div>

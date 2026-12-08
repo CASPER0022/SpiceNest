@@ -4,6 +4,7 @@ import { Search, Calendar, MapPin, Loader2, AlertCircle, Phone, Mail, Truck, Sho
 import toast from 'react-hot-toast';
 import { useAuth, RECENT_ORDERS_KEY } from '../context/AuthContext';
 import usePageMeta from '../utils/usePageMeta';
+import LiveTracking from '../components/LiveTracking';
 import { rupeesPaise } from '../utils/money';
 
 const statusTimeline = [
@@ -360,6 +361,13 @@ export default function TrackOrder() {
               >
                 Track on {order.carrier?.name || 'India Post'}
               </a>
+            </div>
+          )}
+
+          {/* Where a Delhivery parcel is right now */}
+          {order.liveTracking && (
+            <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm">
+              <LiveTracking tracking={order.liveTracking} />
             </div>
           )}
 

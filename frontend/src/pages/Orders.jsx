@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { Package, Calendar, CreditCard, ChevronDown, ChevronUp, MapPin, Truck, ExternalLink, ArrowRight, ShieldCheck, Box } from 'lucide-react';
 import toast from 'react-hot-toast';
 import usePageMeta from '../utils/usePageMeta';
+import LiveTracking from '../components/LiveTracking';
 import { rupeesPaise } from '../utils/money';
 
 export default function Orders() {
@@ -338,6 +339,13 @@ export default function Orders() {
                   >
                     Track on {order.carrier?.name || 'India Post'} <ExternalLink size={14} />
                   </a>
+                </div>
+              )}
+
+              {/* Where a Delhivery parcel is right now */}
+              {order.liveTracking && (
+                <div className="px-6 md:px-8 py-5 border-b border-gray-100">
+                  <LiveTracking tracking={order.liveTracking} />
                 </div>
               )}
 

@@ -9,13 +9,14 @@ import { plainPersonName } from '../utils/personName.js';
 import { CARRIERS, DEFAULT_CARRIER, carrierFor, trackingInfo } from '../utils/carriers.js';
 import { invalidateProducts } from '../utils/cache.js';
 import { normalizeIndianMobile } from '../utils/phone.js';
-import { renderInvoicePdf, renderInvoicesPdf, invoiceFileName, invoiceData } from '../utils/invoice.js';
+import { renderInvoicePdf, renderInvoicesPdf, invoiceFileName, invoiceData, invoiceNumber, hsnFor, SELLER } from '../utils/invoice.js';
 import { orderAmounts, matchState } from '../utils/tax.js';
 import { buildOrdersExcel } from '../utils/ordersReport.js';
 import { renderShippingLabelPdf, renderShippingLabelsPdf, labelFileName } from '../utils/shippingLabel.js';
 import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './auth.js';
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
 import { readMetaBrowser, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
+import { delhiveryTransitDays, delhiveryCity, delhiveryOrdersEnabled, delhiveryShipment, createDelhiveryShipment, delhiveryPrice, orderGrams, boxForGrams, volumetricGrams, delhiveryTracking } from '../utils/delhivery.js';
 import { priceCart, CheckoutError, WEIGHT_OPTIONS, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
 
 const { Prisma } = pkg;
@@ -334,11 +335,134 @@ async function orderRecipient(order) {
 
 const SITE_URL = FRONTEND_URL.replace(/\/+$/, '');
 
+// Tracking number and courier as customers see them: only once the order has shipped
+const NOT_SHIPPED_STATUSES = ['PAID', 'Processing', 'Pending Payment'];
+const customerTracking = (order) => NOT_SHIPPED_STATUSES.includes(order.status)
+  ? { trackingNumber: null, carrier: null }
+  : { trackingNumber: order.trackingNumber || null, carrier: trackingInfo(order) };
+
+// ==========================================
+// LIVE DELHIVERY TRACKING
+// Shipped and delivered Delhivery orders show where the parcel is (Delhivery's tracking, see
+// delhiveryTracking). When Delhivery reports a Shipped order delivered, the order is marked
+// Delivered and the "your order has been delivered" email is sent, as when an admin marks it.
+// ==========================================
+const LIVE_TRACKING_STATUSES = ['Shipped', 'Delivered'];
+const DELHIVERY_ACTOR = 'Delhivery tracking';
+
+// { ...order fields } with liveTracking (or null) and the status after any automatic Delivered
+async function withLiveTracking(order) {
+  if (order.shippingCarrier !== 'delhivery' || !order.trackingNumber || !LIVE_TRACKING_STATUSES.includes(order.status)) {
+    return { liveTracking: null, status: order.status };
+  }
+  const tracking = await delhiveryTracking(order.trackingNumber);
+  let { status } = order;
+  if (tracking?.state === 'delivered' && status === 'Shipped' && (await markDeliveredByDelhivery(order.id, tracking))) {
+    status = 'Delivered';
+  }
+  return { liveTracking: tracking, status };
+}
+
+// Marks a Shipped order Delivered because Delhivery says so. Returns true when it changed it.
+async function markDeliveredByDelhivery(orderId, tracking) {
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw`SELECT "status" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+      if (rows[0]?.status !== 'Shipped') return null; // changed meanwhile (e.g. already marked Delivered)
+      return setOrderStatus(tx, orderId, 'Delivered');
+    }, TX_OPTIONS);
+    if (!becameDelivered(result)) return false;
+    const when = tracking.deliveredAt
+      ? ` on ${new Date(tracking.deliveredAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`
+      : '';
+    await logOrderEvents([
+      { orderId, type: 'shipping', actor: DELHIVERY_ACTOR, message: `Delhivery reports the parcel delivered${when}${tracking.place ? ` (${tracking.place})` : ''}.` },
+      ...statusChangeEvents(orderId, result, DELHIVERY_ACTOR)
+    ]);
+    sendDeliveredInBackground(orderId, DELHIVERY_ACTOR);
+    console.log(`📦 Order ${orderId} delivered (Delhivery tracking)`);
+    return true;
+  } catch (error) {
+    console.error(`Could not mark order ${orderId} delivered from Delhivery tracking:`, error);
+    return false;
+  }
+}
+
+// Every 2 hours, checks the Delhivery orders still Shipped, so orders are marked Delivered even
+// when the customer never opens the tracking page
+const DELIVERY_CHECK_MS = 2 * 60 * 60 * 1000;
+async function checkDelhiveryDeliveries() {
+  try {
+    const orders = await prisma.order.findMany({
+      where: { shippingCarrier: 'delhivery', status: 'Shipped', trackingNumber: { not: null } },
+      select: { id: true, status: true, shippingCarrier: true, trackingNumber: true },
+      orderBy: { id: 'asc' },
+      take: 200
+    });
+    for (const order of orders) await withLiveTracking(order); // one at a time, gently
+  } catch (error) {
+    console.error('Delhivery delivery check failed:', error);
+  }
+}
+if (process.env.DELHIVERY_API_TOKEN && process.env.DELHIVERY_DELIVERY_CHECK !== 'false') {
+  setTimeout(checkDelhiveryDeliveries, 2 * 60 * 1000).unref();
+  setInterval(checkDelhiveryDeliveries, DELIVERY_CHECK_MS).unref();
+}
+
 // Everything that follows a newly recorded order: the confirmation email and the server-side
 // Purchase event for Meta (deduplicated against the browser Pixel by its order_<id> event ID)
 function onNewOrder(order) {
   sendConfirmationInBackground(order);
   metaPurchase(order, SITE_URL);
+}
+
+// Ships an order with Delhivery ("Ship via Delhivery" in the dashboard): creates the shipment in
+// Delhivery One (Delhivery generates the AWB and charges the wallet), saves the AWB as the order's
+// tracking number, marks the order Shipped and emails the customer the tracking number, as saving a
+// tracking number does. parcel: { grams, box: [l, b, h], mode: 'S' | 'E' }.
+// Returns { ok, waybill, order, emailed } or { ok: false, error } (Delhivery's reason).
+async function shipWithDelhivery(orderId, actor, parcel) {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+  if (!order) return { ok: false, error: 'Order not found.' };
+  if (order.trackingNumber) {
+    return { ok: false, error: `This order already has a tracking number (${carrierFor(order.shippingCarrier).name} ${order.trackingNumber}).` };
+  }
+  if (!['PAID', 'Processing'].includes(order.status)) {
+    return { ok: false, error: `Only paid orders not yet shipped can be shipped (this one is ${order.status}).` };
+  }
+  const shipment = delhiveryShipment(order, parseAddress(order.address), { seller: SELLER, invoiceNumber: invoiceNumber(order), hsnFor, parcel });
+  const result = await createDelhiveryShipment(shipment);
+  if (!result.ok) {
+    await logOrderEvents([{ orderId, type: 'shipping', actor, message: `Could not ship with Delhivery: ${result.error}` }]);
+    return result;
+  }
+
+  const updated = await prisma.order.update({
+    where: { id: orderId },
+    data: { trackingNumber: result.waybill, shippingCarrier: 'delhivery', status: 'Shipped' },
+    include: ORDER_INCLUDE
+  });
+  const events = [
+    { orderId, type: 'shipping', actor, message: `Shipped with Delhivery ${parcel.mode === 'E' ? 'Express' : 'Surface'}: AWB ${result.waybill} (${shipment.weight} g, box ${shipment.shipment_length} x ${shipment.shipment_width} x ${shipment.shipment_height} cm).` },
+    { orderId, type: 'status', actor, message: `Status changed from ${order.status} to Shipped.` }
+  ];
+
+  let emailed = false;
+  const recipient = await orderRecipient(updated);
+  if (recipient) {
+    const address = parseAddress(updated.address);
+    // Guests' typed names are only used when they are a plain personal name
+    const name = updated.userId ? (address.fullName || '') : plainPersonName(address.fullName);
+    const trackingUrl = updated.trackingToken ? `${FRONTEND_URL}/track-order?id=${updated.id}&token=${updated.trackingToken}` : '';
+    const carrier = carrierFor('delhivery');
+    emailed = await sendShippingUpdate(recipient, name, updated, result.waybill, trackingUrl, {
+      name: carrier.name, numberLabel: carrier.numberLabel, url: carrier.trackingUrl(result.waybill), help: carrier.help
+    });
+    events.push({ orderId, type: 'email', actor, message: emailed ? 'Shipping update email with the tracking number sent to the customer.' : 'Shipping update email could not be sent.' });
+  }
+  await logOrderEvents(events);
+  console.log(`🚚 Order ${orderId} shipped with Delhivery, AWB ${result.waybill}`);
+  return { ok: true, waybill: result.waybill, order: updated, emailed };
 }
 
 function sendConfirmationInBackground(order) {
@@ -463,7 +587,8 @@ async function assertCouponAllowed(priced, user, address) {
 // PINCODE LOOKUP (public): fills in city and state on the address form
 //   GET /pincode/685601 -> { city: 'Idukki', state: 'Kerala', places: ['Karippalangad', 'Kulamavu'] }
 // Asks India Post's free pincode service (api.postalpincode.in) from the server, so the browser
-// never contacts another site. Answers are kept in memory; unknown pincodes give 404.
+// never contacts another site. The town or city is Delhivery's when it knows the PIN code (it gives
+// the delivery town, e.g. Kattappana, where India Post gives the district, Idukki). Answers are kept in memory; unknown pincodes give 404.
 // ==========================================
 const PINCODE_REGEX = /^[1-9]\d{5}$/;
 const PINCODE_CACHE_MAX = 2000;
@@ -486,6 +611,7 @@ router.get('/pincode/:pin', async (req, res) => {
   }
 
   try {
+    const delhiveryCityLookup = delhiveryCity(pin); // asked at the same time
     const response = await fetch(`https://api.postalpincode.in/pincode/${pin}`, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error(`status ${response.status}`);
     const offices = (await response.json())?.[0]?.PostOffice;
@@ -495,7 +621,7 @@ router.get('/pincode/:pin', async (req, res) => {
       // Leh and Kargil became Ladakh in 2019; India Post still lists them under Jammu and Kashmir
       const state = /^(leh|kargil)/i.test(offices[0].District || '') ? 'Ladakh' : (matchState(offices[0].State) || '');
       result = {
-        city: cityFromDistrict(offices[0].District, state),
+        city: (await delhiveryCityLookup) || cityFromDistrict(offices[0].District, state),
         state,
         places: [...new Set(offices.map((office) => String(office.Name || '').trim()).filter(Boolean))].slice(0, 20)
       };
@@ -508,6 +634,22 @@ router.get('/pincode/:pin', async (req, res) => {
     console.warn(`Pincode lookup failed for ${pin}:`, error.message);
     return res.status(503).json({ error: 'Could not look up the PIN code.' });
   }
+});
+
+// ==========================================
+// DELIVERY TIME (public): Delhivery's expected days in transit to a PIN code, for the estimated
+// delivery date at checkout (the website adds our 2 working days of packing and dispatch)
+//   GET /delivery-time/685501 -> { source: 'delhivery', transitDays: 3 }
+//                             -> { source: null } when Delhivery can't say (the website then uses its own estimate)
+// ==========================================
+router.get('/delivery-time/:pin', async (req, res) => {
+  const pin = String(req.params.pin);
+  if (!PINCODE_REGEX.test(pin)) {
+    return res.status(400).json({ error: 'A PIN code has 6 digits.' });
+  }
+  const transitDays = await delhiveryTransitDays(pin);
+  res.set('Cache-Control', 'public, max-age=3600');
+  return res.json(transitDays ? { source: 'delhivery', transitDays } : { source: null });
 });
 
 // ==========================================
@@ -967,8 +1109,12 @@ router.get('/my-orders', verifyToken, async (req, res) => {
       }
     });
 
-    // Courier name and tracking link, same as the Track Order page
-    res.json(orders.map((order) => ({ ...order, carrier: trackingInfo(order) })));
+    // Courier name and tracking link, same as the Track Order page, and where a Delhivery parcel
+    // on its way is (delivered ones are only looked up on the Track Order page)
+    res.json(await Promise.all(orders.map(async (order) => {
+      const live = order.status === 'Shipped' ? await withLiveTracking(order) : { liveTracking: null, status: order.status };
+      return { ...order, status: live.status, ...customerTracking({ ...order, status: live.status }), liveTracking: live.liveTracking };
+    })));
   } catch (error) {
     console.error('Fetch orders error:', error);
     res.status(500).json({ error: 'Failed to fetch your orders' });
@@ -1573,6 +1719,87 @@ router.put('/admin/bulk/orders/status', verifyToken, async (req, res) => {
 });
 
 // ==========================================
+// SHIP VIA DELHIVERY (ADMIN ONLY)
+//   GET  /admin/orders/:id/delhivery?grams=700&l=20&b=14&h=12
+//        -> { pin, city, grams, box, volumetricGrams, chargeableGrams, prices: { S, E } }
+//        Without the query: the order's own weight (spices + packaging) and a box sized from it.
+//        Prices are Delhivery's (incl. GST) for the higher of the weight and the volumetric weight.
+//   POST /admin/orders/:id/delhivery  { grams, box: [l, b, h], mode: 'S' | 'E' }
+//        Ships it (see shipWithDelhivery) -> { success, waybill, order, emailed } or 400 { error }
+// ==========================================
+async function requireAdmin(req, res) {
+  const adminUser = await prisma.user.findUnique({ where: { id: req.user.id }, select: { role: true, email: true } });
+  if (!adminUser || adminUser.role !== 'ADMIN') {
+    res.status(403).json({ error: 'Access denied: Admins only' });
+    return null;
+  }
+  return adminUser;
+}
+
+// Weight in grams and box in cm from the dashboard; null when they are not sensible
+function readParcel({ grams, l, b, h, box }) {
+  const weight = Math.round(Number(grams));
+  const sides = (Array.isArray(box) ? box : [l, b, h]).map((n) => Math.round(Number(n)));
+  if (!Number.isFinite(weight) || weight < 10 || weight > 30000) return null;
+  if (sides.length !== 3 || sides.some((n) => !Number.isFinite(n) || n < 1 || n > 150)) return null;
+  return { grams: weight, box: sides };
+}
+
+router.get('/admin/orders/:id/delhivery', verifyToken, async (req, res) => {
+  try {
+    if (!(await requireAdmin(req, res))) return;
+    const id = Number(req.params.id);
+    const order = Number.isInteger(id) && id > 0 ? await prisma.order.findUnique({ where: { id }, include: ORDER_INCLUDE }) : null;
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (!delhiveryOrdersEnabled()) return res.status(400).json({ error: 'Delhivery is not set up on the server (DELHIVERY_API_TOKEN).' });
+
+    const address = parseAddress(order.address);
+    const pin = String(address.pincode || '').trim();
+    if (!PINCODE_REGEX.test(pin)) return res.status(400).json({ error: 'The order has no valid PIN code.' });
+
+    let parcel;
+    if (req.query.grams !== undefined) {
+      parcel = readParcel(req.query);
+      if (!parcel) return res.status(400).json({ error: 'Enter a weight in grams (10 or more) and the box length, breadth and height in cm.' });
+    } else {
+      const grams = orderGrams(order);
+      parcel = { grams, box: boxForGrams(grams) };
+    }
+    const volumetric = volumetricGrams(parcel.box);
+    const chargeableGrams = Math.max(parcel.grams, volumetric);
+    const [surface, express] = await Promise.all([
+      delhiveryPrice({ pin, grams: chargeableGrams, mode: 'S' }),
+      delhiveryPrice({ pin, grams: chargeableGrams, mode: 'E' })
+    ]);
+    res.json({ pin, city: address.city || '', grams: parcel.grams, box: parcel.box, volumetricGrams: volumetric, chargeableGrams, prices: { S: surface, E: express } });
+  } catch (error) {
+    console.error('Delhivery quote error:', error);
+    res.status(500).json({ error: 'Could not get the Delhivery price' });
+  }
+});
+
+router.post('/admin/orders/:id/delhivery', verifyToken, async (req, res) => {
+  try {
+    const adminUser = await requireAdmin(req, res);
+    if (!adminUser) return;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid order ID' });
+    if (!delhiveryOrdersEnabled()) return res.status(400).json({ error: 'Delhivery is not set up on the server (DELHIVERY_API_TOKEN).' });
+    const parcel = readParcel(req.body || {});
+    if (!parcel) return res.status(400).json({ error: 'Enter a weight in grams (10 or more) and the box length, breadth and height in cm.' });
+    parcel.mode = req.body.mode === 'E' ? 'E' : 'S';
+
+    const result = await shipWithDelhivery(id, adminUser.email, parcel);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    const { order } = result;
+    res.json({ success: true, waybill: result.waybill, emailed: result.emailed, order: { id: order.id, status: order.status, trackingNumber: order.trackingNumber, shippingCarrier: order.shippingCarrier } });
+  } catch (error) {
+    console.error('Ship via Delhivery error:', error);
+    res.status(500).json({ error: 'Could not ship the order with Delhivery' });
+  }
+});
+
+// ==========================================
 // SAVE COURIER TRACKING NUMBER (ADMIN ONLY)
 // Body: { trackingNumber, carrier = 'india-post' | 'delhivery' | 'dtdc', markShipped = true,
 // notifyCustomer = true }. An empty number clears it.
@@ -1930,8 +2157,7 @@ function toTrackingView(order, address, fullAccess) {
     limited: !fullAccess,
     // Courier tracking number and courier: shown with order ID + email too (they reveal parcel
     // movement only, not the street address)
-    trackingNumber: order.trackingNumber || null,
-    carrier: trackingInfo(order),
+    ...customerTracking(order),
     items: order.items.map((item) => ({
       id: item.id,
       productName: item.productName || item.product?.name || 'Product',
@@ -2018,7 +2244,10 @@ router.get('/track-order', async (req, res) => {
       if (!matches) return notFound();
     }
 
-    res.json({ success: true, order: toTrackingView(order, address, fullAccess) });
+    const live = await withLiveTracking(order);
+    const view = toTrackingView({ ...order, status: live.status }, address, fullAccess);
+    view.liveTracking = live.liveTracking;
+    res.json({ success: true, order: view });
   } catch (error) {
     console.error('Track order lookup error:', error);
     res.status(500).json({ error: 'Failed to retrieve order tracking info' });

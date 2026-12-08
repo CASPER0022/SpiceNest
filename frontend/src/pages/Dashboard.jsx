@@ -613,6 +613,65 @@ export default function Dashboard() {
     }
   };
 
+  // "Ship via Delhivery": weight and box (sized from the weight so the volumetric weight stays at or
+  // below it), Delhivery's live Surface and Express prices, then Ship now (creates the shipment in
+  // Delhivery One: AWB generated and wallet charged, order marked Shipped, customer emailed)
+  const [delhiveryShip, setDelhiveryShip] = useState(null); // { id, customerName, grams, l, b, h, mode, quote, loading, shipping, error }
+  const loadDelhiveryQuote = async (id, params = null) => {
+    setDelhiveryShip(d => d && d.id === id ? { ...d, loading: true, error: '' } : d);
+    try {
+      const token = localStorage.getItem('token');
+      const query = params ? `?${new URLSearchParams(params)}` : '';
+      const res = await fetch(`${API_URL}/api/payment/admin/orders/${id}/delhivery${query}`, { headers: { 'Authorization': `Bearer ${token}` } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not get the Delhivery price');
+      setDelhiveryShip(d => d && d.id === id ? {
+        ...d, loading: false, quote: data,
+        // The first answer fills in the order's weight and the box sized from it
+        ...(!params && { grams: String(data.grams), l: String(data.box[0]), b: String(data.box[1]), h: String(data.box[2]) })
+      } : d);
+    } catch (err) {
+      setDelhiveryShip(d => d && d.id === id ? { ...d, loading: false, error: err.message } : d);
+    }
+  };
+  const openDelhiveryShip = (order, customerName) => {
+    setDelhiveryShip({ id: order.id, customerName, grams: '', l: '', b: '', h: '', mode: 'S', quote: null, loading: true, shipping: false, error: '' });
+    loadDelhiveryQuote(order.id);
+  };
+  // Box for a weight, as on the server (utils/delhivery.js boxForGrams): about 1.5 : 1.2 : 1, at most
+  // 5 cm³ per gram, so Delhivery's volumetric weight (L x B x H / 5000 kg) is not above the weight
+  const boxForGrams = (grams) => {
+    const volume = Math.max(1, grams) * 5;
+    const height = Math.max(1, Math.floor(Math.cbrt(volume / 1.8)));
+    const breadth = Math.max(1, Math.floor(height * 1.2));
+    return [Math.max(1, Math.floor(volume / (breadth * height))), breadth, height];
+  };
+  const handleShipWithDelhivery = async () => {
+    const d = delhiveryShip;
+    if (!d) return;
+    const price = d.quote?.prices?.[d.mode]?.total;
+    if (!window.confirm(`Ship order #${d.id} with Delhivery ${d.mode === 'E' ? 'Express' : 'Surface'}${price ? ` for about ${rupees(price)}` : ''}?\n\nThis books it in Delhivery One now (AWB generated, wallet charged), marks the order Shipped and emails the customer the tracking number.`)) return;
+    setDelhiveryShip(x => ({ ...x, shipping: true, error: '' }));
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${API_URL}/api/payment/admin/orders/${d.id}/delhivery`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ grams: Number(d.grams), box: [Number(d.l), Number(d.b), Number(d.h)], mode: d.mode })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not ship the order with Delhivery');
+      setOrders(prevOrders => prevOrders.map(o => o.id === d.id
+        ? { ...o, status: data.order.status, trackingNumber: data.order.trackingNumber, shippingCarrier: data.order.shippingCarrier }
+        : o));
+      setHistoryVersion(v => v + 1);
+      setDelhiveryShip(null);
+      toast.success(`Order #${d.id} shipped with Delhivery. AWB ${data.waybill}${data.emailed ? ', customer emailed' : ''}.`, { duration: 7000 });
+    } catch (err) {
+      setDelhiveryShip(x => x && ({ ...x, shipping: false, error: err.message }));
+    }
+  };
+
   const handleSaveTracking = async () => {
     if (!trackingEdit) return;
     const { id, carrier, value, markShipped, notifyCustomer } = trackingEdit;
@@ -1613,6 +1672,93 @@ export default function Dashboard() {
       </div>
   );
 
+  const delhiveryQuote = delhiveryShip?.quote;
+  const delhiveryModal = delhiveryShip && (() => {
+    const d = delhiveryShip;
+    const grams = Number(d.grams);
+    const box = [Number(d.l), Number(d.b), Number(d.h)];
+    const valid = grams >= 10 && box.every(n => n >= 1);
+    const volumetric = valid ? Math.round((box[0] * box[1] * box[2]) / 5) : 0;
+    // The price shown is for what was last asked; asks again when weight or box changed
+    const asked = delhiveryQuote && String(delhiveryQuote.grams) === String(Math.round(grams)) && delhiveryQuote.box.join('x') === box.map(Math.round).join('x');
+    const update = (changes) => setDelhiveryShip(x => ({ ...x, ...changes }));
+    const numberBox = (field, label, unit) => (
+      <label className="block">
+        <span className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-1">{label}</span>
+        <span className="flex items-center border border-gray-300 rounded-xl focus-within:ring-2 focus-within:ring-emerald-500 overflow-hidden">
+          <input type="number" min="1" inputMode="numeric" value={d[field]} onChange={(e) => update({ [field]: e.target.value })} className="w-full p-2.5 text-base font-bold text-gray-900 outline-none" />
+          <span className="pr-3 text-xs font-bold text-gray-400">{unit}</span>
+        </span>
+      </label>
+    );
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={() => !d.shipping && setDelhiveryShip(null)}>
+        <div role="dialog" aria-modal="true" aria-labelledby="delhivery-title" className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <h3 id="delhivery-title" className="text-lg font-black text-gray-900 mb-1">Ship via Delhivery · Order #{d.id}</h3>
+          <p className="text-sm text-gray-500 mb-5">{d.customerName}{delhiveryQuote ? ` · ${delhiveryQuote.city ? `${delhiveryQuote.city} ` : ''}${delhiveryQuote.pin}` : ''}</p>
+
+          {d.grams === '' && d.loading ? (
+            <p className="text-sm text-gray-500 py-6 text-center">Getting the weight and Delhivery's prices...</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-3 mb-3">
+                {numberBox('grams', 'Weight (spices + packaging)', 'g')}
+              </div>
+              <div className="flex items-end justify-between gap-2 mb-1">
+                <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">Box size</p>
+                <button type="button" onClick={() => { const [l, b, h] = boxForGrams(grams || 1); update({ l: String(l), b: String(b), h: String(h) }); }} disabled={!(grams >= 10)}
+                  className="text-xs font-bold text-emerald-700 hover:underline disabled:opacity-40">Size box from weight</button>
+              </div>
+              <div className="grid grid-cols-3 gap-2 mb-2">
+                {numberBox('l', 'Length', 'cm')}
+                {numberBox('b', 'Breadth', 'cm')}
+                {numberBox('h', 'Height', 'cm')}
+              </div>
+              {valid && (
+                <p className={`text-xs mb-4 ${volumetric > grams ? 'text-amber-700 font-bold' : 'text-gray-500'}`}>
+                  Volumetric weight {volumetric} g (L × B × H ÷ 5000).{' '}
+                  {volumetric > grams ? `More than the weight: Delhivery will charge for ${volumetric} g. Use a smaller box or "Size box from weight".` : `Charged for the weight, ${Math.round(grams)} g.`}
+                </p>
+              )}
+
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2" id="delhivery-mode">Delivery and price (Delhivery, incl. GST)</p>
+              {asked ? (
+                <div className="grid grid-cols-2 gap-2 mb-4" role="radiogroup" aria-labelledby="delhivery-mode">
+                  {[['S', 'Surface'], ['E', 'Express']].map(([mode, name]) => {
+                    const price = delhiveryQuote.prices?.[mode];
+                    return (
+                      <button key={mode} type="button" role="radio" aria-checked={d.mode === mode} onClick={() => update({ mode })} disabled={!price}
+                        className={`text-left px-3 py-3 rounded-xl border transition-all disabled:opacity-40 ${d.mode === mode ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
+                        <span className="block text-xs font-black uppercase tracking-wider">{name}</span>
+                        <span className="block text-xl font-black">{price ? rupees(price.total) : 'n/a'}</span>
+                        {price?.zone && <span className={`block text-[11px] ${d.mode === mode ? 'text-emerald-100' : 'text-gray-400'}`}>Zone {price.zone} · {delhiveryQuote.chargeableGrams} g</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <button type="button" onClick={() => loadDelhiveryQuote(d.id, { grams: Math.round(grams), l: Math.round(box[0]), b: Math.round(box[1]), h: Math.round(box[2]) })} disabled={!valid || d.loading}
+                  className="w-full mb-4 py-3 rounded-xl border-2 border-dashed border-emerald-300 text-sm font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40">
+                  {d.loading ? 'Getting prices...' : 'Get price for this weight and box'}
+                </button>
+              )}
+            </>
+          )}
+
+          {d.error && <p className="text-sm font-semibold text-red-700 bg-red-50 border border-red-100 rounded-xl p-3 mb-4" role="alert">{d.error}</p>}
+          <p className="text-xs text-gray-500 mb-5">Ship now books it in Delhivery One straight away (AWB generated, wallet charged), marks the order Shipped and emails the customer the tracking number. Pickup is booked in Delhivery One.</p>
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setDelhiveryShip(null)} disabled={d.shipping} className="px-4 py-2 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition-colors disabled:opacity-50">Cancel</button>
+            <button type="button" onClick={handleShipWithDelhivery} disabled={!asked || !valid || d.loading || d.shipping || !delhiveryQuote?.prices?.[d.mode]}
+              className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 transition-colors disabled:opacity-50">
+              {d.shipping ? 'Shipping...' : `Ship now${asked && delhiveryQuote.prices?.[d.mode] ? ` · ${rupees(delhiveryQuote.prices[d.mode].total)}` : ''}`}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  })();
+
   const selectedOrder = orders.find(o => o.id === selectedOrderId);
 
   if (selectedOrderId && selectedOrder) {
@@ -1746,10 +1892,11 @@ export default function Dashboard() {
               orderId={selectedOrder.id}
               trackingLabel={selectedOrder.trackingNumber ? 'Edit tracking' : '+ Add tracking'}
               onEditTracking={() => setTrackingEdit(selectedOrder.trackingNumber
-                ? { id: selectedOrder.id, customerName: selectedOrder.user?.name || address.fullName || 'Guest', status: selectedOrder.status, carrier: carrierById(selectedOrder.shippingCarrier).id, value: selectedOrder.trackingNumber, markShipped: false, notifyCustomer: false }
+                ? { id: selectedOrder.id, customerName: selectedOrder.user?.name || address.fullName || 'Guest', status: selectedOrder.status, carrier: carrierById(selectedOrder.shippingCarrier).id, value: selectedOrder.trackingNumber, markShipped: ['PAID', 'Processing'].includes(selectedOrder.status), notifyCustomer: ['PAID', 'Processing'].includes(selectedOrder.status) }
                 : { id: selectedOrder.id, customerName: selectedOrder.user?.name || address.fullName || 'Guest', status: selectedOrder.status, carrier: CARRIERS[0].id, value: '', markShipped: true, notifyCustomer: true })}
             />
             {trackingModal}
+            {delhiveryModal}
 
             {/* Recipient Shipping Details Card */}
             <div className="bg-white rounded-3xl border border-gray-150 p-6 md:p-8 shadow-sm">
@@ -3507,7 +3654,7 @@ export default function Dashboard() {
                           {/* Courier and tracking number */}
                           {order.trackingNumber ? (
                             <button
-                              onClick={() => setTrackingEdit({ id: order.id, customerName, status: order.status, carrier: carrierById(order.shippingCarrier).id, value: order.trackingNumber, markShipped: false, notifyCustomer: false })}
+                              onClick={() => setTrackingEdit({ id: order.id, customerName, status: order.status, carrier: carrierById(order.shippingCarrier).id, value: order.trackingNumber, markShipped: ['PAID', 'Processing'].includes(order.status), notifyCustomer: ['PAID', 'Processing'].includes(order.status) })}
                               title="Edit tracking number"
                               className="flex flex-col items-start text-left group/tracking"
                             >
@@ -3520,6 +3667,15 @@ export default function Dashboard() {
                               className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 px-2.5 py-1.5 rounded-lg transition-colors"
                             >
                               + Add tracking
+                            </button>
+                          )}
+                          {!order.trackingNumber && ['PAID', 'Processing'].includes(order.status) && (
+                            <button
+                              onClick={() => openDelhiveryShip(order, customerName)}
+                              title="See the weight, box and Delhivery's price, then ship it with Delhivery"
+                              className="mt-1.5 block text-[10px] font-black uppercase tracking-wider text-red-700 bg-red-50 hover:bg-red-100 border border-red-100 px-2.5 py-1.5 rounded-lg transition-colors"
+                            >
+                              Ship via Delhivery
                             </button>
                           )}
                         </td>
@@ -3567,6 +3723,7 @@ export default function Dashboard() {
 
           {/* Courier tracking number */}
           {trackingModal}
+            {delhiveryModal}
 
           {/* Delete order confirmation */}
           {orderToDelete && (

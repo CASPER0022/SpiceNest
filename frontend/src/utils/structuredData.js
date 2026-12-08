@@ -15,7 +15,7 @@ const PACKS = [
 ];
 
 // Shipping and returns, shown by Google in shopping results. Same rules as the checkout:
-// ₹50 shipping below ₹500, free from ₹500; ships in 1-2 working days, arrives in 1-10 days.
+// ₹50 shipping below ₹500, free from ₹500; ships within 2 working days, arrives in 1-12 days (see utils/deliveryEstimate.js).
 // Spices are food, so returns are not accepted (damaged or wrong items are replaced).
 const FREE_SHIPPING_FROM = 500;
 const SHIPPING_CHARGE = 50;
@@ -26,7 +26,7 @@ const shippingDetails = (price) => ({
   deliveryTime: {
     '@type': 'ShippingDeliveryTime',
     handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' },
-    transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 10, unitCode: 'DAY' }
+    transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 12, unitCode: 'DAY' }
   }
 });
 const RETURN_POLICY = {

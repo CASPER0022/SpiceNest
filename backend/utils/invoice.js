@@ -38,7 +38,7 @@ const HSN_RULES = [
   [/cocoa|cacao/i, '1801']
 ];
 const SHIPPING_SAC = '9965';
-const hsnFor = (name) => (HSN_RULES.find(([pattern]) => pattern.test(name || '')) || [])[1] || '';
+export const hsnFor = (name) => (HSN_RULES.find(([pattern]) => pattern.test(name || '')) || [])[1] || '';
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const money = (n) => `${n < 0 ? '-' : ''}₹${Math.abs(Number(n)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

@@ -30,8 +30,8 @@ export default function ShippingPolicy() {
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-emerald-800">Dispatch and delivery times</h2>
           <ul className="list-disc pl-5 space-y-2">
-            <li><strong>Dispatch:</strong> within 1–2 working days of your order (Monday to Saturday).</li>
-            <li><strong>Delivery:</strong> 1–10 days after dispatch, depending on your location. Orders within Kerala usually arrive sooner; remote areas may take the full 10 days.</li>
+            <li><strong>Dispatch:</strong> packed and dispatched within 2 working days of your order (Monday to Saturday).</li>
+            <li><strong>Delivery:</strong> usually, after dispatch: 1–4 days within Kerala; 3–5 days to Tamil Nadu, Puducherry and Karnataka; 4–7 days to Andhra Pradesh, Telangana, Maharashtra and Goa; 5–8 days to the rest of India; and 7–12 days to the North-East, Sikkim, Jammu, Kashmir and Ladakh, Andaman and Nicobar, and Lakshadweep. The checkout shows the estimated delivery dates for your PIN code.</li>
           </ul>
           <p>Delivery times are estimates from our courier partners and can be longer during holidays, heavy rain or other events outside our control.</p>
         </section>
