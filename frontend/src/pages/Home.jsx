@@ -39,6 +39,7 @@ export default function Home() {
   const nextSlideIndex = (currentImageIndex + 1) % IMAGES.length;
   const [scrollY, setScrollY] = useState(0);
   const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mobileExpanded, setMobileExpanded] = useState(false);
 
@@ -46,7 +47,7 @@ export default function Home() {
     {
       title: "Premium Whole Spices",
       subtitle: "Handpicked & Sun-dried",
-      price: "₹ 250 / 100g",
+      categories: ['Whole Spices'],
       img: "/images/homepage/premium_whole_spices.jpg",
       shopUrl: "/shop",
       exploreUrl: "/shop",
@@ -55,7 +56,7 @@ export default function Home() {
     {
       title: "Spice Powders",
       subtitle: "Freshly Ground",
-      price: "₹ 150 / 100g",
+      categories: ['Powders'],
       img: "/images/chilli powder/chilli powder.jpg",
       shopUrl: "/shop",
       exploreUrl: "/shop",
@@ -64,13 +65,23 @@ export default function Home() {
     {
       title: "Others",
       subtitle: "Beverages & More",
-      price: "₹ 250 / 100g",
+      categories: ['Beverages', 'Sweeteners'],
       img: "/images/homepage/others.jpg",
       shopUrl: "/shop",
       exploreUrl: "/shop",
       shopText: "Shop Others",
     }
   ];
+
+  // "Starting at" on each collection card: the lowest 100g price among the products on sale in its
+  // categories, from the live product list (so it follows price changes). Empty until the list has
+  // loaded, and when a collection has nothing on sale, so no made-up price is ever shown.
+  const startingPrice = (item) => {
+    const prices = allProducts
+      .filter((product) => item.categories.includes(product.category) && Number(product.price) > 0)
+      .map((product) => Number(product.price));
+    return prices.length > 0 ? `₹${Math.min(...prices).toLocaleString('en-IN')} / 100g` : '';
+  };
 
   // Infinite seamless carousel state for mobile/tablet collections
   const [carouselItems, setCarouselItems] = useState([0, 1, 2]);
@@ -127,6 +138,7 @@ export default function Home() {
       })
       .then((data) => {
         setFeaturedProducts(data.slice(0, 8));
+        setAllProducts(data);
         setLoading(false);
       })
       .catch((err) => {
@@ -336,8 +348,12 @@ export default function Home() {
                       </div>
 
                       <div className="relative z-10 mb-1">
-                        <p className="text-[10px] sm:text-xs text-gray-300 font-bold mb-0.5">Starting at</p>
-                        <p className="text-white text-sm sm:text-base font-black mb-2.5">{item.price}</p>
+                        {startingPrice(item) && (
+                          <>
+                            <p className="text-[10px] sm:text-xs text-gray-300 font-bold mb-0.5">Starting at</p>
+                            <p className="text-white text-sm sm:text-base font-black mb-2.5">{startingPrice(item)}</p>
+                          </>
+                        )}
                         <Link
                           to={item.shopUrl}
                           className="bg-white hover:bg-gray-100 text-gray-900 font-extrabold py-1.5 px-4 sm:py-2 sm:px-6 rounded-full transition-all text-[10px] sm:text-xs shadow-md inline-block"
@@ -388,8 +404,12 @@ export default function Home() {
                   </div>
 
                   <div className="mb-2">
-                    <p className="text-gray-300 text-xs font-bold mb-0.5">Prices starting at</p>
-                    <p className="text-white text-lg md:text-xl font-bold mb-4">{item.price}</p>
+                    {startingPrice(item) && (
+                      <>
+                        <p className="text-gray-300 text-xs font-bold mb-0.5">Prices starting at</p>
+                        <p className="text-white text-lg md:text-xl font-bold mb-4">{startingPrice(item)}</p>
+                      </>
+                    )}
 
                     <div className="flex flex-col sm:flex-row justify-center gap-2">
                       <Link
