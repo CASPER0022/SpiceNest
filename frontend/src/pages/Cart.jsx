@@ -85,7 +85,7 @@ function forgetAddressDraft(user) {
 
 export default function Cart() {
   usePageMeta('Cart', undefined, { noindex: true });
-  const { cartItems, updateQuantity, removeFromCart, cartTotal, clearCart } = useCart();
+  const { cartItems, updateQuantity, canAddMore, stockProblem, removeFromCart, cartTotal, clearCart } = useCart();
   const { user, updateAddress } = useAuth();
   const navigate = useNavigate();
   
@@ -403,12 +403,13 @@ export default function Cart() {
                     <div className="flex-1 min-w-0">
                       <h3 className="text-base sm:text-lg font-bold text-gray-900 leading-snug">{item.name} <span className="text-sm text-gray-500 font-normal">({item.weight || '100g'})</span></h3>
                       <p className="text-emerald-600 font-bold">{rupees(item.price)}</p>
+                      {stockProblem(item) && <p className="text-sm font-semibold text-red-600 mt-1" role="alert">{stockProblem(item)}</p>}
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="flex items-center border rounded-lg overflow-hidden">
                         <button onClick={() => updateQuantity(itemId, item.quantity - 1)} aria-label={`Decrease ${item.name} quantity`} className="p-1.5 sm:p-2 bg-gray-50 hover:bg-gray-100 text-gray-600 transition-colors"><Minus size={16} /></button>
                         <span className="px-3 sm:px-4 font-bold text-gray-900">{item.quantity}</span>
-                        <button onClick={() => updateQuantity(itemId, item.quantity + 1)} aria-label={`Increase ${item.name} quantity`} className="p-1.5 sm:p-2 bg-gray-50 hover:bg-gray-100 text-gray-600 transition-colors"><Plus size={16} /></button>
+                        <button onClick={() => updateQuantity(itemId, item.quantity + 1)} disabled={!canAddMore(item)} aria-label={canAddMore(item) ? `Increase ${item.name} quantity` : `No more ${item.name} in stock`} title={canAddMore(item) ? undefined : 'No more in stock'} className="p-1.5 sm:p-2 bg-gray-50 hover:bg-gray-100 text-gray-600 transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-gray-50"><Plus size={16} /></button>
                       </div>
                       <button onClick={() => removeFromCart(itemId)} aria-label={`Remove ${item.name}`} className="text-red-500 hover:text-red-600 p-1.5 sm:p-2 transition-colors bg-red-50 rounded-lg">
                         <Trash2 size={18} />

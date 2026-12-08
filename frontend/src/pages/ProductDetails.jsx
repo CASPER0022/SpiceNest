@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus, Info, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useViewed } from '../context/ViewedContext';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +20,7 @@ import { relatedProducts } from '../utils/relatedProducts';
 // The story renderer brings the markdown library, so it loads on its own after the page
 const ProductStory = lazy(() => import('../components/ProductStory'));
 import { rupees } from '../utils/money';
+import { stockAmountText } from '../utils/stockAmount';
 
 const WEIGHT_OPTIONS = [
   { label: '100g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
@@ -271,6 +272,11 @@ export default function ProductDetails() {
     }
   }, [selectedWeight, product]);
 
+  // Packs of the chosen size the stock allows (no limit while the stock isn't known)
+  const maxQuantity = product && product.stock !== undefined && selectedWeight
+    ? Math.floor((product.stock + 1e-9) / selectedWeight.kg)
+    : Infinity;
+
   const originalPrice = useMemo(() => {
     if (!product) return 0;
     return product.price * selectedWeight.multiplier;
@@ -299,23 +305,9 @@ export default function ProductDetails() {
   }, [showBuyBar]);
 
   const handleAddToCart = () => {
-    // Add multiple times based on quantity, or adjust addToCart to accept quantity.
-    // Since addToCart currently increments by 1, we can call it `quantity` times,
-    // OR we can update CartContext. Wait, CartContext adds 1 by default. Let's add multiple if needed.
-    // Actually, I can just call it once and then update quantity if needed, but the simplest way is a loop or update context.
-    // Wait, addToCart in CartContext uses `{ ...product, cartItemId, weight, price: priceToUse, quantity: 1 }`
-    // I can just add it once and then `updateQuantity` if quantity > 1.
-    
-    addToCart(product, selectedWeight.label, currentPrice);
-    
-    // Quick hack for multiple quantities since addToCart only adds 1
-    if (quantity > 1) {
-      // Need to find a way to update it. Since addToCart runs asynchronously with setState, 
-      // it's tricky. Let's just add it 1 by 1.
-      for(let i = 1; i < quantity; i++) {
-         addToCart(product, selectedWeight.label, currentPrice);
-      }
-    }
+    // Never more than the stock left, counting what is already in the cart (it explains if not all fit)
+    const added = addToCart(product, selectedWeight.label, currentPrice, quantity);
+    if (added < quantity) return;
 
     toast.success(`${quantity}x ${product.name} (${selectedWeight.label}) added to cart!`, {
       icon: <ProductToastIcon product={product} />,
@@ -645,26 +637,26 @@ export default function ProductDetails() {
                   {quantity}
                 </div>
                 <button 
-                  onClick={() => {
-                    const nextQty = quantity + 1;
-                    if (product.stock !== undefined && nextQty * selectedWeight.kg > product.stock) {
-                      toast.error(`Cannot add more. Only ${product.stock.toFixed(2)} kg available in stock.`, {
-                        style: {
-                          borderRadius: '10px',
-                          background: '#333',
-                          color: '#fff',
-                        }
-                      });
-                      return;
-                    }
-                    setQuantity(nextQty);
-                  }}
-                  className="p-3 px-4 text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors border-l border-gray-100"
+                  onClick={() => setQuantity(Math.min(quantity + 1, maxQuantity))}
+                  disabled={quantity >= maxQuantity}
+                  aria-label={quantity >= maxQuantity ? 'No more in stock' : 'Add one more'}
+                  aria-describedby={quantity >= maxQuantity ? 'stock-limit-note' : undefined}
+                  className="p-3 px-4 text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors border-l border-gray-100 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-gray-500"
                 >
                   <Plus size={18} strokeWidth={2.5} />
                 </button>
               </div>
             </div>
+            {/* Shown once the stock is used up, instead of a pop-up when + is pressed */}
+            {quantity >= maxQuantity && maxQuantity >= 1 && (
+              <p id="stock-limit-note" className="mt-3 flex items-start gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5" role="status">
+                <Info size={16} className="shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+                <span>
+                  Only <strong>{stockAmountText(product.stock)}</strong> of {product.name} is left
+                  {maxQuantity === 1 ? `, so 1 pack of ${selectedWeight.label} is the most you can order.` : `, so ${maxQuantity} packs of ${selectedWeight.label} is the most you can order.`}
+                </span>
+              </p>
+            )}
           </div>
 
           {/* Action Buttons (the phone buy bar shows while these are off screen) */}

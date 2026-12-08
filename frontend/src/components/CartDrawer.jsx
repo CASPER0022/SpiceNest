@@ -6,7 +6,7 @@ import { useCart } from '../context/CartContext';
 import { rupees } from '../utils/money';
 
 export default function CartDrawer() {
-  const { cartItems, updateQuantity, removeFromCart, cartTotal, isCartOpen, setIsCartOpen, clearCart } = useCart();
+  const { cartItems, updateQuantity, canAddMore, stockProblem, removeFromCart, cartTotal, isCartOpen, setIsCartOpen, clearCart } = useCart();
   const navigate = useNavigate();
 
   // The phone's Back button closes the drawer, like the close button. Opening the drawer adds a
@@ -33,6 +33,16 @@ export default function CartDrawer() {
     setIsCartOpen(false);
     // Replace the drawer's history entry, so Back from checkout returns to the page before it
     navigate('/cart', { replace: Boolean(window.history.state?.cartDrawer) });
+  };
+
+  // "Add more products" / "Continue Shopping": to the shop (already there: just closes, keeping the place)
+  const goToShop = () => {
+    if (window.location.pathname === '/shop') {
+      closeDrawer();
+      return;
+    }
+    setIsCartOpen(false);
+    navigate('/shop', { replace: Boolean(window.history.state?.cartDrawer) });
   };
 
   const amountAwayFromFreeDelivery = Math.max(0, 500 - cartTotal);
@@ -88,7 +98,7 @@ export default function CartDrawer() {
               <ShoppingCart size={48} className="mb-4 text-gray-300" />
               <p className="font-medium text-lg">Your cart is empty.</p>
               <button 
-                onClick={closeDrawer}
+                onClick={goToShop}
                 className="mt-4 text-emerald-600 font-bold hover:underline"
               >
                 Continue Shopping
@@ -112,7 +122,7 @@ export default function CartDrawer() {
                         <div className="flex items-center border border-gray-200 rounded-md bg-white">
                           <button onClick={() => updateQuantity(itemId, item.quantity - 1)} className="p-1 hover:bg-gray-100 text-gray-600"><Minus size={14} /></button>
                           <span className="w-8 text-center text-sm font-bold text-gray-900">{item.quantity}</span>
-                          <button onClick={() => updateQuantity(itemId, item.quantity + 1)} className="p-1 hover:bg-gray-100 text-gray-600"><Plus size={14} /></button>
+                          <button onClick={() => updateQuantity(itemId, item.quantity + 1)} disabled={!canAddMore(item)} aria-label={canAddMore(item) ? `Add one more ${item.name}` : `No more ${item.name} in stock`} title={canAddMore(item) ? undefined : 'No more in stock'} className="p-1 hover:bg-gray-100 text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"><Plus size={14} /></button>
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="font-bold text-gray-900">{rupees(item.price)}</span>
@@ -121,6 +131,7 @@ export default function CartDrawer() {
                           </button>
                         </div>
                       </div>
+                      {stockProblem(item) && <p className="text-xs font-semibold text-red-600 mt-1.5" role="alert">{stockProblem(item)}</p>}
                     </div>
                   </li>
                 )})}
@@ -141,7 +152,7 @@ export default function CartDrawer() {
             </p>
             
             <button 
-              onClick={closeDrawer}
+              onClick={goToShop}
               className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3.5 px-4 rounded-xl flex justify-center items-center mb-3 transition-colors shadow-sm"
             >
               Add more products

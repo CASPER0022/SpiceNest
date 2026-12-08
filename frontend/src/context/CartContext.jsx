@@ -1,6 +1,13 @@
 import { createContext, useContext, useState, useMemo, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { useAuth } from './AuthContext';
 import { trackAddToCart } from '../utils/analytics';
+import { stockAmountText as kgText } from '../utils/stockAmount';
+
+// Pack sizes in kg; keep in sync with WEIGHT_OPTIONS in components/ProductCard.jsx
+const PACK_KG = { '100g': 0.1, '250g': 0.25, '500g': 0.5, '1kg': 1.0 };
+const packKg = (weight) => PACK_KG[String(weight || '100g').toLowerCase()] || 0.1;
+const productIdOf = (item) => Number(item.id ?? String(item.cartItemId || '').split('-')[0]);
 
 const CartContext = createContext();
 
@@ -10,6 +17,62 @@ export function CartProvider({ children }) {
   const { user, loading: authLoading } = useAuth();
   const [cartItems, setCartItems] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  // Stock (kg) of each product, fresh from the server: cart items keep the stock of when they were
+  // added (or none, for a logged-in cart), so the limit below is checked against this
+  const [stockById, setStockById] = useState({});
+
+  // Refreshed when the cart loads and each time the cart opens
+  useEffect(() => {
+    if (cartItems.length === 0 && !isCartOpen) return;
+    let cancelled = false;
+    fetch(`${API_URL}/api/products`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((products) => {
+        if (cancelled || !Array.isArray(products)) return;
+        setStockById(Object.fromEntries(products.map((p) => [p.id, Number(p.stock)])));
+      })
+      .catch(() => { /* offline: the server still checks stock at checkout */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on opening, and on the first items
+  }, [isCartOpen, cartItems.length > 0]);
+
+  // kg of a product in stock (null when not known), and kg of it already in the cart (all pack sizes)
+  const stockOf = (productId, fallback) => {
+    const stock = stockById[productId] ?? fallback;
+    return Number.isFinite(Number(stock)) && stock !== null && stock !== undefined ? Number(stock) : null;
+  };
+  const kgInCart = (productId, items = cartItems) =>
+    items.filter((item) => productIdOf(item) === productId).reduce((sum, item) => sum + packKg(item.weight) * item.quantity, 0);
+
+  // How many more packs of this size fit in the stock left (Infinity when the stock isn't known)
+  const packsLeft = (productId, weight, fallbackStock) => {
+    const stock = stockOf(productId, fallbackStock);
+    if (stock === null) return Infinity;
+    return Math.max(0, Math.floor((stock - kgInCart(productId) + 1e-9) / packKg(weight)));
+  };
+  const canAddMore = (item) => packsLeft(productIdOf(item), item.weight, item.stock) > 0;
+
+  // A cart line asking for more than is in stock (e.g. added before the stock went down): what to do,
+  // or '' when it is fine. Checkout would be refused by the server for it.
+  const stockProblem = (item) => {
+    const productId = productIdOf(item);
+    const stock = stockOf(productId, item.stock);
+    if (stock === null || kgInCart(productId) <= stock + 1e-9) return '';
+    if (stock < packKg(item.weight) - 1e-9 && kgInCart(productId) === packKg(item.weight) * item.quantity) {
+      return stock > 0 ? `Only ${kgText(stock)} left, less than this pack. Please remove it or choose a smaller pack.` : 'Out of stock. Please remove it.';
+    }
+    const otherKg = kgInCart(productId) - packKg(item.weight) * item.quantity;
+    const fits = Math.max(0, Math.floor((stock - otherKg + 1e-9) / packKg(item.weight)));
+    return fits > 0 ? `Only ${kgText(stock)} in stock. Please reduce to ${fits}.` : `Only ${kgText(stock)} in stock. Please remove this.`;
+  };
+
+  const tellStockLimit = (name, productId, fallbackStock) => {
+    const stock = stockOf(productId, fallbackStock) ?? 0;
+    toast.error(stock > 0 ? `Only ${kgText(stock)} of ${name} is left, and it is all in your cart already.` : `${name} is out of stock.`, {
+      id: `stock-${productId}`,
+      style: { borderRadius: '10px', background: '#333', color: '#fff' }
+    });
+  };
 
   // Load/sync cart on authentication state change (login, logout, or initial load)
   useEffect(() => {
@@ -85,22 +148,36 @@ export function CartProvider({ children }) {
     }
   }, [cartItems, user, authLoading]);
 
-  const addToCart = (product, weight = '100g', customPrice = null) => {
+  // Adds `count` packs; never more than the stock left (what's already in the cart counts too).
+  // Returns how many were added.
+  const addToCart = (product, weight = '100g', customPrice = null, count = 1) => {
     const priceToUse = customPrice !== null ? customPrice : product.price;
     const cartItemId = `${product.id}-${weight}`;
-    
+    const adding = Math.min(count, packsLeft(product.id, weight, product.stock));
+    if (adding < 1) {
+      tellStockLimit(product.name, product.id, product.stock);
+      setIsCartOpen(true);
+      return 0;
+    }
+    if (adding < count) {
+      toast(`Only ${adding} more ${weight} pack${adding === 1 ? '' : 's'} of ${product.name} ${adding === 1 ? 'is' : 'are'} in stock, so ${adding} ${adding === 1 ? 'was' : 'were'} added.`, {
+        id: `stock-${product.id}`,
+        style: { borderRadius: '10px', background: '#333', color: '#fff' }
+      });
+    }
+
     // Find what the target quantity will be
     const existingItem = cartItems.find((item) => item.cartItemId === cartItemId || (!item.cartItemId && item.id === product.id));
-    const newQuantity = existingItem ? existingItem.quantity + 1 : 1;
+    const newQuantity = existingItem ? existingItem.quantity + adding : adding;
 
     setCartItems((prev) => {
       const existing = prev.find((item) => item.cartItemId === cartItemId || (!item.cartItemId && item.id === product.id));
       if (existing) {
         return prev.map((item) =>
-          (item.cartItemId === cartItemId || item.id === product.id) ? { ...item, quantity: item.quantity + 1 } : item
+          (item.cartItemId === cartItemId || item.id === product.id) ? { ...item, quantity: item.quantity + adding } : item
         );
       }
-      return [...prev, { ...product, cartItemId, weight, price: priceToUse, quantity: 1 }];
+      return [...prev, { ...product, cartItemId, weight, price: priceToUse, quantity: adding }];
     });
 
     setIsCartOpen(true); // Open drawer when item added
@@ -122,6 +199,7 @@ export function CartProvider({ children }) {
         })
       }).catch(err => console.error('Error adding to database cart:', err));
     }
+    return adding;
   };
 
   const removeFromCart = (cartItemId) => {
@@ -143,6 +221,11 @@ export function CartProvider({ children }) {
   const updateQuantity = (cartItemId, quantity) => {
     if (quantity < 1) {
       removeFromCart(cartItemId);
+      return;
+    }
+    const current = cartItems.find((item) => item.cartItemId === cartItemId || item.id === cartItemId);
+    if (current && quantity > current.quantity && packsLeft(productIdOf(current), current.weight, current.stock) < quantity - current.quantity) {
+      tellStockLimit(current.name, productIdOf(current), current.stock);
       return;
     }
 
@@ -208,6 +291,8 @@ export function CartProvider({ children }) {
         addToCart,
         removeFromCart,
         updateQuantity,
+        canAddMore,
+        stockProblem,
         clearCart,
         cartTotal,
         cartCount,
