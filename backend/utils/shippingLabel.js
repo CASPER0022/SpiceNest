@@ -1,9 +1,7 @@
 // ==========================================
 // SHIPPING LABEL for India Post (PDF, 4 x 6 inch; also prints on A4 with "fit to page")
 // Laid out the way India Post handles parcels:
-//   - a clear box at the top for the Speed Post / Registered Parcel barcode sticker and postage,
-//     so the counter's sticker never covers the address
-//   - delivery address in the middle with the PIN code in 6 boxes (sorting is done by PIN)
+//   - delivery address filling the top of the label, with the PIN code in 6 boxes (sorting is done by PIN)
 //   - sender block "If undelivered, return to" (plain address, PIN included)
 //   - our order ID barcode kept small and labelled, away from India Post's sticker
 // ==========================================
@@ -66,34 +64,57 @@ function drawLabel(doc, order, barcode) {
   // Outer border (cut line)
   doc.rect(left - 6, 8, width + 12, LABEL_SIZE[1] - 16).lineWidth(1.5).stroke();
 
-  // ---- Reserved space for India Post's article barcode sticker and postage
-  doc.save().dash(3, { space: 3 }).rect(left, 16, width, 62).lineWidth(0.8).stroke().restore();
-  doc.font('regular').fontSize(7).fillColor('#555')
-    .text('Space for India Post barcode sticker / postage', left, 18, { width, align: 'center' });
-  doc.fillColor('#000');
+  // ---- FROM (return address) with our order reference: kept at the bottom of the label
+  const fromTop = LABEL_SIZE[1] - 96;
 
-  // ---- TO
-  let y = 88;
-  doc.font('bold').fontSize(10).text('TO,', left, y);
-  y += 14;
-  doc.font('bold').fontSize(14).text(to.fullName || 'Customer', left, y, { width });
-  doc.font('regular').fontSize(10.5);
+  // ---- TO: as large as fits above the FROM block (big print is easier to
+  // read at sorting), centred there. Long addresses step down in size until they fit.
+  const toTop = 24;
+  const toBottom = fromTop - 14;
   const toLines = [
     [to.houseNo, to.area].filter(Boolean).join(', '),
-    // Customers often type the landmark as "Near ..." already
-    to.landmark ? (/^near\b/i.test(to.landmark.trim()) ? to.landmark.trim() : `Near ${to.landmark.trim()}`) : '',
+    // Customers often say where already ("Near ...", "Behind ...", "Opp. ..."); otherwise "Near ..."
+    to.landmark ? (/^(near|behind|opp(osite)?|beside|next to|in front of|close to|after|before)\b/i.test(to.landmark.trim()) ? to.landmark.trim() : `Near ${to.landmark.trim()}`) : '',
     [to.city, to.state].filter(Boolean).join(', ')
   ].filter(Boolean);
-  for (const text of toLines) doc.text(text, left, doc.y + 1, { width });
-  if (to.mobileNumber) doc.font('bold').fontSize(11).text(`Mob: ${to.mobileNumber}`, left, doc.y + 2, { width });
-  y = doc.y + 6;
-  doc.font('bold').fontSize(10).text('PIN', left, y + 9);
-  y = pinBoxes(to.pincode, left + 28, y, 28) + 8;
+  const name = to.fullName || 'Customer';
+  const mobile = to.mobileNumber ? `Mob: ${to.mobileNumber}` : '';
+  const sizesFor = (scale) => ({ label: 11, name: 19 * scale, address: 13.5 * scale, mobile: 14 * scale, pin: Math.min(36, 34 * scale) });
+  const heightOf = (sz) => {
+    let h = sz.label + 5;
+    h += doc.font('bold').fontSize(sz.name).heightOfString(name, { width }) + 3;
+    doc.font('regular').fontSize(sz.address);
+    for (const text of toLines) h += doc.heightOfString(text, { width }) + 2;
+    if (mobile) h += doc.font('bold').fontSize(sz.mobile).heightOfString(mobile, { width }) + 4;
+    return h + 10 + sz.pin;
+  };
+  let sz = sizesFor(1);
+  // Short addresses print larger still, so the label has no big empty patch
+  for (const scale of [1.45, 1.35, 1.25, 1.15, 1.05, 1, 0.92, 0.84, 0.76, 0.68, 0.6]) {
+    sz = sizesFor(scale);
+    if (heightOf(sz) <= toBottom - toTop) break;
+  }
+  let y = toTop + Math.max(0, (toBottom - toTop - heightOf(sz)) / 2);
+  doc.font('bold').fontSize(sz.label).text('TO,', left, y);
+  y += sz.label + 5;
+  doc.font('bold').fontSize(sz.name).text(name, left, y, { width });
+  y = doc.y + 3;
+  doc.font('regular').fontSize(sz.address);
+  for (const text of toLines) {
+    doc.text(text, left, y, { width });
+    y = doc.y + 2;
+  }
+  if (mobile) {
+    doc.font('bold').fontSize(sz.mobile).text(mobile, left, y + 2, { width });
+    y = doc.y + 2;
+  }
+  y += 10;
+  doc.font('bold').fontSize(12).text('PIN', left, y + sz.pin / 2 - 6);
+  pinBoxes(to.pincode, left + 32, y, sz.pin);
   // What is in the parcel is deliberately not printed (customer privacy)
-  line(y, 1.5);
+  line(fromTop - 6, 1.5);
 
-  // ---- FROM (return address) with our order reference
-  y += 6;
+  y = fromTop;
   const fromWidth = width - 92;
   doc.font('bold').fontSize(8).text('FROM (If undelivered, please return to):', left, y, { width });
   y += 12;
