@@ -16,9 +16,15 @@ export default function Footer() {
           {/* Column 1: Brand Sidebar */}
           <div className="space-y-6">
             <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 rounded-full border-2 border-emerald-500 flex items-center justify-center p-1">
-                <div className="w-full h-full rounded-full bg-emerald-500/20 flex items-center justify-center font-black text-xs text-emerald-500">IO</div>
-              </div>
+              {/* Our logo, on a light circle so it shows on the dark footer */}
+              <img
+                src="/images/logo-mark.webp"
+                alt="Idukki Origins logo"
+                width="56"
+                height="56"
+                loading="lazy"
+                className="w-14 h-14 shrink-0 rounded-full bg-white object-cover ring-2 ring-emerald-500/60"
+              />
               <div>
                 <h2 className="text-xl font-black tracking-widest uppercase leading-tight">Idukki Origins</h2>
                 <p className="text-[10px] text-gray-500 font-black tracking-widest uppercase">Premium Spices</p>

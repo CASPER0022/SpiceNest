@@ -50,7 +50,7 @@ export default function Navbar() {
           <div className="flex-shrink-0 flex items-center">
             {/* Logo styling matching Ather's tracking */}
             <Link to="/" className={`flex items-center gap-2 -ml-1 md:-ml-3 text-xl md:text-2xl font-black tracking-widest uppercase transition-colors ${logoClass}`}>
-              <img src="/images/logo (2).jpg" alt="Logo" className="h-11 md:h-12 w-auto object-contain rounded-full" />
+              <img src="/images/logo-mark.webp" alt="Idukki Origins logo" width="48" height="48" className="h-11 w-11 md:h-12 md:w-12 object-contain rounded-full" />
               <span>Idukki Origins</span>
             </Link>
           </div>
