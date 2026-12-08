@@ -4,7 +4,7 @@ import { estimateDelivery, estimateFromTransitDays, deliveryRangeText, isValidPi
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-// Estimated delivery date for the customer's PIN code, in the cart under the pay button: Delhivery's
+// Estimated delivery date for the customer's PIN code, in the cart just above the pay button: Delhivery's
 // transit time plus our 2 working days of packing, or our own region estimate when Delhivery can't
 // say. Shows nothing until a complete PIN code has been entered (and while Delhivery is asked).
 export default function DeliveryNote({ className = '', pincode, city }) {
@@ -27,12 +27,15 @@ export default function DeliveryNote({ className = '', pincode, city }) {
   const estimate = answer.transitDays ? estimateFromTransitDays(answer.transitDays) : estimateDelivery(pin);
   if (!estimate) return null;
   return (
-    <p className={`flex items-start gap-2 text-sm text-gray-600 leading-snug ${className}`}>
-      <Truck size={18} className="shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />
-      <span>
-        <strong className="text-gray-900">Estimated delivery: {deliveryRangeText(estimate)}</strong>
-        {' '}to {String(city || '').trim() || 'PIN'} {pin}
+    <div className={`flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 ${className}`} aria-live="polite">
+      <span className="shrink-0 w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+        <Truck size={20} aria-hidden="true" />
       </span>
-    </p>
+      <div className="min-w-0 leading-tight">
+        <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700">Estimated delivery</p>
+        <p className="text-lg font-extrabold text-gray-900 mt-0.5">{deliveryRangeText(estimate)}</p>
+        <p className="text-xs text-gray-600 mt-0.5">to {String(city || '').trim() || 'PIN'} {pin}</p>
+      </div>
+    </div>
   );
 }

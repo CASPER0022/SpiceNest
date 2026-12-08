@@ -696,6 +696,8 @@ export default function Cart() {
               )}
             </Collapse>
 
+            <DeliveryNote className="mb-4" pincode={address.pincode} city={address.city} />
+
             <button 
               id="pay-button"
               onClick={handleCheckout} 
@@ -709,7 +711,6 @@ export default function Cart() {
                 </>
               )}
             </button>
-            <DeliveryNote className="mt-4 text-xs sm:text-sm" pincode={address.pincode} city={address.city} />
           </div>
         </div>
       </div>
