@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, Plus, Minus, ArrowRight, MapPin, Check, Edit2, Info } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
 import { matchIndianState } from '../utils/indianStates';
@@ -66,6 +66,23 @@ function savedAddressState(user) {
   return { fields: { houseNo: user.address }, editing: true };
 }
 
+// The address being typed at checkout is kept in this browser, so going back (to the shop, or out of
+// the payment window) and returning doesn't lose it. Guests: kept until changed, so it is there for
+// the next order too. Logged-in customers: only while editing; their saved address covers the rest.
+const EMPTY_ADDRESS = { fullName: '', mobileNumber: '', pincode: '', houseNo: '', area: '', landmark: '', city: '', state: '', email: '' };
+const addressDraftKey = (user) => `checkout_address_${user?.id ?? 'guest'}`;
+function loadAddressDraft(user) {
+  try {
+    const draft = JSON.parse(localStorage.getItem(addressDraftKey(user)));
+    return draft && typeof draft.fields === 'object' ? draft : null;
+  } catch {
+    return null;
+  }
+}
+function forgetAddressDraft(user) {
+  try { localStorage.removeItem(addressDraftKey(user)); } catch { /* storage blocked */ }
+}
+
 export default function Cart() {
   usePageMeta('Cart', undefined, { noindex: true });
   const { cartItems, updateQuantity, removeFromCart, cartTotal, clearCart } = useCart();
@@ -73,17 +90,7 @@ export default function Cart() {
   const navigate = useNavigate();
   
   const [isProcessing, setIsProcessing] = useState(false);
-  const [address, setAddress] = useState({
-    fullName: '',
-    mobileNumber: '',
-    pincode: '',
-    houseNo: '',
-    area: '',
-    landmark: '',
-    city: '',
-    state: '',
-    email: ''
-  });
+  const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
   const [showAddressProblems, setShowAddressProblems] = useState(false); // after a try with boxes still empty
@@ -157,9 +164,24 @@ export default function Cart() {
   if (addressSourceUser !== user) {
     setAddressSourceUser(user);
     const saved = savedAddressState(user);
-    setAddress(prev => ({ ...prev, ...saved.fields }));
-    setIsEditingAddress(saved.editing);
+    const draft = loadAddressDraft(user);
+    // Logging in part-way: what was typed as a guest fills the gaps of an incomplete saved address
+    const guestDraft = user && saved.editing ? loadAddressDraft(null) : null;
+    setAddress({ ...EMPTY_ADDRESS, ...guestDraft?.fields, ...saved.fields, ...draft?.fields });
+    setIsEditingAddress(draft ? Boolean(draft.editing) : saved.editing);
   }
+
+  // Keeps the typed address (see loadAddressDraft)
+  useEffect(() => {
+    if (addressSourceUser !== user) return;
+    if (user && !isEditingAddress) {
+      forgetAddressDraft(user);
+      return;
+    }
+    try {
+      localStorage.setItem(addressDraftKey(user), JSON.stringify({ fields: address, editing: isEditingAddress }));
+    } catch { /* storage full or blocked: nothing kept */ }
+  }, [address, isEditingAddress, user, addressSourceUser]);
 
   // Marks the boxes that still need something and moves to the first; false when there are any
   const checkAddress = () => {
@@ -200,6 +222,7 @@ export default function Cart() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       
+      forgetAddressDraft(user); // saved to the account now (and the form mustn't reopen from it)
       updateAddress(addressString); // Update the React context and localStorage
       setIsEditingAddress(false);
       return true;
