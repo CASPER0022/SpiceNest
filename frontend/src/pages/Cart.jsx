@@ -3,6 +3,7 @@ import { Trash2, Plus, Minus, ArrowRight, MapPin, Check, Edit2, Info } from 'luc
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import toast from 'react-hot-toast';
 import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
 import { matchIndianState } from '../utils/indianStates';
@@ -111,7 +112,7 @@ export default function Cart() {
   const totalWithoutCoupon = Math.round(cartTotal + (cartTotal < 500 ? 50 : 0));
   // Scrolls just enough to show the pay button clear of the fixed bar at the top and, at the bottom,
   // of the phone menu and the WhatsApp button; if the whole order summary fits, it is all shown
-  const showPayButton = () => {
+  const showPayButton = (smooth = true) => {
     const button = document.getElementById('pay-button');
     const summary = document.getElementById('order-summary');
     if (!button || !summary) return;
@@ -128,7 +129,41 @@ export default function Cart() {
     } else {
       delta = buttonBox.bottom - (window.innerHeight - bottom); // the button just above the floating buttons, summary above it
     }
-    if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'smooth' });
+    // To a fixed position (not "by" an amount), so a second call can't add to a scroll still running
+    if (Math.abs(delta) > 1) window.scrollTo({ top: window.scrollY + delta, behavior: smooth ? 'smooth' : 'auto' });
+    // Safety net: if the page moved on meanwhile (content still settling) and the pay button isn't on
+    // screen after the smooth scroll, go straight there
+    if (smooth) {
+      setTimeout(() => {
+        const box = document.getElementById('pay-button')?.getBoundingClientRect();
+        if (box && (box.top < top || box.bottom > window.innerHeight)) showPayButton(false);
+      }, 700);
+    }
+  };
+
+  // Closes the address form and, before the browser draws anything, moves the page to the summary.
+  // (The page gets much shorter when the form closes; left to itself the browser would show the
+  // footer for a moment.)
+  const closeAddressForm = () => {
+    flushSync(() => setIsEditingAddress(false));
+    showPayButton(false);
+  };
+
+  // While notes above the pay button fold away, scrolls up as much as they shrink, frame by frame, so
+  // the button (and everything below it) stays still. Without this the page, getting shorter near
+  // its end, would slide the footer into view. Then shows the button, as showPayButton does.
+  const holdPayButtonWhileFolding = (ms) => {
+    const button = document.getElementById('pay-button');
+    if (!button) return;
+    const startTop = button.getBoundingClientRect().top;
+    const end = performance.now() + ms;
+    const hold = () => {
+      const moved = button.getBoundingClientRect().top - startTop;
+      if (Math.abs(moved) > 0.5) window.scrollTo({ top: window.scrollY + moved, behavior: 'auto' });
+      if (performance.now() < end) requestAnimationFrame(hold);
+      else showPayButton();
+    };
+    requestAnimationFrame(hold);
   };
 
   const removeCoupon = () => {
@@ -138,9 +173,7 @@ export default function Cart() {
     setCouponProblem((problem) => problem && { ...problem, removed: true });
     if (hadProblem) {
       toast.success(`Coupon removed. Your total is now ${rupees(totalWithoutCoupon)}.`, { duration: 4000 });
-      // Once the note has folded away (the page is shorter now), show the pay button with as much of
-      // the order summary above it as fits, instead of the footer
-      setTimeout(showPayButton, 320);
+      holdPayButtonWhileFolding(350); // the notes fold away in 300 ms
     }
   };
 
@@ -224,7 +257,7 @@ export default function Cart() {
       
       forgetAddressDraft(user); // saved to the account now (and the form mustn't reopen from it)
       updateAddress(addressString); // Update the React context and localStorage
-      setIsEditingAddress(false);
+      closeAddressForm();
       return true;
     } catch (error) {
       toast.error('Failed to save address: ' + error.message, {
@@ -551,12 +584,9 @@ export default function Cart() {
                   
                   <button 
                     onClick={async () => {
-                      // The form closes into a short address card; without scrolling, the page would
-                      // stay where the tall form's button was and show the footer
-                      const done = user ? await handleSaveAddress() : checkAddress();
-                      if (!done) return;
-                      setIsEditingAddress(false);
-                      setTimeout(showPayButton, 50);
+                      // Closing the form also moves the page to the summary (see closeAddressForm)
+                      if (user) await handleSaveAddress(); // closes the form itself once saved
+                      else if (checkAddress()) closeAddressForm();
                     }}
                     disabled={isSavingAddress}
                     className="w-full !mt-6 bg-emerald-600 text-white font-bold py-4 px-4 rounded-xl text-lg hover:bg-emerald-700 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
