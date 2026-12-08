@@ -4,7 +4,7 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import pkg from '@prisma/client';
 import prisma from '../db.js';
-import { sendOrderConfirmation, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing } from '../utils/emailService.js';
+import { sendOrderConfirmation, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing, sendOrderDelivered } from '../utils/emailService.js';
 import { plainPersonName } from '../utils/personName.js';
 import { CARRIERS, DEFAULT_CARRIER, carrierFor, trackingInfo } from '../utils/carriers.js';
 import { invalidateProducts } from '../utils/cache.js';
@@ -401,6 +401,31 @@ async function sendProcessingEmail(orderId, actor = null) {
 const startedProcessing = (result) => result && result.oldStatus === 'PAID' && result.order.status === 'Processing';
 function sendProcessingInBackground(orderId, actor) {
   sendProcessingEmail(orderId, actor).catch((e) => console.error('Packing email task failed:', e));
+}
+
+// "Your order has been delivered" email, sent automatically when an admin marks an order Delivered
+// (single or bulk). Runs in the background and records the result in the order history.
+async function sendDeliveredEmail(orderId, actor = null) {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+  if (!order) return;
+  const recipient = await orderRecipient(order);
+  if (!recipient) return;
+  const address = parseAddress(order.address);
+  // Guests' typed names are only used when they are a plain personal name
+  const name = order.userId ? (address.fullName || '') : plainPersonName(address.fullName);
+  const trackingUrl = order.trackingToken ? `${FRONTEND_URL}/track-order?id=${order.id}&token=${order.trackingToken}` : '';
+  // Reviews need an account that bought the product, so only account orders are asked for one
+  const sent = await sendOrderDelivered(recipient, name, order, { trackingUrl, canReview: Boolean(order.userId) });
+  await logOrderEvents([{
+    orderId,
+    type: 'email',
+    actor,
+    message: sent ? `"Your order has been delivered" email sent to ${recipient}.` : `"Your order has been delivered" email to ${recipient} could not be sent.`
+  }]);
+}
+const becameDelivered = (result) => result && result.oldStatus !== 'Delivered' && result.order.status === 'Delivered';
+function sendDeliveredInBackground(orderId, actor) {
+  sendDeliveredEmail(orderId, actor).catch((e) => console.error('Delivered email task failed:', e));
 }
 
 // First-order coupons (e.g. STARTER) are for customers who have never ordered before, guests
@@ -1309,8 +1334,10 @@ router.put('/admin/orders/:id/status', verifyToken, async (req, res) => {
     await logOrderEvents(statusChangeEvents(orderId, result, adminUser.email));
     const packingEmail = startedProcessing(result);
     if (packingEmail) sendProcessingInBackground(orderId, adminUser.email);
+    const deliveredEmail = becameDelivered(result);
+    if (deliveredEmail) sendDeliveredInBackground(orderId, adminUser.email);
 
-    res.json({ success: true, order: result.order, stockChange: result.stockChange, packingEmail });
+    res.json({ success: true, order: result.order, stockChange: result.stockChange, packingEmail, deliveredEmail });
   } catch (error) {
     console.error('Update order status error:', error);
     res.status(500).json({ error: 'Failed to update order status' });
@@ -1535,6 +1562,7 @@ router.put('/admin/bulk/orders/status', verifyToken, async (req, res) => {
       if (result?.stockChange) invalidateProducts(result.stockMoves.map((move) => move.productId));
       await logOrderEvents(statusChangeEvents(orderId, result, admin?.email || null));
       if (startedProcessing(result)) sendProcessingInBackground(orderId, admin?.email || null);
+      if (becameDelivered(result)) sendDeliveredInBackground(orderId, admin?.email || null);
     }
 
     res.json({ success: true, status, updatedIds, skippedIds: ids.filter((id) => !updatedIds.includes(id)) });

@@ -248,6 +248,32 @@ const shippedWhatsappMessage = (order, name) => {
   ].join('\n');
 };
 
+// WhatsApp message telling the customer their order has been delivered: thanks, a storage tip,
+// and (for account orders) where to review what they bought. Opens pre-filled in WhatsApp; the
+// admin can edit it before sending.
+const deliveredWhatsappMessage = (order, name) => {
+  const firstName = String(name || '').trim().split(/\s+/)[0];
+  const items = (order.items || []).map(item => `• ${item.productName || item.product?.name || 'Spice'} ${item.weight} × ${item.quantity}`).join('\n');
+  // Reviews need an account that bought the product
+  const slugs = [...new Set((order.items || []).map(item => item.product?.slug).filter(Boolean))];
+  const reviewLines = order.userId && slugs.length > 0
+    ? ['How did you like them? A short review on our website helps other families find farm-direct spices:', ...slugs.map(slug => `https://www.idukkiorigins.com/product/${slug}`)]
+    : ['How did you like them? Just reply here and tell us. Our farmers love hearing how their harvest is enjoyed.'];
+  return [
+    `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
+    '',
+    `Your order #${order.id} has been delivered. Thank you for buying straight from our farmers in Idukki.`,
+    '',
+    items,
+    '',
+    'To keep the aroma for months, store them in an airtight jar away from sunlight and use a dry spoon.',
+    '',
+    ...reviewLines,
+    '',
+    'If you have not received your parcel, please reply here right away.'
+  ].join('\n');
+};
+
 const formatAbandonedAddress = (a = {}) =>
   [a.houseNo, a.area, a.landmark, a.city, a.state, a.pincode].filter(Boolean).join(', ');
 
@@ -544,6 +570,9 @@ export default function Dashboard() {
       } else if (data.packingEmail) {
         toast.success(`Order #${orderId} moved to Processing. Packing email is on its way to the customer.`);
         setTimeout(() => setHistoryVersion(v => v + 1), 4000); // the email shows in the order history once sent
+      } else if (data.deliveredEmail) {
+        toast.success(`Order #${orderId} marked Delivered. "Delivered" email is on its way to the customer.`);
+        setTimeout(() => setHistoryVersion(v => v + 1), 4000);
       } else {
         toast.success(`Order #${orderId} updated to ${newStatus}`);
       }
@@ -1924,6 +1953,17 @@ export default function Dashboard() {
                                     className="text-[9px] font-black uppercase tracking-wider text-sky-800 bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-full hover:bg-sky-100"
                                   >
                                     Shipped
+                                  </a>
+                                )}
+                                {phoneDigits && selectedOrder.status === 'Delivered' && (
+                                  <a
+                                    href={`https://wa.me/91${phoneDigits}?text=${encodeURIComponent(deliveredWhatsappMessage(selectedOrder, customerName))}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Tell ${customerName} on WhatsApp that their order has been delivered`}
+                                    className="text-[9px] font-black uppercase tracking-wider text-violet-800 bg-violet-50 border border-violet-100 px-2 py-0.5 rounded-full hover:bg-violet-100"
+                                  >
+                                    Delivered
                                   </a>
                                 )}
                               </div>
@@ -3410,6 +3450,17 @@ export default function Dashboard() {
                                   className="text-[9px] font-black uppercase tracking-wider text-sky-800 bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-full hover:bg-sky-100"
                                 >
                                   Shipped
+                                </a>
+                              )}
+                              {phoneDigits && order.status === 'Delivered' && (
+                                <a
+                                  href={`https://wa.me/91${phoneDigits}?text=${encodeURIComponent(deliveredWhatsappMessage(order, customerName))}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Tell ${customerName} on WhatsApp that their order has been delivered`}
+                                  className="text-[9px] font-black uppercase tracking-wider text-violet-800 bg-violet-50 border border-violet-100 px-2 py-0.5 rounded-full hover:bg-violet-100"
+                                >
+                                  Delivered
                                 </a>
                               )}
                             </div>

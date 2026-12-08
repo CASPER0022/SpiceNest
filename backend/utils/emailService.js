@@ -792,3 +792,153 @@ export async function sendOrderProcessing(to, name, order, trackingUrl) {
     return false;
   }
 }
+
+// ---------- Order delivered email ----------
+/**
+ * HTML of the "your order has been delivered" email (also used for previews). Farm-direct look.
+ * Customers with an account are invited to review what they bought (reviews need an account and a
+ * purchase); guests are invited to reply instead.
+ * @param {object} order - Order with items (items.product for the product pages)
+ * @param {object} opts - { name, trackingUrl, canReview }
+ */
+export function orderDeliveredHtml(order, { name = '', trackingUrl = '', canReview = false } = {}) {
+  const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
+  const logo = absoluteImageUrl('/images/logo.jpg');
+  // One review link per product (an order can hold two pack sizes of the same spice)
+  const products = [];
+  for (const item of order.items) {
+    const slug = item.product?.slug;
+    if (slug && !products.some((p) => p.slug === slug)) products.push({ slug, name: item.productName || item.product?.name || 'Spice' });
+  }
+  const reviewLinks = products.map((p) => `
+              <a href="${escapeHtml(`${PUBLIC_SITE_URL}/product/${p.slug}`)}" style="display:inline-block;margin:4px 4px 0 0;border:1px solid ${BRAND.line};color:${BRAND.green};text-decoration:none;font-family:${SANS};font-weight:bold;font-size:13px;padding:7px 14px;border-radius:20px;">Review ${escapeHtml(p.name)}</a>`).join('');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Your Idukki Origins order #${escapeHtml(order.id)} has been delivered</title>
+</head>
+<body style="margin:0;padding:0;background:${BRAND.cream};">
+  <div style="display:none;max-height:0;overflow:hidden;">Your spices from Idukki have arrived. We hope you enjoy them.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.cream};">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${BRAND.paper};border:1px solid ${BRAND.line};border-radius:16px;overflow:hidden;">
+
+        <!-- Logo -->
+        <tr><td align="center" style="padding:24px 24px 16px;">
+          <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct spices from the hills of Idukki, Kerala</div>
+        </td></tr>
+
+        <!-- Heading -->
+        <tr><td style="padding:28px 32px 26px;background:${BRAND.green};">
+          <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">Your spices have arrived</div>
+          <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
+            Hi${firstName ? ` ${firstName}` : ''}, your order <strong style="color:#ffffff;">#${escapeHtml(order.id)}</strong> has been delivered.
+            Thank you for buying straight from our farmers in Idukki. We hope you enjoy them.
+          </div>
+          <div style="margin-top:18px;">${orderSummaryRow(order, 'ORDERED')}</div>
+        </td></tr>
+
+        <!-- Progress -->
+        <tr><td style="padding:28px 26px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            ${progressStep('Packed', 'Weighed and sealed by hand in Idukki.', true)}
+            ${progressStep('Shipped', 'Carried by our courier partner.', true)}
+            ${progressStep('Delivered', 'Now in your kitchen.', true)}
+          </tr></table>
+        </td></tr>
+
+        <!-- Items -->
+        <tr><td style="padding:28px 32px 8px;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">In your parcel</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
+            ${order.items.map(confirmationItemRow).join('')}
+          </table>
+        </td></tr>
+
+        <!-- Keeping them fresh -->
+        <tr><td style="padding:22px 32px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="border-left:3px solid ${BRAND.earth};padding:4px 0 4px 14px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.ink};">
+              <strong style="font-family:${SERIF};font-size:14px;">Keep them fresh:</strong>
+              store your spices in an airtight jar, away from sunlight and the heat of the stove, and use a dry spoon.
+              They will keep their aroma for months.
+            </td>
+          </tr></table>
+        </td></tr>
+${canReview && products.length > 0 ? `
+        <!-- Reviews -->
+        <tr><td style="padding:26px 32px 0;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">How did you like them?</div>
+          <div style="margin-top:6px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.muted};">
+            A short review helps other families find real farm-direct spices, and tells our farmers how their harvest is enjoyed.
+          </div>
+          <div style="margin-top:8px;">${reviewLinks}
+          </div>
+        </td></tr>` : `
+        <!-- Feedback -->
+        <tr><td style="padding:26px 32px 0;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">How did you like them?</div>
+          <div style="margin-top:6px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.muted};">
+            Just reply to this email and tell us. Our farmers love hearing how their harvest is enjoyed.
+          </div>
+        </td></tr>`}
+${trackingUrl ? `
+        <tr><td align="center" style="padding:24px 32px 0;">
+          <a href="${escapeHtml(trackingUrl)}" style="display:inline-block;border:2px solid ${BRAND.green};color:${BRAND.green};text-decoration:none;font-family:${SANS};font-weight:bold;font-size:14px;padding:10px 24px;border-radius:30px;">View your order</a>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;color:${BRAND.muted};">Keep this link private: it shows your delivery details.</div>
+        </td></tr>` : ''}
+
+        <!-- Help + footer -->
+        <tr><td style="padding:28px 32px 0;">
+          <div style="border-top:1px solid ${BRAND.line};"></div>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 32px 28px;font-family:${SANS};font-size:13px;line-height:1.7;color:${BRAND.muted};">
+          Haven't received your parcel, or something isn't right? Reply to this email,<br>
+          or WhatsApp us at <a href="https://wa.me/918129074658" style="color:${BRAND.green};font-weight:bold;text-decoration:none;">+91 81290 74658</a>.
+          <div style="margin-top:16px;font-family:${SERIF};font-size:15px;color:${BRAND.green};">Idukki Origins</div>
+          <div style="font-size:11px;color:${BRAND.muted};">Kanjikuzhy, Idukki, Kerala 685606 &middot; <a href="${escapeHtml(PUBLIC_SITE_URL)}" style="color:${BRAND.muted};">idukkiorigins.com</a></div>
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Tells the customer their order has been delivered (sent when an admin marks it Delivered).
+ * @param {string} to - recipient
+ * @param {string} name - greeting name ('' for the generic greeting)
+ * @param {object} order - Order with items
+ * @param {object} opts - { trackingUrl, canReview }
+ */
+export async function sendOrderDelivered(to, name, order, { trackingUrl = '', canReview = false } = {}) {
+  try {
+    if (!process.env.BREVO_API_KEY) {
+      console.error('❌ BREVO_API_KEY is missing');
+      return false;
+    }
+
+    const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
+
+    const response = await client.transactionalEmails.sendTransacEmail({
+      subject: `Delivered: your Idukki Origins order #${order.id} has arrived`,
+      htmlContent: orderDeliveredHtml(order, { name, trackingUrl, canReview }),
+      sender: { name: "Idukki Origins", email: SENDER_EMAIL },
+      to: [{ email: to, name: name || "Valued Customer" }],
+      replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }
+    });
+
+    console.log('✅ Order delivered email sent via Brevo:', response.data?.messageId || response.messageId || 'Success');
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to send order delivered email via Brevo:', error.response?.body || error);
+    return false;
+  }
+}
