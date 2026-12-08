@@ -22,9 +22,11 @@ const DATE_PERIODS = ['Today', 'Last 7 days', 'This month', 'Last month', 'Year'
 
 // Couriers for tracking numbers. Keep the ids in sync with backend/utils/carriers.js
 const CARRIERS = [
-  { id: 'india-post', name: 'India Post', numberLabel: 'Article / tracking number', example: 'EM123456789IN' },
-  { id: 'delhivery', name: 'Delhivery', numberLabel: 'AWB / tracking number', example: '1234567890123' },
-  { id: 'dtdc', name: 'DTDC', numberLabel: 'Consignment / tracking number', example: 'D12345678' }
+  // trackingUrl: where customers follow the parcel (keep in sync with backend/utils/carriers.js);
+  // `direct`: the link opens this parcel, otherwise the number is typed in on the courier's site
+  { id: 'india-post', name: 'India Post', numberLabel: 'Article / tracking number', example: 'EM123456789IN', trackingUrl: () => 'https://www.indiapost.gov.in', direct: false },
+  { id: 'delhivery', name: 'Delhivery', numberLabel: 'AWB / tracking number', example: '1234567890123', trackingUrl: (number) => `https://www.delhivery.com/track/package/${encodeURIComponent(number)}`, direct: true },
+  { id: 'dtdc', name: 'DTDC', numberLabel: 'Consignment / tracking number', example: 'D12345678', trackingUrl: () => 'https://www.dtdc.com', direct: false }
 ];
 // Orders saved before couriers could be chosen were India Post
 const carrierById = (id) => CARRIERS.find(c => c.id === id) || CARRIERS[0];
@@ -205,6 +207,42 @@ const processingWhatsappMessage = (order, name) => {
     '',
     'Your parcel usually leaves Idukki within 1 to 2 working days. We will send you the tracking number as soon as it ships.',
     ...(trackingUrl ? ['', `Check your order status anytime: ${trackingUrl}`] : []),
+    '',
+    'Thank you for choosing farm-direct spices from Idukki, Kerala.'
+  ].join('\n');
+};
+
+// WhatsApp message telling the customer their order has shipped: the courier, the tracking number
+// with a link to follow it, the items and their order page.
+// Opens pre-filled in WhatsApp; the admin can edit it before sending.
+const shippedWhatsappMessage = (order, name) => {
+  const firstName = String(name || '').trim().split(/\s+/)[0];
+  const items = (order.items || []).map(item => `• ${item.productName || item.product?.name || 'Spice'} ${item.weight} × ${item.quantity}`).join('\n');
+  const carrier = carrierById(order.shippingCarrier);
+  const number = String(order.trackingNumber || '').trim();
+  const orderUrl = order.trackingToken
+    ? `https://www.idukkiorigins.com/track-order?id=${order.id}&token=${order.trackingToken}`
+    : '';
+  const tracking = number
+    ? [
+        `Courier: ${carrier.name}`,
+        `Tracking number: ${number}`,
+        carrier.direct
+          ? `Track your parcel: ${carrier.trackingUrl(number)}`
+          : `Track your parcel at ${carrier.trackingUrl(number)} with the tracking number above.`
+      ]
+    : [`Courier: ${carrier.name}`];
+  return [
+    `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
+    '',
+    `Your order #${order.id} has shipped and is on its way to you.`,
+    '',
+    ...tracking,
+    '',
+    items,
+    '',
+    'It usually arrives in 1 to 10 days, depending on your PIN code.',
+    ...(orderUrl ? ['', `Your order details: ${orderUrl}`] : []),
     '',
     'Thank you for choosing farm-direct spices from Idukki, Kerala.'
   ].join('\n');
@@ -1877,6 +1915,17 @@ export default function Dashboard() {
                                     Packing
                                   </a>
                                 )}
+                                {phoneDigits && selectedOrder.status === 'Shipped' && (
+                                  <a
+                                    href={`https://wa.me/91${phoneDigits}?text=${encodeURIComponent(shippedWhatsappMessage(selectedOrder, customerName))}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Tell ${customerName} on WhatsApp that their order has shipped${selectedOrder.trackingNumber ? ', with the tracking number' : ' (no tracking number added yet)'}`}
+                                    className="text-[9px] font-black uppercase tracking-wider text-sky-800 bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-full hover:bg-sky-100"
+                                  >
+                                    Shipped
+                                  </a>
+                                )}
                               </div>
                             );
                           })()}
@@ -3350,6 +3399,17 @@ export default function Dashboard() {
                                   className="text-[9px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-full hover:bg-amber-100"
                                 >
                                   Packing
+                                </a>
+                              )}
+                              {phoneDigits && order.status === 'Shipped' && (
+                                <a
+                                  href={`https://wa.me/91${phoneDigits}?text=${encodeURIComponent(shippedWhatsappMessage(order, customerName))}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Tell ${customerName} on WhatsApp that their order has shipped${order.trackingNumber ? ', with the tracking number' : ' (no tracking number added yet)'}`}
+                                  className="text-[9px] font-black uppercase tracking-wider text-sky-800 bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-full hover:bg-sky-100"
+                                >
+                                  Shipped
                                 </a>
                               )}
                             </div>
