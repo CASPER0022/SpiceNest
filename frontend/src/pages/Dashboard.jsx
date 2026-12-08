@@ -254,10 +254,20 @@ const shippedWhatsappMessage = (order, name) => {
 const deliveredWhatsappMessage = (order, name) => {
   const firstName = String(name || '').trim().split(/\s+/)[0];
   const items = (order.items || []).map(item => `• ${item.productName || item.product?.name || 'Spice'} ${item.weight} × ${item.quantity}`).join('\n');
-  // Reviews need an account that bought the product
+  // Reviews need an account that bought the product. A guest's orders join their account once they
+  // sign up (or log in) with the email they ordered with and verify it, so guests are told that.
   const slugs = [...new Set((order.items || []).map(item => item.product?.slug).filter(Boolean))];
-  const reviewLines = order.userId && slugs.length > 0
-    ? ['How did you like them? A short review on our website helps other families find farm-direct spices:', ...slugs.map(slug => `https://www.idukkiorigins.com/product/${slug}`)]
+  let orderEmail = '';
+  try {
+    const address = typeof order.address === 'string' ? JSON.parse(order.address || '{}') : (order.address || {});
+    orderEmail = String(address.email || '').trim();
+  } catch { /* no email */ }
+  const reviewLines = slugs.length > 0 && (order.userId || orderEmail)
+    ? [
+        'How did you like them? A short review on our website helps other families find farm-direct spices and tells our farmers how their harvest is enjoyed:',
+        ...slugs.map(slug => `https://www.idukkiorigins.com/product/${slug}`),
+        ...(order.userId ? [] : ['', `To write a review, sign up or log in at idukkiorigins.com with ${orderEmail} (the email you ordered with). Your order will be added to your account.`])
+      ]
     : ['How did you like them? Just reply here and tell us. Our farmers love hearing how their harvest is enjoyed.'];
   return [
     `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
