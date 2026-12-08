@@ -271,7 +271,7 @@ export default function Shop() {
             onChange={(e) => setSortBy(e.target.value)}
             className="w-full md:w-auto min-w-0 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-gray-250 focus:border-emerald-500 focus:outline-none transition-colors text-sm font-semibold text-gray-700 bg-white shadow-sm cursor-pointer"
           >
-            <option value="default">Sort: Default</option>
+            <option value="default">Sort: Best selling</option>
             <option value="price-low">Price: Low to High</option>
             <option value="price-high">Price: High to Low</option>
             <option value="rating">Farmer Rating</option>

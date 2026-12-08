@@ -166,15 +166,32 @@ app.use('/api/tax', taxRoutes);
 app.use('/api/site-analytics', siteAnalyticsRoutes);
 
 // Loads the product list with ratings. Only review ratings are fetched (not full review rows).
+// Sales value (rupees) of each product, from orders that were paid and not cancelled, refunded or
+// failed: { productId: rupees }. The shop lists the best-selling products first.
+async function salesByProduct() {
+  const rows = await prisma.$queryRaw`
+    SELECT i."productId" AS id, SUM(i."price" * i."quantity")::float8 AS sales
+    FROM "OrderItem" i JOIN "Order" o ON o."id" = i."orderId"
+    WHERE i."productId" IS NOT NULL
+      AND o."status" NOT IN ('Cancelled', 'Refunded', 'Failed', 'Pending Payment')
+    GROUP BY i."productId"`;
+  return Object.fromEntries(rows.map((row) => [row.id, Number(row.sales) || 0]));
+}
+
+// Products in the shop's default order: most sales first, then the ones not sold yet, newest first
 async function loadAllProducts() {
-  const products = await prisma.product.findMany({
-    where: { isArchived: false },
-    orderBy: { id: 'desc' },
-    include: {
-      farmer: true,
-      reviews: { select: { rating: true } }
-    }
-  });
+  const [products, sales] = await Promise.all([
+    prisma.product.findMany({
+      where: { isArchived: false },
+      orderBy: { id: 'desc' },
+      include: {
+        farmer: true,
+        reviews: { select: { rating: true } }
+      }
+    }),
+    salesByProduct()
+  ]);
+  products.sort((a, b) => (sales[b.id] || 0) - (sales[a.id] || 0)); // stable: ties stay newest first
 
   const productsWithRatings = products.map(product => {
     const reviewsCount = product.reviews.length;
