@@ -27,6 +27,17 @@ const loadRazorpayScript = () => {
   });
 };
 
+// Folds its content open or shut over 0.3 s instead of adding or removing it in one frame, so what
+// sits below (the pay button) slides rather than jumps. Closed content is hidden from keyboard and
+// screen readers (inert).
+function Collapse({ open, children }) {
+  return (
+    <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!open}>
+      <div className="overflow-hidden min-h-0">{children}</div>
+    </div>
+  );
+}
+
 const AVAILABLE_COUPONS = [
   // minSubtotal / firstOrderOnly: same rules as the server (backend/utils/pricing.js COUPONS)
   { code: 'STARTER', discount: 50, firstOrderOnly: true, minSubtotal: 500, description: '₹50 off your first order of ₹500 or more!' },
@@ -82,15 +93,45 @@ export default function Cart() {
   const activeCoupon = appliedCoupon && cartTotal >= (appliedCoupon.minSubtotal || 0) ? appliedCoupon : null;
   // A coupon the server refused at checkout (e.g. STARTER for a returning customer): shown in the
   // coupon box and above the pay button, with a button to remove it, instead of a passing toast
-  const [couponProblem, setCouponProblem] = useState(null); // { code, title, message }
-  const shownCouponProblem = couponProblem && appliedCoupon?.code === couponProblem.code ? couponProblem : null;
+  // Kept (marked removed) after the coupon is taken off, so the note can fold away with its text
+  const [couponProblem, setCouponProblem] = useState(null); // { code, title, message, removed }
+  const shownCouponProblem = couponProblem && !couponProblem.removed && appliedCoupon?.code === couponProblem.code ? couponProblem : null;
+  // The coupon last taken off: its discount line folds away instead of vanishing
+  const [lastCoupon, setLastCoupon] = useState(null);
+  const discountCoupon = activeCoupon || lastCoupon;
   const totalWithoutCoupon = Math.round(cartTotal + (cartTotal < 500 ? 50 : 0));
+  // Scrolls just enough to show the pay button clear of the fixed bar at the top and, at the bottom,
+  // of the phone menu and the WhatsApp button; if the whole order summary fits, it is all shown
+  const showPayButton = () => {
+    const button = document.getElementById('pay-button');
+    const summary = document.getElementById('order-summary');
+    if (!button || !summary) return;
+    const top = 96; // fixed navbar
+    const bottom = window.matchMedia('(max-width: 767px)').matches ? 140 : 110; // bottom menu + WhatsApp
+    const room = window.innerHeight - top - bottom;
+    const buttonBox = button.getBoundingClientRect();
+    const summaryBox = summary.getBoundingClientRect();
+    let delta = 0;
+    if (summaryBox.bottom - summaryBox.top <= room) {
+      // Everything fits: keep the summary's top in view and its bottom above the floating buttons
+      if (summaryBox.top < top) delta = summaryBox.top - top;
+      else if (summaryBox.bottom > window.innerHeight - bottom) delta = summaryBox.bottom - (window.innerHeight - bottom);
+    } else {
+      delta = buttonBox.bottom - (window.innerHeight - bottom); // the button just above the floating buttons, summary above it
+    }
+    if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'smooth' });
+  };
+
   const removeCoupon = () => {
     const hadProblem = Boolean(shownCouponProblem);
+    setLastCoupon(appliedCoupon);
     setAppliedCoupon(null);
-    setCouponProblem(null);
+    setCouponProblem((problem) => problem && { ...problem, removed: true });
     if (hadProblem) {
       toast.success(`Coupon removed. Your total is now ${rupees(totalWithoutCoupon)}.`, { duration: 4000 });
+      // Once the note has folded away (the page is shorter now), show the pay button with as much of
+      // the order summary above it as fits, instead of the footer
+      setTimeout(showPayButton, 320);
     }
   };
 
@@ -309,7 +350,7 @@ export default function Cart() {
             : error.message
         });
         // Bring the explanation into view (on phones the pay button is far from the coupon box)
-        setTimeout(() => document.getElementById('coupon-problem')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+        setTimeout(() => document.getElementById('coupon-problem')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 320); // once it has folded open
         return;
       }
       toast.error('Checkout Failed: ' + error.message, {
@@ -467,7 +508,7 @@ export default function Cart() {
 
         {/* Checkout & Address Column */}
         <div className="lg:w-[400px] shrink-0">
-          <div className="bg-white shadow-xl rounded-2xl p-6 border border-gray-100 sticky top-24">
+          <div id="order-summary" className="bg-white shadow-xl rounded-2xl p-6 border border-gray-100 sticky top-24 scroll-mt-24">
             <h2 className="text-xl font-bold text-gray-900 mb-6">Order Summary</h2>
             
             {/* Address Collection Section */}
@@ -552,12 +593,17 @@ export default function Cart() {
                     <span>Shipping</span>
                     <span>{shippingCharges > 0 ? rupees(shippingCharges) : 'Free'}</span>
                   </div>
-                  {activeCoupon && (
-                    <div className={`flex justify-between font-black ${shownCouponProblem ? 'text-gray-400 line-through' : 'text-emerald-600'}`}>
-                      <span>Discount ({activeCoupon.code})</span>
-                      <span>-{rupees(activeCoupon.discount)}</span>
-                    </div>
-                  )}
+                  {/* !mt-0 / pt-3: the row's spacing folds away with it */}
+                  <div className="!mt-0">
+                    <Collapse open={Boolean(activeCoupon)}>
+                      {discountCoupon && (
+                        <div className={`pt-3 flex justify-between font-black ${shownCouponProblem ? 'text-gray-400 line-through' : 'text-emerald-600'}`}>
+                          <span>Discount ({discountCoupon.code})</span>
+                          <span>-{rupees(discountCoupon.discount)}</span>
+                        </div>
+                      )}
+                    </Collapse>
+                  </div>
                   {/* Prices include GST; the GST amounts are on the invoice */}
                   <p className="text-gray-400 text-xs">Inclusive of all taxes.</p>
                   <div className="border-t pt-4 flex justify-between items-end">
@@ -570,20 +616,25 @@ export default function Cart() {
               );
             })()}
 
-            {shownCouponProblem && (
-              <div id="coupon-problem" className="mb-4 bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-xl" role="alert">
-                <p className="font-black text-sm flex items-center gap-2"><Info size={18} className="shrink-0 text-amber-600" /> {shownCouponProblem.title}</p>
-                <p className="text-sm mt-1.5 leading-relaxed">{shownCouponProblem.message}</p>
-                <button
-                  onClick={removeCoupon}
-                  className="mt-3 w-full text-sm bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold px-4 py-2.5 rounded-lg cursor-pointer transition-colors"
-                >
-                  Remove coupon
-                </button>
-              </div>
-            )}
+            <Collapse open={Boolean(shownCouponProblem)}>
+              {couponProblem && (
+                <div className="pb-4">
+                  <div id="coupon-problem" className="bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-xl" role={shownCouponProblem ? 'alert' : undefined}>
+                    <p className="font-black text-sm flex items-center gap-2"><Info size={18} className="shrink-0 text-amber-600" /> {couponProblem.title}</p>
+                    <p className="text-sm mt-1.5 leading-relaxed">{couponProblem.message}</p>
+                    <button
+                      onClick={removeCoupon}
+                      className="mt-3 w-full text-sm bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold px-4 py-2.5 rounded-lg cursor-pointer transition-colors"
+                    >
+                      Remove coupon
+                    </button>
+                  </div>
+                </div>
+              )}
+            </Collapse>
 
             <button 
+              id="pay-button"
               onClick={handleCheckout} 
               disabled={isProcessing || isSavingAddress || Boolean(shownCouponProblem)}
               className={`w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-transform duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${isProcessing ? 'opacity-70 cursor-not-allowed' : ''}`}
