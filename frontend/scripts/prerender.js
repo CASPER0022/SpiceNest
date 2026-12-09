@@ -18,7 +18,7 @@
 // build never replaces the live site. The backend triggers a new build when a product is saved,
 // and a GitHub Action rebuilds every night (.github/workflows/nightly-rebuild.yml).
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
@@ -136,9 +136,11 @@ const HIDE_STYLE = '<style>@media (scripting: enabled) { #prerendered { display:
  * @param {string} [page.type]      og:type: website, product, article or profile
  * @param {object[]} [page.jsonLd]  [id, data] pairs; the ids match the app's useJsonLd ids
  * @param {string} [page.preloadImage]  the page's first large photo, fetched before the app's scripts run
+ * @param {string} [page.preloadData]   an API address the page asks for first (e.g. /api/products/cardamom)
+ * @param {string} [page.preloadCode]   the page's own script (a built file name starting with this), e.g. 'ProductDetails'
  * @param {string} page.body        main text (HTML)
  */
-function renderPage({ path, title, description, image, type = 'website', jsonLd = [], preloadImage, body }) {
+function renderPage({ path, title, description, image, type = 'website', jsonLd = [], preloadImage, preloadData, preloadCode, body }) {
   const fullTitle = title ? `${title} | ${SITE}` : HOME_TITLE;
   const text = description || DEFAULT_DESCRIPTION;
   const url = `${SITE_URL}${path === '/' ? '/' : encodeURI(path)}`;
@@ -163,6 +165,7 @@ function renderPage({ path, title, description, image, type = 'website', jsonLd 
   const extraHead = [
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
     ...preloadLinks(preloadImage),
+    ...preloadAppLinks(preloadData, preloadCode),
     HIDE_STYLE,
     ...jsonLd
       .filter(([, data]) => data)
@@ -188,6 +191,23 @@ function preloadLinks(src) {
     return [tag(phoneSrc(src), '(max-width: 767px)'), tag(webSrc(src), '(min-width: 768px)')];
   }
   return [tag(webSrc(src))];
+}
+
+// The page's data and its own script, asked for at once instead of one after the other: normally the
+// main script runs, then loads the page's script, which then asks the backend for the product, and
+// only then can the photo start. The data request matches the page's fetch() (no cookies, no extra
+// headers), so the browser hands the same answer to the app instead of asking twice.
+const API_ORIGIN = new URL(API_URL).origin;
+const builtScripts = existsSync(join(DIST, 'assets')) ? readdirSync(join(DIST, 'assets')) : [];
+function preloadAppLinks(dataPath, codeName) {
+  const links = [];
+  if (dataPath) {
+    links.push(`<link rel="preconnect" href="${escapeHtml(API_ORIGIN)}" crossorigin="anonymous" />`);
+    links.push(`<link rel="preload" as="fetch" href="${escapeHtml(API_URL + encodeURI(dataPath))}" crossorigin="anonymous" />`);
+  }
+  const script = codeName && builtScripts.find((file) => file.startsWith(`${codeName}-`) && file.endsWith('.js'));
+  if (script) links.push(`<link rel="modulepreload" crossorigin href="/assets/${escapeHtml(script)}" />`);
+  return links;
 }
 
 // Links on every page, so crawlers can find the whole site from any page
@@ -376,6 +396,10 @@ for (const product of listed) {
     title: `Buy ${product.name} Online – Farm-Direct from Idukki`,
     description: product.description ? shortDescription(product.description) : undefined,
     image: product.images?.[0],
+    // The main photo, the product data and the product page's script start downloading straight away
+    preloadImage: product.images?.[0],
+    preloadData: `/api/products/${product.slug}`,
+    preloadCode: 'ProductDetails',
     type: 'product',
     jsonLd: [
       ['product-jsonld', productJsonLd(product)],
