@@ -451,6 +451,17 @@ export default function ProductDetails() {
               fetchPriority="high"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
+            {/* The chosen pack size (and its discount) on the photo, so 100g vs 500g is clear */}
+            <div className="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none" aria-live="polite">
+              <span className="px-3 py-1.5 rounded-full bg-white/95 text-gray-900 text-sm font-black shadow-md border border-gray-100">
+                {selectedWeight.label} pack
+              </span>
+              {selectedWeight.discountPercent > 0 && (
+                <span className="px-2.5 py-1.5 rounded-full bg-amber-400 text-amber-950 text-sm font-black shadow-md">
+                  {selectedWeight.discountPercent}% OFF
+                </span>
+              )}
+            </div>
             {/* Previous / next arrows on computers (phones swipe) */}
             {product.images?.length > 1 && (
               <>
@@ -590,7 +601,7 @@ export default function ProductDetails() {
             {selectedWeight.discountPercent > 0 && (
               <>
                 <span className="text-lg text-gray-400 line-through font-medium pb-1">{rupees(originalPrice)}</span>
-                <span className="px-2 py-1 bg-red-500 text-white text-xs font-bold rounded mb-1.5">{selectedWeight.discountPercent}% OFF</span>
+                <span className="px-2 py-1 bg-amber-400 text-amber-950 text-xs font-bold rounded mb-1.5">{selectedWeight.discountPercent}% OFF</span>
               </>
             )}
           </div>
@@ -616,6 +627,9 @@ export default function ProductDetails() {
                   >
                     <span className="font-bold text-sm">{option.label}</span>
                     <span className="text-[10px] opacity-80">{rupees(product.price * option.multiplier * (1 - option.discountPercent / 100))}</span>
+                    {option.discountPercent > 0 && !isOptionDisabled && (
+                      <span className="text-[10px] font-bold text-amber-700 leading-tight">{option.discountPercent}% off</span>
+                    )}
                   </button>
                 );
               })}
@@ -947,7 +961,7 @@ export default function ProductDetails() {
             {selectedWeight.discountPercent > 0 && (
               <p className="text-[11px] font-semibold text-gray-400">
                 <span className="line-through">{rupees(originalPrice)}</span>{' '}
-                <span className="text-red-500">{selectedWeight.discountPercent}% off</span>
+                <span className="text-amber-700 font-semibold">{selectedWeight.discountPercent}% off</span>
               </p>
             )}
           </div>

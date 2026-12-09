@@ -26,6 +26,8 @@ export default function ProductCard({ product }) {
   const startPack = packsInStock[0] || WEIGHT_OPTIONS[0];
   const startPrice = product.price * startPack.multiplier * (1 - startPack.discountPercent / 100);
   const hasMorePacks = packsInStock.length > 1;
+  // Biggest saving among the packs that can be bought (bigger packs cost less per gram)
+  const bestDiscount = Math.max(0, ...packsInStock.map((o) => o.discountPercent));
 
   const handleOpenOverlay = (e) => {
     e.preventDefault();
@@ -91,7 +93,7 @@ export default function ProductCard({ product }) {
                 const isOptionDisabled = product.stock !== undefined && opt.kg > product.stock;
                 return (
                   <option key={opt.label} value={opt.label} disabled={isOptionDisabled}>
-                    {opt.label} {isOptionDisabled ? '(Out of stock)' : ''}
+                    {opt.label} {isOptionDisabled ? '(Out of stock)' : opt.discountPercent > 0 ? `(${opt.discountPercent}% off)` : ''}
                   </option>
                 );
               })}
@@ -121,6 +123,11 @@ export default function ProductCard({ product }) {
           decoding="async"
           className={`w-full h-full object-cover md:object-contain group-hover:scale-105 transition-transform duration-300 ${isOutOfStock ? 'filter grayscale brightness-75' : ''}`} 
         />
+        {!isOutOfStock && bestDiscount > 0 && (
+          <span className="absolute top-2 left-2 px-2 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-black shadow-md">
+            Up to {bestDiscount}% OFF
+          </span>
+        )}
         {isOutOfStock && (
           <div className="absolute inset-0 bg-black/40 backdrop-blur-[1.5px] flex items-center justify-center z-10">
             <span className="bg-rose-600 text-white text-[10px] font-black tracking-widest px-4 py-2 rounded-xl shadow-lg uppercase border border-rose-500 transform scale-100">
