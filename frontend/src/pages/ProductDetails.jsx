@@ -10,6 +10,7 @@ import ProductToastIcon from '../components/ProductToastIcon';
 import { trackViewItem } from '../utils/analytics';
 import usePageMeta, { shortDescription } from '../utils/usePageMeta';
 import { thumbSrc, onThumbError } from '../utils/images';
+import DeliveryCheck from '../components/DeliveryCheck';
 import SiteImg from '../components/SiteImg';
 import { productJsonLd, breadcrumbJsonLd, useJsonLd } from '../utils/structuredData';
 import { postsForProduct } from '../data/blogPosts';
@@ -716,6 +717,9 @@ export default function ProductDetails() {
                <Share2 size={18} className="mr-2 text-gray-400" /> Share
              </button>
           </div>
+
+          {/* Estimated delivery date for the customer's PIN code */}
+          <DeliveryCheck className="mb-8" />
 
           <p className={`text-gray-600 mb-6 md:mb-8 leading-relaxed ${product.farmer ? "" : "lg:mb-0"}`}>
             {product.description}

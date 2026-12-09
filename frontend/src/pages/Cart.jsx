@@ -9,6 +9,7 @@ import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
 import { matchIndianState } from '../utils/indianStates';
 import AddressForm from '../components/AddressForm';
 import DeliveryNote from '../components/DeliveryNote';
+import { rememberDeliveryPin } from '../utils/deliveryPin';
 import { addressProblems, addressError, focusFirstAddressProblem } from '../utils/address';
 import { normalizeIndianMobile } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
@@ -376,6 +377,7 @@ export default function Cart() {
               throw new Error(confirmData.error || 'Payment verification failed.');
             }
 
+            rememberDeliveryPin(address.pincode); // product pages then show delivery dates for this PIN code
             clearCart();
             navigate('/success', { state: { order: confirmData.order } });
           } catch (err) {
