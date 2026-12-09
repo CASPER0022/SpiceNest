@@ -433,11 +433,11 @@ export default function ProductDetails() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 lg:gap-16">
         
         {/* Left Column: Image (a gap rather than margins, so the thumbnails hidden on phones leave no space).
-            On computers both columns scroll together and end on the same line: the column stretches to
-            the height of the details, and the main photo's frame grows or shrinks to fill it. */}
+            The main photo's frame is always square, the shape of the product photos, so each photo
+            fills it edge to edge with nothing cut off. */}
         <div className="flex flex-col gap-4">
           <div
-            className="aspect-square lg:aspect-auto lg:flex-1 lg:min-h-[420px] bg-stone-50 rounded-3xl overflow-hidden shadow-lg border border-gray-100 relative group touch-pan-y"
+            className="aspect-square bg-stone-50 rounded-3xl overflow-hidden shadow-lg border border-gray-100 relative group touch-pan-y"
             onTouchStart={onPhotoTouchStart}
             onTouchEnd={onPhotoTouchEnd}
           >
@@ -449,8 +449,8 @@ export default function ProductDetails() {
               src={activeImage || (product.images && product.images[0]) || '/images/placeholder.jpg'}
               alt={product.name}
               fetchPriority="high"
-              className="w-full h-full lg:absolute lg:inset-0 object-contain group-hover:scale-105 transition-transform duration-500"
-            />{/* lg:absolute: on computers the photo fills its frame without making it taller, so the details set the height */}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
             {/* Previous / next arrows on computers (phones swipe) */}
             {product.images?.length > 1 && (
               <>
