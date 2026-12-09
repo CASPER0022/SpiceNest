@@ -20,9 +20,9 @@ const IMAGES = [
 
 const FEATURES = [
   "Direct from Idukki Farms",
-  "Trusted by many",
+  "No Middlemen",
   "Free Delivery Rs 500+",
-  "4.90 / 5 Rating"
+  "Know Your Farmer"
 ];
 
 export default function Home() {
