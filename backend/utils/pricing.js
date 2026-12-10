@@ -42,16 +42,17 @@ export const COUPONS = {
 
 // A product is sold out once not even the smallest pack is left. Sold-out products are hidden from
 // customers (shop, product page, farmer pages, wishlist, shopping feeds) but stay in the admin
-// dashboard, and reappear by themselves when restocked.
+// dashboard, and reappear by themselves when restocked. The shop's regular products (COMING_SOON)
+// stay on show instead, as "Coming soon", and still can't be ordered (checkout checks the stock).
 // MIN_PACK_KG: the smallest pack of all (a first filter in database queries); isInStock: the product's own smallest pack
 export const MIN_PACK_KG = Math.min(...Object.values(PACK_KG));
 export const isInStock = (product) => product.stock >= Math.min(...Object.values(packsFor(product)).map((option) => option.kg));
 
-// Products announced before they can be sold (by slug): with no stock they stay on show as "Coming
-// soon" (shop, product page, wishlist) instead of being hidden. They still can't be bought: checkout
-// checks the stock itself. Keep in sync with COMING_SOON in frontend/src/utils/packs.js
-export const COMING_SOON = new Set(['small-bee-honey']);
+// Keep in sync with COMING_SOON in frontend/src/utils/packs.js
+export const COMING_SOON = new Set(['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower', 'cocoa-beans', 'small-bee-honey']);
 export const isShown = (product) => isInStock(product) || COMING_SOON.has(product?.slug);
+// Database filter for the same products (farmer pages, sitemap)
+export const SHOWN_WHERE = { OR: [{ stock: { gte: MIN_PACK_KG } }, { slug: { in: [...COMING_SOON] } }] };
 
 // Coupon amounts no longer offered, still found on past orders: STARTER was ₹70 until December 2026
 export const PAST_COUPON_DISCOUNTS = [70];

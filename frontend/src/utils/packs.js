@@ -19,21 +19,26 @@ export const PRODUCT_PACKS = {
 
 export const packsFor = (product) => PRODUCT_PACKS[product?.slug] || DEFAULT_PACKS;
 
-// Products announced before they can be sold: with no stock they show "Coming soon" instead of
-// "Out of stock" (the server keeps them on show). Keep in sync with COMING_SOON in
-// backend/utils/pricing.js
-export const COMING_SOON = ['small-bee-honey'];
-
-// The line under "Coming soon" on the product page, from the farm (farmer: the farmer's name)
-const COMING_SOON_NOTES = {
-  'small-bee-honey': (farmer) => `${farmer} will harvest the new honey soon.`,
-};
-export const comingSoonNote = (product) => {
-  const farmer = product?.farmer?.name || 'Our farmer';
-  return COMING_SOON_NOTES[product?.slug]?.(farmer) || `${farmer} is bringing in the new harvest.`;
+// The shop's regular products: when sold out (not even the smallest pack left) they show "Coming
+// soon" instead of disappearing; the line under it says which harvest is coming ("Raju will
+// harvest the new pepper soon."). Keep the slugs in sync with COMING_SOON in backend/utils/pricing.js
+const HARVESTS = {
+  'black-pepper': 'the new pepper',
+  cardamom: 'the new cardamom',
+  cloves: 'the new cloves',
+  nutmeg: 'the new nutmeg',
+  'nutmeg-flower': 'the new nutmeg flower',
+  'cocoa-beans': 'the new cocoa beans',
+  'small-bee-honey': 'the new honey',
 };
 export const isComingSoon = (product) =>
-  COMING_SOON.includes(product?.slug) && !packsFor(product).some((pack) => pack.kg <= Number(product?.stock || 0));
+  Boolean(HARVESTS[product?.slug]) && product.stock !== undefined
+  && !packsFor(product).some((pack) => pack.kg <= Number(product.stock || 0));
+export const comingSoonNote = (product) => {
+  const farmer = product?.farmer?.name || 'Our farmer';
+  const harvest = HARVESTS[product?.slug];
+  return harvest ? `${farmer} will harvest ${harvest} soon.` : `${farmer} will bring in the new harvest soon.`;
+};
 
 // Price of one pack of `product`
 export const packPrice = (product, pack) => Number(product?.price || 0) * pack.multiplier * (1 - pack.discountPercent / 100);

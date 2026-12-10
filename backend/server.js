@@ -52,7 +52,7 @@ import feedRoutes from './routes/feed.js';
 import taxRoutes from './routes/tax.js';
 import siteAnalyticsRoutes from './routes/siteAnalytics.js';
 import { verifyToken, getRequestUser } from './routes/auth.js';
-import { MIN_PACK_KG, isShown } from './utils/pricing.js';
+import { isShown, SHOWN_WHERE } from './utils/pricing.js';
 import { scheduleSiteRebuild } from './utils/rebuildSite.js';
 
 // ==========================================
@@ -283,7 +283,7 @@ app.get('/api/products/:id', async (req, res) => {
     if (id === null) return res.status(404).json({ error: 'Product not found' });
     const cacheKey = `product_${id}`;
     // Archived and sold-out products are hidden from customers (admins can still open them), except
-    // products announced as coming soon (utils/pricing.js COMING_SOON)
+    // the shop's regular products, shown as "Coming soon" (utils/pricing.js COMING_SOON)
     const sendProduct = async (product) => {
       if (product.isArchived || !isShown(product)) {
         const viewer = await getRequestUser(req);
@@ -447,7 +447,7 @@ app.delete('/api/products/:id', verifyToken, async (req, res) => {
 async function loadAllFarmers() {
   const farmers = await prisma.farmer.findMany({
     include: {
-      products: { where: { isArchived: false, stock: { gte: MIN_PACK_KG } }, select: { id: true, name: true } },
+      products: { where: { isArchived: false, ...SHOWN_WHERE }, select: { id: true, name: true } },
       reviews: { select: { rating: true } }
     }
   });
@@ -497,7 +497,7 @@ app.get('/api/farmers/:id', async (req, res) => {
     const farmer = await prisma.farmer.findUnique({
       where: { id },
       include: {
-        products: { where: { isArchived: false, stock: { gte: MIN_PACK_KG } } },
+        products: { where: { isArchived: false, ...SHOWN_WHERE } },
         reviews: {
           include: {
             user: {

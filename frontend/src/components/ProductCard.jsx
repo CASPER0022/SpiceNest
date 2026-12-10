@@ -17,7 +17,7 @@ export default function ProductCard({ product }) {
   // Starting price: the smallest pack in stock ("₹80 / 100g"), with "from" when more sizes can be bought
   const packsInStock = WEIGHT_OPTIONS.filter((o) => product.stock === undefined || o.kg <= product.stock);
   const isOutOfStock = packsInStock.length === 0; // not even the smallest pack is left
-  const comingSoon = isComingSoon(product); // announced, not on sale yet (utils/packs.js)
+  const comingSoon = isComingSoon(product); // sold out: shown as coming soon (utils/packs.js)
   const startPack = packsInStock[0] || WEIGHT_OPTIONS[0];
   const startPrice = packPrice(product, startPack);
   const hasMorePacks = packsInStock.length > 1;

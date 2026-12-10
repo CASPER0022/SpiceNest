@@ -431,7 +431,7 @@ export default function ProductDetails() {
   const hasReviews = product.reviewsCount > 0 && product.rating > 0;
   // Sold out once not even this product's smallest pack is left
   const isSoldOut = product.stock !== undefined && !WEIGHT_OPTIONS.some((option) => option.kg <= product.stock);
-  // Announced but not on sale yet (utils/packs.js COMING_SOON): "Coming soon" instead of "Out of stock"
+  // Sold out: shown as "Coming soon" with a line from the farm (utils/packs.js)
   const comingSoon = isComingSoon(product);
   const scrollToReviewForm = () => document.getElementById('review-form-section')?.scrollIntoView({ behavior: 'smooth' });
 
