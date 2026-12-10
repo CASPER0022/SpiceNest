@@ -10,7 +10,7 @@ import express from 'express';
 import prisma from '../db.js';
 import { FRONTEND_URL } from '../config.js';
 import { getProductsVersion } from '../utils/cache.js';
-import { packsFor, getUnitPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, MIN_PACK_KG, SHOWN_WHERE } from '../utils/pricing.js';
+import { packsFor, getUnitPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, SHOWN_WHERE } from '../utils/pricing.js';
 
 const router = express.Router();
 
@@ -68,8 +68,9 @@ function plainText(text, maxLength) {
 // One feed item per product weight option
 async function loadFeedItems() {
   const products = await prisma.product.findMany({
-    // Sold-out products are hidden on the site, so their pages would not load for Google / Meta
-    where: { isArchived: false, slug: { not: null }, stock: { gte: MIN_PACK_KG } },
+    // Sold-out products are hidden on the site, so their pages would not load for Google / Meta.
+    // The shop's regular products stay as "Coming soon" and are listed out of stock (utils/pricing.js COMING_SOON)
+    where: { isArchived: false, slug: { not: null }, ...SHOWN_WHERE },
     orderBy: { id: 'asc' }
   });
 
