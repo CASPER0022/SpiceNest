@@ -1,5 +1,38 @@
-@import url('https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap');
 @import "tailwindcss";
+
+/* Satoshi, hosted with the site instead of loaded from Fontshare's servers, so the page no longer
+   waits on two extra connections before it can draw. Official Fontshare files, unchanged; the ITF
+   Free Font License (assets/fonts/satoshi/FFL.txt) allows self-hosting on our own website.
+   The same four weights as before: semibold (600) still shows as bold and extrabold (800) as black,
+   so the site looks exactly as it did. index.html preloads them. */
+@font-face {
+  font-family: 'Satoshi';
+  src: url('./assets/fonts/satoshi/Satoshi-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Satoshi';
+  src: url('./assets/fonts/satoshi/Satoshi-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Satoshi';
+  src: url('./assets/fonts/satoshi/Satoshi-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Satoshi';
+  src: url('./assets/fonts/satoshi/Satoshi-Black.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 @theme {
   --font-sans: 'Satoshi', sans-serif;

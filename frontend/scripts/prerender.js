@@ -206,8 +206,26 @@ function preloadAppLinks(dataPath, codeName) {
     links.push(`<link rel="preload" as="fetch" href="${escapeHtml(API_URL + encodeURI(dataPath))}" crossorigin="anonymous" />`);
   }
   const script = codeName && builtScripts.find((file) => file.startsWith(`${codeName}-`) && file.endsWith('.js'));
-  if (script) links.push(`<link rel="modulepreload" crossorigin href="/assets/${escapeHtml(script)}" />`);
+  // The script and the small files it imports (icons, helpers), which the browser would otherwise
+  // only find once the script itself had arrived; files the page head already loads are skipped
+  if (script) {
+    for (const file of [script, ...scriptImports(script)]) {
+      if (!TEMPLATE.includes(`/assets/${file}`)) links.push(`<link rel="modulepreload" crossorigin href="/assets/${escapeHtml(file)}" />`);
+    }
+  }
   return links;
+}
+
+// Built files a built script imports straight away (not the ones it loads later on demand), and theirs
+function scriptImports(file, seen = new Set()) {
+  const code = readFileSync(join(DIST, 'assets', file), 'utf8');
+  for (const [, name] of code.matchAll(/(?:from|import)\s*"\.\/([\w.-]+\.js)"/g)) {
+    if (!seen.has(name) && existsSync(join(DIST, 'assets', name))) {
+      seen.add(name);
+      scriptImports(name, seen);
+    }
+  }
+  return [...seen];
 }
 
 // Links on every page, so crawlers can find the whole site from any page
