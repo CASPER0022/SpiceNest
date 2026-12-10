@@ -5,7 +5,7 @@
 // ==========================================
 import ExcelJS from 'exceljs';
 import { orderAmounts } from './tax.js';
-import { WEIGHT_OPTIONS } from './pricing.js';
+import { PACK_KG } from './pricing.js';
 
 const RUPEES = '"₹"#,##0.00';
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -28,7 +28,7 @@ function couponFor(address, discount) {
   return EARLY_COUPON_DISCOUNTS[discount] || 'Unknown';
 }
 
-const weightKg = (weight) => WEIGHT_OPTIONS[String(weight || '').toLowerCase()]?.kg || 0;
+const weightKg = (weight) => PACK_KG[String(weight || '').toLowerCase()] || 0;
 
 export function orderReportRow(order) {
   const address = parseAddress(order.address);

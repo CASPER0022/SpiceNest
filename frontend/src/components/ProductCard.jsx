@@ -7,24 +7,18 @@ import ProductToastIcon from './ProductToastIcon';
 import { thumbSrc, onThumbError } from '../utils/images';
 import { rupees } from '../utils/money';
 import { localNames } from '../data/productFacts';
-
-const WEIGHT_OPTIONS = [
-  { label: '100g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
-  { label: '250g', multiplier: 2.5, kg: 0.25, discountPercent: 5 },
-  { label: '500g', multiplier: 5.0, kg: 0.5, discountPercent: 10 },
-  { label: '1kg', multiplier: 10.0, kg: 1.0, discountPercent: 15 },
-];
+import { packsFor, packPrice } from '../utils/packs';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
   const [showWeightOverlay, setShowWeightOverlay] = useState(false);
-  const [selectedWeightLabel, setSelectedWeightLabel] = useState('100g');
-  const isOutOfStock = product.stock !== undefined && product.stock < 0.1;
-
+  const WEIGHT_OPTIONS = packsFor(product); // this product's pack sizes (utils/packs.js)
+  const [selectedWeightLabel, setSelectedWeightLabel] = useState(WEIGHT_OPTIONS[0].label);
   // Starting price: the smallest pack in stock ("₹80 / 100g"), with "from" when more sizes can be bought
   const packsInStock = WEIGHT_OPTIONS.filter((o) => product.stock === undefined || o.kg <= product.stock);
+  const isOutOfStock = packsInStock.length === 0; // not even the smallest pack is left
   const startPack = packsInStock[0] || WEIGHT_OPTIONS[0];
-  const startPrice = product.price * startPack.multiplier * (1 - startPack.discountPercent / 100);
+  const startPrice = packPrice(product, startPack);
   const hasMorePacks = packsInStock.length > 1;
   // Biggest saving among the packs that can be bought (bigger packs cost less per gram)
   const bestDiscount = Math.max(0, ...packsInStock.map((o) => o.discountPercent));
@@ -41,7 +35,7 @@ export default function ProductCard({ product }) {
     e.stopPropagation();
     
     const option = WEIGHT_OPTIONS.find(o => o.label === selectedWeightLabel);
-    const finalPrice = product.price * option.multiplier * (1 - option.discountPercent / 100);
+    const finalPrice = packPrice(product, option);
     
     addToCart(product, selectedWeightLabel, finalPrice);
     toast.success(`${product.name} (${selectedWeightLabel}) added to cart!`, {

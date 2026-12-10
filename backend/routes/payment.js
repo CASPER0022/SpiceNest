@@ -17,7 +17,7 @@ import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './a
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
 import { readMetaBrowser, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
 import { delhiveryTransitDays, delhiveryCity, delhiveryOrdersEnabled, delhiveryShipment, createDelhiveryShipment, delhiveryPrice, orderGrams, boxForGrams, volumetricGrams, delhiveryTracking } from '../utils/delhivery.js';
-import { priceCart, CheckoutError, WEIGHT_OPTIONS, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
+import { priceCart, CheckoutError, PACK_KG, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
 
 const { Prisma } = pkg;
 const router = express.Router();
@@ -1224,7 +1224,7 @@ export async function listAbandonedCheckouts() {
     // Cart value at today's prices (the checkout record keeps the cart, not the amount)
     const items = (Array.isArray(checkout.items) ? checkout.items : []).map((item) => {
       const product = productById.get(Number(item.id));
-      const unitPrice = product ? Math.round(getUnitPrice(product.price, item.weight)) : null;
+      const unitPrice = product ? Math.round(getUnitPrice(product.price, item.weight, product)) : null;
       return {
         productId: Number(item.id),
         name: product?.name || 'Deleted product',
@@ -1394,7 +1394,7 @@ const releasesStock = (status) => STOCK_RELEASED_STATUSES.includes(status);
 function stockTakenByItem(item) {
   return item.initialStock !== null && item.finalStock !== null
     ? item.initialStock - item.finalStock
-    : (WEIGHT_OPTIONS[item.weight]?.kg ?? 0) * item.quantity;
+    : (PACK_KG[item.weight] ?? 0) * item.quantity;
 }
 
 // Changes one order's status inside a transaction, returning or taking its stock when needed.
@@ -1947,7 +1947,7 @@ router.get('/admin/orders/:id/history', verifyToken, async (req, res) => {
     const placedAt = order.createdAt;
     const entries = [];
     // Oversold: a line needed more than the stock that was left when it was paid
-    const oversold = order.items.some((item) => item.initialStock !== null && item.initialStock < (WEIGHT_OPTIONS[item.weight]?.kg ?? 0) * item.quantity - 1e-9);
+    const oversold = order.items.some((item) => item.initialStock !== null && item.initialStock < (PACK_KG[item.weight] ?? 0) * item.quantity - 1e-9);
     entries.push({ id: 'placed', type: 'order', actor: null, createdAt: placedAt,
       message: `Order placed (₹${order.totalAmount.toFixed(2)})${oversold ? ', put On Hold: not enough stock left' : ''}.` });
 

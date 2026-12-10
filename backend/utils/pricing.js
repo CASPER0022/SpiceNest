@@ -5,13 +5,32 @@ import crypto from 'crypto';
 // Never trust price, discount, or totals sent by the client.
 // ==========================================
 
-// Keep in sync with WEIGHT_OPTIONS in frontend/src/components/ProductCard.jsx
+// The usual pack sizes: the product's price is for 100 g. Keep in sync with frontend/src/utils/packs.js
 export const WEIGHT_OPTIONS = {
   '100g': { multiplier: 1.0, kg: 0.1, discountPercent: 0 },
   '250g': { multiplier: 2.5, kg: 0.25, discountPercent: 5 },
   '500g': { multiplier: 5.0, kg: 0.5, discountPercent: 10 },
   '1kg': { multiplier: 10.0, kg: 1.0, discountPercent: 15 },
 };
+
+// Products sold in their own sizes instead (by slug). For these the product's price is the price of
+// the pack with multiplier 1. Keep in sync with PRODUCT_PACKS in frontend/src/utils/packs.js
+export const PRODUCT_PACKS = {
+  // Small bee (stingless bee) honey: one 350 g jar
+  'small-bee-honey': {
+    '350g': { multiplier: 1.0, kg: 0.35, discountPercent: 0, packagingGrams: 150 },
+  },
+};
+
+// The pack sizes a product is sold in
+// packagingGrams: total packing weight of a parcel holding this pack (the glass jar, wrapping and box),
+// used in place of the usual DELHIVERY_PACKAGING_GRAMS
+export const packsFor = (product) => PRODUCT_PACKS[product?.slug] || WEIGHT_OPTIONS;
+
+// Every pack size sold on the site, in kg: for stock moves and reports on orders already placed
+export const PACK_KG = Object.fromEntries(
+  [WEIGHT_OPTIONS, ...Object.values(PRODUCT_PACKS)].flatMap((packs) => Object.entries(packs).map(([label, option]) => [label, option.kg]))
+);
 
 // Keep in sync with AVAILABLE_COUPONS in frontend/src/pages/Cart.jsx (display only there)
 // firstOrderOnly: no earlier order with the same email, phone number or account (checked in
@@ -24,8 +43,9 @@ export const COUPONS = {
 // A product is sold out once not even the smallest pack is left. Sold-out products are hidden from
 // customers (shop, product page, farmer pages, wishlist, shopping feeds) but stay in the admin
 // dashboard, and reappear by themselves when restocked.
-export const MIN_PACK_KG = Math.min(...Object.values(WEIGHT_OPTIONS).map((option) => option.kg));
-export const isInStock = (product) => product.stock >= MIN_PACK_KG;
+// MIN_PACK_KG: the smallest pack of all (a first filter in database queries); isInStock: the product's own smallest pack
+export const MIN_PACK_KG = Math.min(...Object.values(PACK_KG));
+export const isInStock = (product) => product.stock >= Math.min(...Object.values(packsFor(product)).map((option) => option.kg));
 
 // Coupon amounts no longer offered, still found on past orders: STARTER was ₹70 until December 2026
 export const PAST_COUPON_DISCOUNTS = [70];
@@ -78,13 +98,17 @@ export class CheckoutError extends Error {
   }
 }
 
+// A pack size sold on the site ('100g', '350g'...), or null. Whether this product comes in that size
+// is checked when the cart is priced (priceCart).
 export function normalizeWeight(weight) {
   const w = String(weight || '100g').trim().toLowerCase();
-  return Object.prototype.hasOwnProperty.call(WEIGHT_OPTIONS, w) ? w : null;
+  return Object.prototype.hasOwnProperty.call(PACK_KG, w) ? w : null;
 }
 
-export function getUnitPrice(basePrice, weight) {
-  const option = WEIGHT_OPTIONS[normalizeWeight(weight) || '100g'];
+// Price of one pack. Pass the product so products with their own sizes are priced from them.
+export function getUnitPrice(basePrice, weight, product = null) {
+  const packs = packsFor(product);
+  const option = packs[normalizeWeight(weight)] || Object.values(packs)[0];
   return basePrice * option.multiplier * (1 - option.discountPercent / 100);
 }
 
@@ -152,7 +176,11 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
       throw new CheckoutError(`'${product.name}' is no longer available.`);
     }
 
-    const kg = WEIGHT_OPTIONS[weight].kg * quantity;
+    const pack = packsFor(product)[weight];
+    if (!pack) {
+      throw new CheckoutError(`'${product.name}' is not sold in ${weight} packs. Please remove it from your cart and add it again.`);
+    }
+    const kg = pack.kg * quantity;
     requestedKgByProduct.set(productId, (requestedKgByProduct.get(productId) || 0) + kg);
 
     lines.push({
@@ -161,7 +189,7 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
       weight,
       quantity,
       kg,
-      unitPrice: getUnitPrice(product.price, weight),
+      unitPrice: getUnitPrice(product.price, weight, product),
     });
   }
 

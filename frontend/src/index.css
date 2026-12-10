@@ -84,3 +84,19 @@
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[heroZoom"] { animation: none !important; }
 }
+
+/* Honey product page: the site's green (emerald) shades become honey ambers inside it, so every
+   button, badge and box follows. The darker steps keep white button text easy to read. */
+.theme-honey {
+  --color-emerald-50: #fffbeb;
+  --color-emerald-100: #fef3c7;
+  --color-emerald-200: #fde68a;
+  --color-emerald-300: #fcd34d;
+  --color-emerald-400: #fbbf24;
+  --color-emerald-500: #d97706;
+  --color-emerald-600: #b45309;
+  --color-emerald-700: #92400e;
+  --color-emerald-800: #78350f;
+  --color-emerald-900: #451a03;
+  --color-emerald-950: #2a1002;
+}

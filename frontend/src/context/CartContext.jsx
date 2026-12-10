@@ -4,9 +4,7 @@ import { useAuth } from './AuthContext';
 import { trackAddToCart } from '../utils/analytics';
 import { stockAmountText as kgText } from '../utils/stockAmount';
 
-// Pack sizes in kg; keep in sync with WEIGHT_OPTIONS in components/ProductCard.jsx
-const PACK_KG = { '100g': 0.1, '250g': 0.25, '500g': 0.5, '1kg': 1.0 };
-const packKg = (weight) => PACK_KG[String(weight || '100g').toLowerCase()] || 0.1;
+import { packKg } from '../utils/packs'; // pack sizes in kg, including products with their own sizes
 const productIdOf = (item) => Number(item.id ?? String(item.cartItemId || '').split('-')[0]);
 
 const CartContext = createContext();

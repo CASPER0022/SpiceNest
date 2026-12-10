@@ -10,7 +10,7 @@ import express from 'express';
 import prisma from '../db.js';
 import { FRONTEND_URL } from '../config.js';
 import { getProductsVersion } from '../utils/cache.js';
-import { WEIGHT_OPTIONS, getUnitPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, MIN_PACK_KG } from '../utils/pricing.js';
+import { packsFor, getUnitPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, MIN_PACK_KG } from '../utils/pricing.js';
 
 const router = express.Router();
 
@@ -23,7 +23,9 @@ const FEED_CACHE_MS = 10 * 60 * 1000;
 const GOOGLE_CATEGORIES = {
   'Whole Spices': 'Food, Beverages & Tobacco > Food Items > Seasonings & Spices > Herbs & Spices',
   'Powders': 'Food, Beverages & Tobacco > Food Items > Seasonings & Spices > Herbs & Spices',
-  'Beverages': 'Food, Beverages & Tobacco > Beverages > Coffee'
+  'Beverages': 'Food, Beverages & Tobacco > Beverages > Coffee',
+  // small bee honey
+  'Sweeteners': 'Food, Beverages & Tobacco > Food Items > Condiments & Sauces > Honey'
 };
 
 const formatPrice = (amount) => `${amount.toFixed(2)} ${CURRENCY}`;
@@ -78,10 +80,10 @@ async function loadFeedItems() {
     const images = (product.images || []).filter(Boolean).map(absoluteUrl).map((url) => imageUrls.get(url));
     if (images.length === 0) continue; // image_link is required
 
-    for (const [weight, option] of Object.entries(WEIGHT_OPTIONS)) {
+    for (const [weight, option] of Object.entries(packsFor(product))) {
       // Same rounding as the product page shows
       const price = Math.round(product.price * option.multiplier);
-      const salePrice = Math.round(getUnitPrice(product.price, weight));
+      const salePrice = Math.round(getUnitPrice(product.price, weight, product));
       items.push({
         id: `${product.id}-${weight}`,
         groupId: String(product.id),
@@ -95,7 +97,8 @@ async function loadFeedItems() {
         salePrice: salePrice < price ? salePrice : null,
         shipping: (salePrice ?? price) >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_CHARGE,
         weight,
-        shippingWeight: `${option.kg * 1000} g`,
+        // a pack with its own packing (honey: glass jar and wrapping, see PRODUCT_PACKS) weighs more
+        shippingWeight: `${Math.round(option.kg * 1000 + (option.packagingGrams || 0))} g`,
         // Lets Google show a comparable price per 100 g across pack sizes
         unitPricingMeasure: `${option.kg * 1000}g`,
         category: product.category,

@@ -9,6 +9,7 @@
 // checkout uses our own region estimate (frontend/src/utils/deliveryEstimate.js).
 // ==========================================
 import '../config.js'; // loads .env before the settings below are read
+import { packsFor } from './pricing.js';
 
 const TOKEN = (process.env.DELHIVERY_API_TOKEN || '').trim();
 const ORIGIN_PIN = (process.env.DELHIVERY_ORIGIN_PIN || '685606').trim();
@@ -139,9 +140,15 @@ const oneLine = (text) => String(text || '').replace(/\s+/g, ' ').trim();
 // Delhivery rejects some characters in addresses (&, #, %, ;, \ and quotes)
 const clean = (text) => oneLine(text).replace(/[&#%;\\"']/g, ' ').replace(/\s+/g, ' ').trim();
 
-// Parcel weight of an order in grams: the spices plus the packaging
-export const orderGrams = (order) =>
-  (order.items || []).reduce((sum, item) => sum + packGrams(item.weight) * (item.quantity || 1), 0) + PACKAGING_GRAMS;
+// Parcel weight of an order in grams: the products plus the packing. Packing is the usual
+// PACKAGING_GRAMS, or more when a pack needs heavier packing (honey jar: 150 g in all, see
+// PRODUCT_PACKS in pricing.js); the heaviest one counts once for the whole parcel.
+const packingGrams = (item) => (item.product ? packsFor(item.product)[item.weight]?.packagingGrams : 0) || 0;
+export const orderGrams = (order) => {
+  const items = order.items || [];
+  const contents = items.reduce((sum, item) => sum + packGrams(item.weight) * (item.quantity || 1), 0);
+  return contents + Math.max(PACKAGING_GRAMS, ...items.map(packingGrams));
+};
 
 // A box (length, breadth, height in whole cm, about 1.5 : 1.2 : 1) as large as possible while its
 // volumetric weight stays at or below `grams`, so Delhivery charges the actual weight

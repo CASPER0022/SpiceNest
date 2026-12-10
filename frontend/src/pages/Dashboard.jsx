@@ -16,6 +16,25 @@ import OrderHistory from '../components/OrderHistory';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees, rupeesPaise } from '../utils/money';
+import { packsFor, packName } from '../utils/packs';
+
+// A product's web address part from its name, as the server makes it (backend/utils/slug.js), so the
+// add form knows which product a name will become ("Small Bee Honey" -> "small-bee-honey")
+const slugOf = (name) => String(name || '')
+  .normalize('NFKD')
+  .replace(/[̀-ͯ]/g, '')
+  .toLowerCase()
+  .replace(/['’]/g, '')
+  .replace(/&/g, ' and ')
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '');
+
+// What the price box means: per 100 g for spices, or the price of the one pack a product is sold in
+// (small bee honey: one 350 g jar), see utils/packs.js
+const priceLabel = (slug) => {
+  const pack = packsFor({ slug })[0];
+  return pack.netWeight ? `Price per pack (${packName(pack)} net wt.)` : 'Price (Base per 100g)';
+};
 
 // Date periods shared by Sales Analytics and the Order Registry
 const DATE_PERIODS = ['Today', 'Last 7 days', 'This month', 'Last month', 'Year', 'Custom'];
@@ -3879,7 +3898,7 @@ export default function Dashboard() {
 
                   {/* Price */}
                   <div className="space-y-1">
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Price (Base per 100g)</label>
+                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">{priceLabel(products.find((p) => p.id === editingProductId)?.slug)}</label>
                     <input
                       type="number"
                       required
@@ -4010,7 +4029,7 @@ export default function Dashboard() {
 
                       {/* Price */}
                       <div className="space-y-1">
-                        <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Price (Base per 100g)</label>
+                        <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">{priceLabel(slugOf(addProductForm.name))}</label>
                         <input
                           type="number"
                           required

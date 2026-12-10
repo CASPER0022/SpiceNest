@@ -20,15 +20,12 @@ import { relatedProducts } from '../utils/relatedProducts';
 
 // The story renderer brings the markdown library, so it loads on its own after the page
 const ProductStory = lazy(() => import('../components/ProductStory'));
+// The honey story section, only on the small bee honey page (loaded on its own so other pages don't carry it)
+const SmallBeeHoney = lazy(() => import('../components/honey/SmallBeeHoney'));
+const HONEY_SLUG = 'small-bee-honey';
 import { rupees } from '../utils/money';
 import { stockAmountText } from '../utils/stockAmount';
-
-const WEIGHT_OPTIONS = [
-  { label: '100g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
-  { label: '250g', multiplier: 2.5, kg: 0.25, discountPercent: 5 },
-  { label: '500g', multiplier: 5.0, kg: 0.5, discountPercent: 10 },
-  { label: '1kg', multiplier: 10.0, kg: 1.0, discountPercent: 15 },
-];
+import { packsFor, packPrice, packName } from '../utils/packs';
 
 // Height of the phone buy bar, in px (the WhatsApp button moves up by this much while it shows)
 const BUY_BAR_HEIGHT = 64;
@@ -105,7 +102,7 @@ export default function ProductDetails() {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selectedWeight, setSelectedWeight] = useState(WEIGHT_OPTIONS[0]);
+  const [selectedWeight, setSelectedWeight] = useState(() => packsFor(null)[0]);
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(null);
   // Swipe left / right on the main photo to move through the photos (phones)
@@ -196,7 +193,12 @@ export default function ProductDetails() {
   useEffect(() => {
     // Already showing this product (we just redirected an old /product/1 link to its slug URL)
     if (loadedProductRef.current?.slug === slug) return;
-    fetch(`${API_URL}/api/products/${slug}`)
+    // Admins send their login, so they can preview a hidden or sold-out product (e.g. a new one
+    // before it goes on sale); everyone else asks without it, as the page's preload does
+    // (read from storage: the logged-in user is only loaded into the app a moment after the page opens)
+    let token = null;
+    try { token = JSON.parse(localStorage.getItem('user'))?.role === 'ADMIN' ? localStorage.getItem('token') : null; } catch { /* no saved login */ }
+    fetch(`${API_URL}/api/products/${slug}`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
       .then((res) => {
         if (!res.ok) throw new Error(res.status === 404 ? 'Product not found' : 'Could not load this product. Please try again.');
         return res.json();
@@ -254,6 +256,7 @@ export default function ProductDetails() {
   useEffect(() => {
     if (product && product.stock !== undefined) {
       // The weight asked for in the link if it is in stock, otherwise the first option that fits
+      const WEIGHT_OPTIONS = packsFor(product); // this product's pack sizes (utils/packs.js)
       const requested = WEIGHT_OPTIONS.find(opt => opt.label === requestedWeight && opt.kg <= product.stock);
       const firstAvailable = requested || WEIGHT_OPTIONS.find(opt => opt.kg <= product.stock);
       if (firstAvailable) {
@@ -272,6 +275,10 @@ export default function ProductDetails() {
       }
     }
   }, [selectedWeight, product]);
+
+  // This product's pack sizes (utils/packs.js); one fixed size (e.g. 350 g net weight) is shown as a label, not a choice
+  const WEIGHT_OPTIONS = packsFor(product);
+  const singlePack = WEIGHT_OPTIONS.length === 1;
 
   // Packs of the chosen size the stock allows (no limit while the stock isn't known)
   const maxQuantity = product && product.stock !== undefined && selectedWeight
@@ -422,11 +429,13 @@ export default function ProductDetails() {
   }
 
   const hasReviews = product.reviewsCount > 0 && product.rating > 0;
-  const isSoldOut = product.stock !== undefined && product.stock < 0.1;
+  // Sold out once not even this product's smallest pack is left
+  const isSoldOut = product.stock !== undefined && !WEIGHT_OPTIONS.some((option) => option.kg <= product.stock);
   const scrollToReviewForm = () => document.getElementById('review-form-section')?.scrollIntoView({ behavior: 'smooth' });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    // theme-honey (index.css): the honey page in honey colours instead of the site's green
+    <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10${product.slug === HONEY_SLUG ? ' theme-honey' : ''}`}>
       <Link to="/shop" className="inline-flex items-center text-sm text-gray-600 hover:text-emerald-600 font-medium mb-8 transition-colors">
         <ChevronLeft size={16} className="mr-1" /> Back to Shop
       </Link>
@@ -455,7 +464,7 @@ export default function ProductDetails() {
             {/* The chosen pack size (and its discount) on the photo, so 100g vs 500g is clear */}
             <div className="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none" aria-live="polite">
               <span className="px-3 py-1.5 rounded-full bg-white/95 text-gray-900 text-sm font-black shadow-md border border-gray-100">
-                {selectedWeight.label} pack
+                {selectedWeight.netWeight ? `Net wt. ${packName(selectedWeight)}` : `${selectedWeight.label} pack`}
               </span>
               {selectedWeight.discountPercent > 0 && (
                 <span className="px-2.5 py-1.5 rounded-full bg-amber-400 text-amber-950 text-sm font-black shadow-md">
@@ -607,7 +616,12 @@ export default function ProductDetails() {
             )}
           </div>
 
-          {/* Weight Selection */}
+          {/* Weight Selection (a product sold in one size shows that size instead) */}
+          {singlePack ? (
+            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-5 py-2.5 text-base font-bold text-amber-900">
+              Net weight: {packName(WEIGHT_OPTIONS[0])}
+            </p>
+          ) : (
           <div className="mb-6">
             <h3 className="text-sm font-bold text-gray-900 mb-2">Select Weight</h3>
             <div className="flex flex-wrap gap-2">
@@ -627,7 +641,7 @@ export default function ProductDetails() {
                     }`}
                   >
                     <span className="font-bold text-sm">{option.label}</span>
-                    <span className="text-[10px] opacity-80">{rupees(product.price * option.multiplier * (1 - option.discountPercent / 100))}</span>
+                    <span className="text-[10px] opacity-80">{rupees(packPrice(product, option))}</span>
                     {option.discountPercent > 0 && !isOptionDisabled && (
                       <span className="text-[10px] font-bold text-amber-700 leading-tight">{option.discountPercent}% off</span>
                     )}
@@ -636,6 +650,7 @@ export default function ProductDetails() {
               })}
             </div>
           </div>
+          )}
 
           {/* Quantity Selection */}
           <div className="mb-6">
@@ -676,7 +691,7 @@ export default function ProductDetails() {
 
           {/* Action Buttons (the phone buy bar shows while these are off screen) */}
           <div ref={buyBoxRef}>
-          {product.stock !== undefined && product.stock < 0.1 ? (
+          {isSoldOut ? (
             <div className="mb-6 p-4 bg-rose-50 border border-rose-150 text-rose-800 rounded-2xl text-center font-bold text-sm flex items-center justify-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
               <span>Currently Out of Stock. {product.farmer?.name || 'Our farmer'} is preparing the next fresh harvest! 🌿</span>
@@ -754,6 +769,12 @@ export default function ProductDetails() {
         </div>
       </div>
 
+      {product.slug === HONEY_SLUG && (
+        <Suspense fallback={<div className="min-h-96" />}>
+          <SmallBeeHoney />
+        </Suspense>
+      )}
+
       {PRODUCT_FACTS[product.slug] && <SpiceFacts facts={PRODUCT_FACTS[product.slug]} />}
 
       {/* Reviews Section */}
@@ -781,7 +802,7 @@ export default function ProductDetails() {
               <>
                 <Star size={32} className="text-amber-400 mb-3" aria-hidden="true" />
                 <span className="text-lg font-black text-gray-900">No reviews yet</span>
-                <span className="mt-1 text-sm text-gray-500">Bought this spice? Be the first to tell others how you liked it.</span>
+                <span className="mt-1 text-sm text-gray-500">Bought this {product.slug === HONEY_SLUG ? 'honey' : 'spice'}? Be the first to tell others how you liked it.</span>
               </>
             )}
           </div>
@@ -834,7 +855,7 @@ export default function ProductDetails() {
               </form>
             ) : (
               <div className="bg-emerald-50/50 rounded-3xl p-6 sm:p-8 border border-emerald-100/50 text-center">
-                <p className="text-sm font-bold text-emerald-800 mb-2">Want to review this spice?</p>
+                <p className="text-sm font-bold text-emerald-800 mb-2">Want to review this {product.slug === HONEY_SLUG ? 'honey' : 'spice'}?</p>
                 <p className="text-xs text-emerald-600/90 mb-4">Please sign in to share your experience with other customers.</p>
                 <Link to="/login" className="inline-block bg-white text-emerald-700 border border-emerald-200 font-bold py-2 px-6 rounded-xl hover:bg-emerald-600 hover:text-white hover:border-transparent transition-colors text-sm">
                   Sign In to Review
@@ -943,6 +964,9 @@ export default function ProductDetails() {
         aria-hidden={!showBuyBar}
       >
         <div className="flex h-full items-center gap-3">
+          {singlePack ? (
+            <span className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-900">Net wt. {packName(WEIGHT_OPTIONS[0])}</span>
+          ) : (
           <label className="relative shrink-0">
             <span className="sr-only">Weight</span>
             <select
@@ -960,6 +984,7 @@ export default function ProductDetails() {
             </select>
             <ChevronDown size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
           </label>
+          )}
           <div className="shrink-0 leading-tight">
             <p className="text-lg font-black text-gray-900">{rupees(currentPrice)}</p>
             {selectedWeight.discountPercent > 0 && (

@@ -1,18 +1,12 @@
 import { useEffect } from 'react';
 import { PRODUCT_FACTS } from '../data/productFacts.js';
+import { packsFor, packPrice } from './packs.js';
 
 // Structured data (schema.org JSON-LD) for search engines. index.html describes the business;
 // pages add their own block with useJsonLd, which is removed again when the page closes.
 
 const SITE_URL = 'https://www.idukkiorigins.com';
 
-// Same pack sizes and prices as the product page and the product feed
-const PACKS = [
-  { label: '100g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
-  { label: '250g', multiplier: 2.5, kg: 0.25, discountPercent: 5 },
-  { label: '500g', multiplier: 5.0, kg: 0.5, discountPercent: 10 },
-  { label: '1kg', multiplier: 10.0, kg: 1.0, discountPercent: 15 }
-];
 
 // Shipping and returns, shown by Google in shopping results. Same rules as the checkout:
 // ₹50 shipping below ₹500, free from ₹500; ships within 2 working days, arrives in 1-12 days (see utils/deliveryEstimate.js).
@@ -39,12 +33,14 @@ const absolute = (path) => (/^https?:\/\//i.test(path) ? path : encodeURI(`${SIT
 
 export function productJsonLd(product) {
   if (!product?.name || !product?.slug) return null;
+  // Same pack sizes and prices as the product page and the product feed (utils/packs.js)
+  const PACKS = packsFor(product);
   const packs = PACKS.filter((pack) => pack.kg <= (product.stock ?? 0));
   const url = `${SITE_URL}/product/${product.slug}`;
   // One offer per pack size (each opens that weight on the product page), or the smallest pack
   // shown as out of stock
   const offers = (packs.length ? packs : PACKS.slice(0, 1)).map((pack) => {
-    const price = Math.round(product.price * pack.multiplier * (1 - pack.discountPercent / 100));
+    const price = Math.round(packPrice(product, pack));
     return {
       '@type': 'Offer',
       name: `${product.name} ${pack.label}`,

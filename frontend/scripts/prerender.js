@@ -36,6 +36,7 @@ import { BAKING_PLANS, PLUM_CAKE_RECIPE, PLUM_CAKE_SPICES, SPICE_KIT, gramsText,
 import { productJsonLd, breadcrumbJsonLd, blogPostingJsonLd, faqJsonLd, recipeJsonLd } from '../src/utils/structuredData.js';
 import { shortDescription, DEFAULT_DESCRIPTION, DEFAULT_SHARE_IMAGE } from '../src/utils/usePageMeta.js';
 import { thumbSrc, webSrc, phoneSrc, hasPhoneVersion } from '../src/utils/images.js';
+import { packsFor, packPrice, packName } from '../src/utils/packs.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -50,13 +51,6 @@ const API_URL = (configuredApi && !/localhost|127\.0\.0\.1/.test(configuredApi)
   ? configuredApi
   : 'https://spicenest.onrender.com').replace(/\/+$/, '');
 
-// Same pack sizes and discounts as the product page
-const PACKS = [
-  { label: '100 g', multiplier: 1.0, kg: 0.1, discountPercent: 0 },
-  { label: '250 g', multiplier: 2.5, kg: 0.25, discountPercent: 5 },
-  { label: '500 g', multiplier: 5.0, kg: 0.5, discountPercent: 10 },
-  { label: '1 kg', multiplier: 10.0, kg: 1.0, discountPercent: 15 }
-];
 
 // ---------- helpers ----------
 
@@ -258,7 +252,8 @@ const spiceFactsHtml = (facts) => (facts
   : '');
 
 function productBody(product) {
-  const packs = PACKS.filter((pack) => pack.kg <= (product.stock ?? 0));
+  // Same pack sizes and discounts as the product page (utils/packs.js); "100g" written as "100 g"
+  const packs = packsFor(product).filter((pack) => pack.kg <= (product.stock ?? 0));
   return `<nav aria-label="Breadcrumb">${link('/', 'Home')} › ${link('/shop', 'Shop')} › ${escapeHtml(product.name)}</nav>
 <article>
 <h1>${escapeHtml(nameWithLocal(product))}</h1>
@@ -269,8 +264,8 @@ ${spiceFactsHtml(PRODUCT_FACTS[product.slug])}
 <h2>Pack sizes and prices</h2>
 ${packs.length
     ? `<ul>${packs.map((pack) => {
-      const price = product.price * pack.multiplier * (1 - pack.discountPercent / 100);
-      return `<li>${pack.label}: ${rupees(price)}${pack.discountPercent ? ` (${pack.discountPercent}% off)` : ''}</li>`;
+      const price = packPrice(product, pack);
+      return `<li>${escapeHtml(packName(pack))}: ${rupees(price)}${pack.discountPercent ? ` (${pack.discountPercent}% off)` : ''}</li>`;
     }).join('')}</ul>
 <p>In stock. Free shipping on orders above ₹500.</p>`
     : '<p>Out of stock.</p>'}

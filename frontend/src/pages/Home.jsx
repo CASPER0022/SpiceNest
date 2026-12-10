@@ -5,6 +5,8 @@ import ProductCard from '../components/ProductCard';
 import usePageMeta from '../utils/usePageMeta';
 import { webSrc, thumbSrc, phoneSrc, hasPhoneVersion, onThumbError } from '../utils/images';
 import { formatPostDate, sortedPosts } from '../data/blogPosts';
+import { CATEGORY_GROUPS } from '../data/collections';
+import { packsFor, packPrice, packName } from '../utils/packs';
 
 // Newest blog article, plus up to two more, for the "From the Blog" section
 const [latestPost, ...otherPosts] = sortedPosts().slice(0, 3);
@@ -64,23 +66,30 @@ export default function Home() {
     },
     {
       title: "Others",
-      subtitle: "Beverages & More",
-      categories: ['Beverages', 'Sweeteners'],
+      subtitle: "Honey, Coffee & More",
+      categories: CATEGORY_GROUPS.Others,
       img: "/images/homepage/others.jpg",
-      shopUrl: "/shop",
-      exploreUrl: "/shop",
+      // the shop showing only these products (Shop.jsx reads ?category=)
+      shopUrl: "/shop?category=Others",
+      exploreUrl: "/shop?category=Others",
       shopText: "Shop Others",
     }
   ];
 
-  // "Starting at" on each collection card: the lowest 100g price among the products on sale in its
-  // categories, from the live product list (so it follows price changes). Empty until the list has
-  // loaded, and when a collection has nothing on sale, so no made-up price is ever shown.
+  // "Starting at" on each collection card: the cheapest smallest pack among the products on sale in
+  // its categories ("₹90 / 100g", "₹900 / 350 g"), from the live product list (so it follows
+  // price changes). Empty until the list has loaded, and when a collection has nothing on sale, so
+  // no made-up price is ever shown.
   const startingPrice = (item) => {
-    const prices = allProducts
+    const offers = allProducts
       .filter((product) => item.categories.includes(product.category) && Number(product.price) > 0)
-      .map((product) => Number(product.price));
-    return prices.length > 0 ? `₹${Math.min(...prices).toLocaleString('en-IN')} / 100g` : '';
+      .map((product) => {
+        const pack = packsFor(product)[0];
+        return { price: Math.round(packPrice(product, pack)), size: pack.netWeight ? packName(pack) : pack.label };
+      });
+    if (offers.length === 0) return '';
+    const cheapest = offers.reduce((best, offer) => (offer.price < best.price ? offer : best));
+    return `₹${cheapest.price.toLocaleString('en-IN')} / ${cheapest.size}`;
   };
 
   // Infinite seamless carousel state for mobile/tablet collections

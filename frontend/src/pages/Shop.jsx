@@ -5,6 +5,8 @@ import usePageMeta from '../utils/usePageMeta';
 import { pageMeta } from '../data/pageMeta';
 import { rupees } from '../utils/money';
 import { localNames } from '../data/productFacts';
+import { useSearchParams } from 'react-router-dom';
+import { categoriesFor } from '../data/collections';
 
 export default function Shop() {
   usePageMeta(...pageMeta('/shop'));
@@ -14,7 +16,16 @@ export default function Shop() {
 
   // Filter & Search States
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  // ?category= from a link (e.g. the home page's "Others" card: /shop?category=Others)
+  const [searchParams] = useSearchParams();
+  const categoryParam = searchParams.get('category') || 'All';
+  const [selectedCategory, setSelectedCategory] = useState(categoryParam);
+  // A new address (e.g. the menu's plain /shop after /shop?category=Others) resets the category
+  const [shownParam, setShownParam] = useState(categoryParam);
+  if (categoryParam !== shownParam) {
+    setShownParam(categoryParam);
+    setSelectedCategory(categoryParam);
+  }
   const [selectedFarmer, setSelectedFarmer] = useState('All');
   const [priceRange, setPriceRange] = useState(500); // Max price limit
   const [minRating, setMinRating] = useState(0);
@@ -92,7 +103,8 @@ export default function Shop() {
 
     // Category
     if (selectedCategory !== 'All') {
-      result = result.filter(p => p.category === selectedCategory);
+      const wanted = categoriesFor(selectedCategory);
+      result = result.filter(p => wanted.includes(p.category));
     }
 
     // Farmer
