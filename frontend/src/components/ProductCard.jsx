@@ -7,7 +7,7 @@ import ProductToastIcon from './ProductToastIcon';
 import { thumbSrc, onThumbError } from '../utils/images';
 import { rupees } from '../utils/money';
 import { localNames } from '../data/productFacts';
-import { packsFor, packPrice } from '../utils/packs';
+import { packsFor, packPrice, isComingSoon } from '../utils/packs';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
@@ -17,6 +17,7 @@ export default function ProductCard({ product }) {
   // Starting price: the smallest pack in stock ("₹80 / 100g"), with "from" when more sizes can be bought
   const packsInStock = WEIGHT_OPTIONS.filter((o) => product.stock === undefined || o.kg <= product.stock);
   const isOutOfStock = packsInStock.length === 0; // not even the smallest pack is left
+  const comingSoon = isComingSoon(product); // announced, not on sale yet (utils/packs.js)
   const startPack = packsInStock[0] || WEIGHT_OPTIONS[0];
   const startPrice = packPrice(product, startPack);
   const hasMorePacks = packsInStock.length > 1;
@@ -115,14 +116,20 @@ export default function ProductCard({ product }) {
           alt={product.name}
           loading="lazy"
           decoding="async"
-          className={`w-full h-full object-cover md:object-contain group-hover:scale-105 transition-transform duration-300 ${isOutOfStock ? 'filter grayscale brightness-75' : ''}`} 
+          className={`w-full h-full object-cover md:object-contain group-hover:scale-105 transition-transform duration-300 ${isOutOfStock && !comingSoon ? 'filter grayscale brightness-75' : ''}`} 
         />
         {!isOutOfStock && bestDiscount > 0 && (
           <span className="absolute top-2 left-2 px-2 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-black shadow-md">
             Up to {bestDiscount}% OFF
           </span>
         )}
-        {isOutOfStock && (
+        {comingSoon ? (
+          <div className="absolute inset-0 bg-black/15 flex items-end justify-center pb-4 z-10">
+            <span className="bg-amber-400 text-amber-950 text-[11px] font-black tracking-widest px-4 py-2 rounded-xl shadow-lg uppercase">
+              Coming Soon
+            </span>
+          </div>
+        ) : isOutOfStock && (
           <div className="absolute inset-0 bg-black/40 backdrop-blur-[1.5px] flex items-center justify-center z-10">
             <span className="bg-rose-600 text-white text-[10px] font-black tracking-widest px-4 py-2 rounded-xl shadow-lg uppercase border border-rose-500 transform scale-100">
               Out of Stock
@@ -156,7 +163,7 @@ export default function ProductCard({ product }) {
                 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' 
                 : 'bg-emerald-100 hover:bg-emerald-600 text-emerald-700 hover:text-white'
             }`}
-            title={isOutOfStock ? "Out of Stock" : "Add to Cart"}
+            title={comingSoon ? 'Coming soon' : isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
           >
             <ShoppingCart size={20} />
           </button>

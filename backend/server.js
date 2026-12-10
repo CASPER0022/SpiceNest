@@ -52,7 +52,7 @@ import feedRoutes from './routes/feed.js';
 import taxRoutes from './routes/tax.js';
 import siteAnalyticsRoutes from './routes/siteAnalytics.js';
 import { verifyToken, getRequestUser } from './routes/auth.js';
-import { MIN_PACK_KG, isInStock } from './utils/pricing.js';
+import { MIN_PACK_KG, isShown } from './utils/pricing.js';
 import { scheduleSiteRebuild } from './utils/rebuildSite.js';
 
 // ==========================================
@@ -254,7 +254,7 @@ app.get('/api/products', async (req, res) => {
       if (viewer?.role === 'ADMIN') return res.json(await loadAllProducts());
     }
     const products = productCache.get('all_products') || await loadAllProducts();
-    res.json(products.filter(isInStock));
+    res.json(products.filter(isShown));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Failed to fetch products' });
@@ -282,9 +282,10 @@ app.get('/api/products/:id', async (req, res) => {
     const id = await resolveProductId(req.params.id);
     if (id === null) return res.status(404).json({ error: 'Product not found' });
     const cacheKey = `product_${id}`;
-    // Archived and sold-out products are hidden from customers (admins can still open them)
+    // Archived and sold-out products are hidden from customers (admins can still open them), except
+    // products announced as coming soon (utils/pricing.js COMING_SOON)
     const sendProduct = async (product) => {
-      if (product.isArchived || !isInStock(product)) {
+      if (product.isArchived || !isShown(product)) {
         const viewer = await getRequestUser(req);
         if (viewer?.role !== 'ADMIN') return res.status(404).json({ error: 'Product not found' });
       }

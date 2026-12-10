@@ -47,6 +47,12 @@ export const COUPONS = {
 export const MIN_PACK_KG = Math.min(...Object.values(PACK_KG));
 export const isInStock = (product) => product.stock >= Math.min(...Object.values(packsFor(product)).map((option) => option.kg));
 
+// Products announced before they can be sold (by slug): with no stock they stay on show as "Coming
+// soon" (shop, product page, wishlist) instead of being hidden. They still can't be bought: checkout
+// checks the stock itself. Keep in sync with COMING_SOON in frontend/src/utils/packs.js
+export const COMING_SOON = new Set(['small-bee-honey']);
+export const isShown = (product) => isInStock(product) || COMING_SOON.has(product?.slug);
+
 // Coupon amounts no longer offered, still found on past orders: STARTER was ₹70 until December 2026
 export const PAST_COUPON_DISCOUNTS = [70];
 

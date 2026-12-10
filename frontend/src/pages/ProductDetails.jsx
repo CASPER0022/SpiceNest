@@ -25,7 +25,7 @@ const SmallBeeHoney = lazy(() => import('../components/honey/SmallBeeHoney'));
 const HONEY_SLUG = 'small-bee-honey';
 import { rupees } from '../utils/money';
 import { stockAmountText } from '../utils/stockAmount';
-import { packsFor, packPrice, packName } from '../utils/packs';
+import { packsFor, packPrice, packName, isComingSoon, comingSoonNote } from '../utils/packs';
 
 // Height of the phone buy bar, in px (the WhatsApp button moves up by this much while it shows)
 const BUY_BAR_HEIGHT = 64;
@@ -431,6 +431,8 @@ export default function ProductDetails() {
   const hasReviews = product.reviewsCount > 0 && product.rating > 0;
   // Sold out once not even this product's smallest pack is left
   const isSoldOut = product.stock !== undefined && !WEIGHT_OPTIONS.some((option) => option.kg <= product.stock);
+  // Announced but not on sale yet (utils/packs.js COMING_SOON): "Coming soon" instead of "Out of stock"
+  const comingSoon = isComingSoon(product);
   const scrollToReviewForm = () => document.getElementById('review-form-section')?.scrollIntoView({ behavior: 'smooth' });
 
   return (
@@ -552,7 +554,12 @@ export default function ProductDetails() {
               Farm Fresh
             </span>
             {product.stock !== undefined && (
-              product.stock >= 0.1 ? (
+              comingSoon ? (
+                <span className="inline-flex items-center px-3 py-1 bg-amber-100 text-amber-900 text-[10px] font-extrabold rounded-full border border-amber-300 uppercase tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>
+                  Coming Soon
+                </span>
+              ) : !isSoldOut ? (
                 <span className="inline-flex items-center px-3 py-1 bg-emerald-50 text-emerald-700 text-[10px] font-extrabold rounded-full border border-emerald-100 uppercase tracking-wider">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
                   In Stock
@@ -691,7 +698,12 @@ export default function ProductDetails() {
 
           {/* Action Buttons (the phone buy bar shows while these are off screen) */}
           <div ref={buyBoxRef}>
-          {isSoldOut ? (
+          {comingSoon ? (
+            <div className="mb-6 p-4 bg-amber-50 border-2 border-amber-300 text-amber-900 rounded-2xl text-center font-bold text-sm">
+              <span className="block text-base font-black">Coming soon</span>
+              <span className="mt-1 block font-semibold">{comingSoonNote(product)}</span>
+            </div>
+          ) : isSoldOut ? (
             <div className="mb-6 p-4 bg-rose-50 border border-rose-150 text-rose-800 rounded-2xl text-center font-bold text-sm flex items-center justify-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
               <span>Currently Out of Stock. {product.farmer?.name || 'Our farmer'} is preparing the next fresh harvest! 🌿</span>
@@ -1001,7 +1013,7 @@ export default function ProductDetails() {
             className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-700/20 active:scale-[0.98] disabled:bg-gray-300 disabled:shadow-none"
           >
             <ShoppingCart size={18} />
-            {isSoldOut ? 'Out of stock' : quantity > 1 ? `Add ${quantity} to Cart` : 'Add to Cart'}
+            {comingSoon ? 'Coming soon' : isSoldOut ? 'Out of stock' : quantity > 1 ? `Add ${quantity} to Cart` : 'Add to Cart'}
           </button>
         </div>
       </div>

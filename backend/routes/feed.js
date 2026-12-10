@@ -10,7 +10,7 @@ import express from 'express';
 import prisma from '../db.js';
 import { FRONTEND_URL } from '../config.js';
 import { getProductsVersion } from '../utils/cache.js';
-import { packsFor, getUnitPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, MIN_PACK_KG } from '../utils/pricing.js';
+import { packsFor, getUnitPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, MIN_PACK_KG, COMING_SOON } from '../utils/pricing.js';
 
 const router = express.Router();
 
@@ -244,7 +244,7 @@ const STATIC_PAGES = [
 async function buildSitemap() {
   const [products, farmers] = await Promise.all([
     prisma.product.findMany({
-      where: { isArchived: false, slug: { not: null }, stock: { gte: MIN_PACK_KG } },
+      where: { isArchived: false, slug: { not: null }, OR: [{ stock: { gte: MIN_PACK_KG } }, { slug: { in: [...COMING_SOON] } }] }, // coming soon: page stays listed
       select: { slug: true, updatedAt: true },
       orderBy: { id: 'asc' }
     }),

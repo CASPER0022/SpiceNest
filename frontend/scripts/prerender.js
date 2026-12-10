@@ -36,7 +36,7 @@ import { BAKING_PLANS, PLUM_CAKE_RECIPE, PLUM_CAKE_SPICES, SPICE_KIT, gramsText,
 import { productJsonLd, breadcrumbJsonLd, blogPostingJsonLd, faqJsonLd, recipeJsonLd } from '../src/utils/structuredData.js';
 import { shortDescription, DEFAULT_DESCRIPTION, DEFAULT_SHARE_IMAGE } from '../src/utils/usePageMeta.js';
 import { thumbSrc, webSrc, phoneSrc, hasPhoneVersion } from '../src/utils/images.js';
-import { packsFor, packPrice, packName } from '../src/utils/packs.js';
+import { packsFor, packPrice, packName, isComingSoon } from '../src/utils/packs.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -268,7 +268,7 @@ ${packs.length
       return `<li>${escapeHtml(packName(pack))}: ${rupees(price)}${pack.discountPercent ? ` (${pack.discountPercent}% off)` : ''}</li>`;
     }).join('')}</ul>
 <p>In stock. Free shipping on orders above ₹500.</p>`
-    : '<p>Out of stock.</p>'}
+    : `<p>${isComingSoon(product) ? 'Coming soon.' : 'Out of stock.'}</p>`}
 ${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : ''}
 ${product.story?.trim() ? `<section>\n<h2>The story</h2>\n${storyHtml(product.story)}\n</section>` : ''}
 ${relatedProducts(product, products).length ? `<section>\n<h2>You may also like</h2>\n<ul>${relatedProducts(product, products).map(productCard).join('\n')}</ul>\n</section>` : ''}
