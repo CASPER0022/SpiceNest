@@ -6,6 +6,14 @@ import { trackPurchase } from '../utils/analytics';
 import usePageMeta from '../utils/usePageMeta';
 import { rupeesPaise } from '../utils/money';
 
+// "spices are", "honey is" or "spices and honey are", for the note under the order (as in the order emails)
+const orderGoods = (order) => {
+  const items = order?.items || [];
+  const honey = items.filter((item) => /honey/i.test(item.productName || item.product?.name || '')).length;
+  if (honey === 0) return 'spices are';
+  return honey === items.length ? 'honey is' : 'spices and honey are';
+};
+
 // Product photo for the order summary, or a package icon when there is none / it fails to load
 function ItemImage({ src, alt }) {
   const [failed, setFailed] = useState(false);
@@ -174,7 +182,7 @@ export default function Success() {
               
               <div className="mt-8 p-4 bg-emerald-50 rounded-xl border border-emerald-100">
                 <p className="text-emerald-800 text-sm leading-relaxed">
-                  <strong>Note:</strong> You will receive a tracking link via email once your spices are shipped from the farm.
+                  <strong>Note:</strong> You will receive a tracking link via email once your {orderGoods(order)} shipped from the farm.
                 </p>
               </div>
             </div>
