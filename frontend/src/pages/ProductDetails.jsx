@@ -623,17 +623,6 @@ export default function ProductDetails() {
             )}
           </div>
 
-          {/* What the product is, before choosing a pack (cocoa beans: raw, not roasted) */}
-          {PRODUCT_FACTS[product.slug]?.note && (
-            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
-              <Info size={20} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
-              <p className="text-sm leading-relaxed">
-                <span className="block text-base font-black">{PRODUCT_FACTS[product.slug].note.title}</span>
-                {PRODUCT_FACTS[product.slug].note.text}
-              </p>
-            </div>
-          )}
-
           {/* Weight Selection (a product sold in one size shows that size instead) */}
           {singlePack ? (
             <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-5 py-2.5 text-base font-bold text-amber-900">
@@ -758,6 +747,17 @@ export default function ProductDetails() {
 
           {/* Estimated delivery date for the customer's PIN code */}
           <DeliveryCheck className="mb-8" />
+
+          {/* What the product is (cocoa beans: raw, not roasted), after the delivery check */}
+          {PRODUCT_FACTS[product.slug]?.note && (
+            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
+              <Info size={20} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+              <p className="text-sm leading-relaxed">
+                <span className="block text-base font-black">{PRODUCT_FACTS[product.slug].note.title}</span>
+                {PRODUCT_FACTS[product.slug].note.text}
+              </p>
+            </div>
+          )}
 
           <p className={`text-gray-600 mb-6 md:mb-8 leading-relaxed ${product.farmer ? "" : "lg:mb-0"}`}>
             {product.description}
