@@ -55,7 +55,12 @@ export const PRODUCT_FACTS = {
     ],
     origin: 'Idukki, Kerala, where cocoa trees grow in the shade of taller trees on mixed spice farms.',
     harvest: 'Through much of the year: each pod is cut by hand when it changes colour, and the beans are fermented in their own pulp and dried in the sun.',
-    storage: 'Airtight container in a cool, dry place, away from strong smells, which cocoa picks up easily. Roast the beans just before you use them.'
+    storage: 'Airtight container in a cool, dry place, away from strong smells, which cocoa picks up easily. Roast the beans just before you use them.',
+    // Shown under the price, so buyers know what they get before choosing a pack
+    note: {
+      title: 'Raw, naturally fermented and sun‑dried', // non-breaking hyphen keeps "sun-dried" on one line
+      text: 'Our cocoa beans are not roasted. Roast them at home before you use them.'
+    }
   }
 };
 
