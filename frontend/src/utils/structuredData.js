@@ -8,21 +8,9 @@ import { packsFor, packPrice } from './packs.js';
 const SITE_URL = 'https://www.idukkiorigins.com';
 
 
-// Shipping and returns, shown by Google in shopping results. Same rules as the checkout:
-// ₹50 shipping below ₹500, free from ₹500; ships within 2 working days, arrives in 1-12 days (see utils/deliveryEstimate.js).
-// Spices are food, so returns are not accepted (damaged or wrong items are replaced).
-const FREE_SHIPPING_FROM = 500;
-const SHIPPING_CHARGE = 50;
-const shippingDetails = (price) => ({
-  '@type': 'OfferShippingDetails',
-  shippingRate: { '@type': 'MonetaryAmount', value: price >= FREE_SHIPPING_FROM ? 0 : SHIPPING_CHARGE, currency: 'INR' },
-  shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
-  deliveryTime: {
-    '@type': 'ShippingDeliveryTime',
-    handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' },
-    transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 12, unitCode: 'DAY' }
-  }
-});
+// Returns, shown by Google in shopping results. Spices are food, so returns are not accepted
+// (damaged or wrong items are replaced). Shipping is left out: it is Delhivery's price for each
+// PIN code, so no single figure fits; the product feed gives Google the shipping instead (routes/feed.js).
 const RETURN_POLICY = {
   '@type': 'MerchantReturnPolicy',
   applicableCountry: 'IN',
@@ -49,7 +37,6 @@ export function productJsonLd(product) {
       priceCurrency: 'INR',
       availability: packs.length ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition',
-      shippingDetails: shippingDetails(price),
       hasMerchantReturnPolicy: RETURN_POLICY,
       seller: { '@id': `${SITE_URL}/#organization` }
     };

@@ -123,7 +123,44 @@ export default function Cart() {
   // The coupon last taken off: its discount line folds away instead of vanishing
   const [lastCoupon, setLastCoupon] = useState(null);
   const discountCoupon = activeCoupon || lastCoupon;
-  const totalWithoutCoupon = Math.round(cartTotal + (cartTotal < 500 ? 50 : 0));
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+  // Shipping: Delhivery's price for this cart's parcel to the delivery PIN code, asked from the server
+  // whenever the cart or the PIN code changes (the server charges the same price at payment)
+  const deliveryPin = /^[1-9]\d{5}$/.test(address.pincode || '') ? address.pincode : '';
+  const quoteKey = deliveryPin ? `${deliveryPin}#${address.state || ''}#${cartItems.map((item) => `${item.id}:${item.weight}:${item.quantity}`).join('|')}` : '';
+  const [shippingAnswer, setShippingAnswer] = useState({ key: '', status: 'idle' }); // status: ready | failed
+  useEffect(() => {
+    if (!quoteKey) return undefined;
+    let cancelled = false;
+    // Everything the request needs is in the key, so the price is asked again exactly when it changes
+    const [pincode, state, lines] = quoteKey.split('#');
+    const items = lines.split('|').filter(Boolean).map((line) => {
+      const [id, weight, quantity] = line.split(':');
+      return { id: Number(id), weight, quantity: Number(quantity) };
+    });
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/payment/shipping-quote`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items, pincode, state })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        setShippingAnswer(res.ok
+          ? { key: quoteKey, status: 'ready', shipping: data.shipping, grams: data.grams, courier: data.courier }
+          : { key: quoteKey, status: 'failed', error: data.error || 'We couldn’t work out the shipping charge just now. Please try again.' });
+      } catch {
+        if (!cancelled) setShippingAnswer({ key: quoteKey, status: 'failed', error: 'We couldn’t work out the shipping charge. Please check your internet connection.' });
+      }
+    }, 300); // waits for the typing to stop
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [quoteKey, API_URL]);
+  // none: no PIN code yet; loading: asking for this cart and PIN code
+  const shippingStatus = !quoteKey ? 'none' : shippingAnswer.key === quoteKey ? shippingAnswer.status : 'loading';
+  const shippingCharge = shippingStatus === 'ready' ? shippingAnswer.shipping : 0;
+  const totalWithoutCoupon = Math.round(cartTotal + shippingCharge);
   // Scrolls just enough to show the pay button clear of the fixed bar at the top and, at the bottom,
   // of the phone menu and the WhatsApp button; if the whole order summary fits, it is all shown
   const showPayButton = (smooth = true) => {
@@ -196,8 +233,6 @@ export default function Cart() {
       holdPayButtonWhileFolding(350); // the notes fold away in 300 ms
     }
   };
-
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   // The server makes the final decision (STARTER only on a first order, checked by email and mobile
   // number at payment); the minimum order is checked here too, so the hint comes straight away.
@@ -645,8 +680,8 @@ export default function Cart() {
             {/* Total Section */}
             {(() => {
               const discountedSubtotal = Math.max(0, cartTotal - (activeCoupon && !shownCouponProblem ? activeCoupon.discount : 0)); // a refused coupon takes nothing off
-              const shippingCharges = cartTotal < 500 ? 50 : 0; // same as the server (backend/utils/pricing.js)
-              const finalTotal = Math.round(discountedSubtotal + shippingCharges);
+              const finalTotal = Math.round(discountedSubtotal + shippingCharge); // same sum as the server (backend/utils/pricing.js withShipping)
+              const parcel = shippingAnswer.grams >= 1000 ? `${(shippingAnswer.grams / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg` : `${shippingAnswer.grams} g`;
 
               return (
                 <div className="space-y-3 mb-6">
@@ -654,10 +689,22 @@ export default function Cart() {
                     <span>Subtotal</span>
                     <span>{rupees(cartTotal)}</span>
                   </div>
-                  <div className="flex justify-between text-gray-600 font-medium">
-                    <span>Shipping</span>
-                    <span>{shippingCharges > 0 ? rupees(shippingCharges) : 'Free'}</span>
+                  <div className="flex justify-between gap-4 text-gray-600 font-medium">
+                    <span>
+                      Shipping
+                      {/* India Post where Delhivery doesn't deliver (same price) */}
+                      {shippingStatus === 'ready' && <span className="block text-xs font-normal text-gray-400">{shippingAnswer.courier === 'india-post' ? 'India Post' : 'Delhivery'}, {parcel} parcel</span>}
+                    </span>
+                    <span className="text-right">
+                      {shippingStatus === 'ready' && rupees(shippingCharge)}
+                      {shippingStatus === 'loading' && <span className="text-sm text-gray-400">Working it out...</span>}
+                      {shippingStatus === 'none' && <span className="text-sm text-gray-400">Added once you enter your PIN code</span>}
+                      {shippingStatus === 'failed' && <span className="text-sm text-gray-400">Not available</span>}
+                    </span>
                   </div>
+                  {shippingStatus === 'failed' && (
+                    <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" role="alert">{shippingAnswer.error}</p>
+                  )}
                   {/* !mt-0 / pt-3: the row's spacing folds away with it */}
                   <div className="!mt-0">
                     <Collapse open={Boolean(activeCoupon)}>
@@ -672,7 +719,10 @@ export default function Cart() {
                   {/* Prices include GST; the GST amounts are on the invoice */}
                   <p className="text-gray-400 text-xs">Inclusive of all taxes.</p>
                   <div className="border-t pt-4 flex justify-between items-end">
-                    <span className="text-lg font-bold text-gray-900">Total</span>
+                    <span className="text-lg font-bold text-gray-900">
+                      Total
+                      {shippingStatus !== 'ready' && <span className="block text-xs font-normal text-gray-400">plus shipping</span>}
+                    </span>
                     <span className="text-3xl font-black text-emerald-600">
                       {rupees(finalTotal)}
                     </span>
@@ -703,7 +753,7 @@ export default function Cart() {
             <button 
               id="pay-button"
               onClick={handleCheckout} 
-              disabled={isProcessing || isSavingAddress || Boolean(shownCouponProblem)}
+              disabled={isProcessing || isSavingAddress || Boolean(shownCouponProblem) || shippingStatus === 'loading'}
               className={`w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-transform duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${isProcessing ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               {isProcessing ? 'Connecting...' : (

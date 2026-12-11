@@ -17,7 +17,8 @@ import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './a
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
 import { readMetaBrowser, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
 import { delhiveryTransitDays, delhiveryCity, delhiveryOrdersEnabled, delhiveryShipment, createDelhiveryShipment, delhiveryPrice, orderGrams, boxForGrams, volumetricGrams, delhiveryTracking } from '../utils/delhivery.js';
-import { priceCart, CheckoutError, PACK_KG, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
+import { priceCart, withShipping, storedShipping, CheckoutError, PACK_KG, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
+import { shippingQuote } from '../utils/shippingRate.js';
 
 const { Prisma } = pkg;
 const router = express.Router();
@@ -116,7 +117,7 @@ function addReportDetails(address, rawSource, priced) {
 }
 
 // Hidden details kept when an admin edits the delivery address (the form only has the visible fields)
-const HIDDEN_ADDRESS_FIELDS = ['clientIp', 'browser', 'coupon', 'source'];
+const HIDDEN_ADDRESS_FIELDS = ['clientIp', 'browser', 'coupon', 'source', 'shipping'];
 
 function parseAddress(address) {
   try {
@@ -125,6 +126,18 @@ function parseAddress(address) {
   } catch (e) {
     return {};
   }
+}
+
+const SHIPPING_UNAVAILABLE = (pin) => `We couldn't work out the shipping charge to PIN code ${pin} just now. Please try again in a few minutes, or message us on WhatsApp and we'll help you order.`;
+
+// Adds Delhivery's shipping charge for this address (utils/shippingRate.js) to a priced cart, and
+// keeps it with the checkout (address JSON: shipping), so the order records what was charged
+async function addShipping(cleanAddress, priced) {
+  const quote = await shippingQuote({ pin: cleanAddress.pincode, state: cleanAddress.state, lines: priced.lines });
+  if (!quote) throw new CheckoutError(SHIPPING_UNAVAILABLE(cleanAddress.pincode));
+  // carrier: the courier planned at checkout ('india-post' where Delhivery doesn't deliver)
+  cleanAddress.shipping = { charge: quote.charge, grams: quote.grams, carrier: quote.courier, mode: 'S', pricedPin: quote.pin, ...(quote.stored && { stored: true }) };
+  return withShipping(priced, quote.charge);
 }
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
@@ -653,6 +666,28 @@ router.get('/delivery-time/:pin', async (req, res) => {
 });
 
 // ==========================================
+// SHIPPING CHARGE (public): Delhivery's price for the cart's parcel to a PIN code, shown in the order
+// summary before paying. The checkout routes work it out again themselves (addShipping).
+//   POST /shipping-quote { items: [{ id, weight, quantity }], pincode, state }
+//     -> { shipping: 132, grams: 600, nearby: false, courier: 'delhivery' | 'india-post' }
+//     -> 503 { error } when Delhivery can't give a price
+// ==========================================
+router.post('/shipping-quote', async (req, res) => {
+  try {
+    const pin = String(req.body?.pincode ?? '').trim();
+    if (!PINCODE_REGEX.test(pin)) return res.status(400).json({ error: 'A PIN code has 6 digits.' });
+    const priced = await priceCart(prisma, req.body.items, '', { enforceAvailability: false });
+    const quote = await shippingQuote({ pin, state: String(req.body.state ?? '').slice(0, 100), lines: priced.lines });
+    if (!quote) return res.status(503).json({ error: SHIPPING_UNAVAILABLE(pin) });
+    return res.json({ shipping: quote.charge, grams: quote.grams, nearby: quote.nearby, courier: quote.courier });
+  } catch (error) {
+    if (error instanceof CheckoutError) return res.status(error.status).json({ error: error.message });
+    console.error('Shipping quote error:', error);
+    return res.status(500).json({ error: 'Could not work out the shipping charge.' });
+  }
+});
+
+// ==========================================
 // RAZORPAY CHECKOUT ROUTE
 // ==========================================
 router.post('/create-razorpay-order', optionalAuth, async (req, res) => {
@@ -665,8 +700,9 @@ router.post('/create-razorpay-order', optionalAuth, async (req, res) => {
     const { browser, eventId: metaEventId } = readMetaBrowser(req.body.meta, req);
     cleanAddress.browser = browser;
 
-    // Price the cart entirely on the server (prices, stock, coupon, shipping come from our DB/config)
-    const priced = await priceCart(prisma, items, couponCode);
+    // Price the cart entirely on the server (prices, stock and coupon from our DB/config, shipping
+    // from Delhivery for this PIN code)
+    const priced = await addShipping(cleanAddress, await priceCart(prisma, items, couponCode));
     await assertCouponAllowed(priced, req.user, cleanAddress);
     addReportDetails(cleanAddress, req.body.source, priced);
 
@@ -722,8 +758,9 @@ router.post('/create-checkout-session', optionalAuth, async (req, res) => {
     cleanAddress.browser = browser;
     const frontendUrl = FRONTEND_URL;
 
-    // Price the cart entirely on the server (prices, stock, coupon, shipping come from our DB/config)
-    const priced = await priceCart(prisma, items, couponCode);
+    // Price the cart entirely on the server (prices, stock and coupon from our DB/config, shipping
+    // from Delhivery for this PIN code)
+    const priced = await addShipping(cleanAddress, await priceCart(prisma, items, couponCode));
     await assertCouponAllowed(priced, req.user, cleanAddress);
     addReportDetails(cleanAddress, req.body.source, priced);
 
@@ -747,14 +784,14 @@ router.post('/create-checkout-session', optionalAuth, async (req, res) => {
       };
     });
 
-    // 2. Add shipping fee if subtotal is below the free-shipping threshold
+    // 2. Add the shipping charge (Delhivery's price for this PIN code)
     if (priced.shipping > 0) {
       lineItems.push({
         price_data: {
           currency: 'inr',
           product_data: {
             name: 'Shipping Charges',
-            description: 'Shipping cost for orders below ₹500',
+            description: 'Delhivery shipping to your PIN code',
           },
           unit_amount: Math.round(priced.shipping * 100),
         },
@@ -846,7 +883,10 @@ async function finalizeRazorpayPayment({ razorpayOrderId, razorpayPaymentId, leg
   const rzpOrder = await razorpay.orders.fetch(razorpayOrderId);
 
   // Re-price the stored cart. Availability is not enforced here: the customer has already paid.
-  const priced = await priceCart(prisma, pending.items, pending.couponCode, { enforceAvailability: false });
+  const priced = withShipping(
+    await priceCart(prisma, pending.items, pending.couponCode, { enforceAvailability: false }),
+    storedShipping(pending.address) ?? 0 // the shipping charged at checkout (none stored on older checkouts)
+  );
   if (!rzpOrder.notes || rzpOrder.notes.cartHash !== priced.cartHash) {
     throw new CheckoutError(`Cart does not match the paid order. Please contact support with your payment ID: ${razorpayPaymentId}`);
   }
@@ -1237,10 +1277,11 @@ export async function listAbandonedCheckouts() {
     const subtotal = items.reduce((sum, item) => sum + (item.unitPrice || 0) * item.quantity, 0);
     const coupon = COUPONS[checkout.couponCode];
     const discount = coupon ? Math.min(coupon.discount, subtotal) : 0;
-    const shipping = subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_CHARGE : 0;
+    // The shipping quoted at checkout; older checkouts had the flat charge below the free-shipping amount
+    const shipping = storedShipping(address) ?? (subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_CHARGE : 0);
 
     // eslint-disable-next-line no-unused-vars
-    const { clientIp, browser, coupon: _coupon, source, ...shippingAddress } = address;
+    const { clientIp, browser, coupon: _coupon, source, shipping: _shipping, ...shippingAddress } = address;
     byCustomer.set(customerKey, {
       id: checkout.id,
       provider: checkout.provider,
@@ -2021,7 +2062,9 @@ router.get('/admin/orders/:id/breakdown', verifyToken, async (req, res) => {
       shipping: {
         charge: amounts.shipping,
         carrier: trackingInfo(order),
-        trackingNumber: order.trackingNumber || null
+        trackingNumber: order.trackingNumber || null,
+        // Courier planned at checkout: 'india-post' where Delhivery doesn't deliver (older orders: null)
+        planned: parseAddress(order.address).shipping?.carrier || null
       },
       payment: {
         provider: order.razorpayPaymentId ? 'Razorpay' : order.stripeSessionId ? 'Stripe' : null,

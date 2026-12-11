@@ -57,10 +57,15 @@ export const SHOWN_WHERE = { OR: [{ stock: { gte: MIN_PACK_KG } }, { slug: { in:
 // Coupon amounts no longer offered, still found on past orders: STARTER was ₹70 until December 2026
 export const PAST_COUPON_DISCOUNTS = [70];
 
+// Shipping is Delhivery's price for each parcel (utils/shippingRate.js), worked out at checkout and
+// stored with the order (address JSON: shipping.charge, read by storedShipping below).
+//
+// Orders placed before that (up to December 2026) don't store it: they paid a flat charge below
+// FREE_SHIPPING_THRESHOLD and nothing from it. The rules below are kept only to read those orders.
 export const FREE_SHIPPING_THRESHOLD = 500;
 export const SHIPPING_CHARGE = 50;
-// Earlier charges, oldest first, each with the time the next one was pushed. Orders don't store their
-// shipping charge, so shippingForOrder reads each order with the charge in force when it was placed.
+// Earlier charges, oldest first, each with the time the next one was pushed. shippingForOrder reads
+// each old order with the charge in force when it was placed.
 // Keep in sync with SHIPPING_HISTORY in frontend/src/pages/Dashboard.jsx.
 export const SHIPPING_HISTORY = [
   { charge: 100, until: '2026-12-07T23:26:45+05:30' },
@@ -93,6 +98,22 @@ export function shippingForOrder(itemsTotal, total, date) {
     return discounts.some((discount) => Math.abs(gap - discount) < 1);
   };
   return charges.find(fits) ?? charges[0];
+}
+
+// The shipping charge stored with an order or checkout (its address JSON, or the parsed object), or
+// null for orders from before shipping was stored
+export function storedShipping(address) {
+  let parsed = address;
+  if (typeof address === 'string') {
+    try { parsed = JSON.parse(address); } catch { return null; }
+  }
+  const charge = Number(parsed?.shipping?.charge);
+  return parsed?.shipping && Number.isFinite(charge) && charge >= 0 ? charge : null;
+}
+
+// A priced cart (from priceCart) with its shipping charge added to the total
+export function withShipping(priced, shipping) {
+  return { ...priced, shipping, total: Math.round(Math.max(0, priced.subtotal - priced.discount) + shipping) };
 }
 export const MAX_LINES = 50;
 export const MAX_QUANTITY_PER_LINE = 50;
@@ -228,7 +249,8 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
     throw new CheckoutError(`${appliedCoupon.code} is for orders of ₹${minSubtotal} or more. Add ₹${Math.ceil(minSubtotal - subtotal)} more to use it.`);
   }
   const discount = appliedCoupon ? Math.min(appliedCoupon.discount, subtotal) : 0;
-  const shipping = subtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_CHARGE : 0;
+  // Shipping depends on the delivery PIN code: added with withShipping once it is known
+  const shipping = 0;
   const total = Math.round(Math.max(0, subtotal - discount) + shipping);
 
   return {

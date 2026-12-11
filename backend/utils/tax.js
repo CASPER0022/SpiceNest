@@ -6,7 +6,7 @@
 //   Other states and UTs:   goods 5% IGST,                shipping 18% IGST
 // Row labels follow the format of the monthly sheets used so far, e.g. "IN-KL-2.5% CGST-1".
 // ==========================================
-import { shippingForOrder } from './pricing.js';
+import { shippingForOrder, storedShipping } from './pricing.js';
 
 export const GST_RATE = 0.05; // spices
 export const SHIPPING_GST_RATE = 0.18; // delivery charge
@@ -58,14 +58,15 @@ export function matchState(value) {
 const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
- * How an order's total was made up. Orders keep the price paid per item and the total; shipping,
- * the coupon discount and the rupee rounding are derived the way checkout charged them
+ * How an order's total was made up. Orders keep the price paid per item, the total and (since the
+ * Delhivery-priced shipping) the shipping charge; the coupon discount and the rupee rounding are
+ * derived from those. Older orders' shipping is derived the way checkout charged it then
  * (utils/pricing.js). Items need { price, quantity }.
  */
 export function orderAmounts(order) {
   const total = Number(order.totalAmount) || 0;
   const itemsTotal = round2((order.items || []).reduce((sum, item) => sum + Number(item.price) * item.quantity, 0));
-  const shipping = shippingForOrder(itemsTotal, total, order.createdAt);
+  const shipping = storedShipping(order.address) ?? shippingForOrder(itemsTotal, total, order.createdAt);
   const gap = round2(itemsTotal + shipping - total);
   const discount = gap >= 1 ? Math.round(gap) : 0; // coupons are whole rupees
   const roundOff = round2(total - (itemsTotal + shipping - discount));

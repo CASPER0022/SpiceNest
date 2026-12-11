@@ -45,8 +45,6 @@ export default function CartDrawer() {
     navigate('/shop', { replace: Boolean(window.history.state?.cartDrawer) });
   };
 
-  const amountAwayFromFreeDelivery = Math.max(0, 500 - cartTotal);
-
   return (
     <>
       {/* Backdrop */}
@@ -70,25 +68,6 @@ export default function CartDrawer() {
           >
             <X size={24} />
           </button>
-        </div>
-
-        {/* Free Delivery Bar */}
-        <div className="px-5 py-3 bg-gray-50 border-b border-gray-100 text-sm">
-          {amountAwayFromFreeDelivery > 0 ? (
-            <>
-              <p className="text-gray-600 mb-2">Add <span className="font-bold text-gray-900">{rupees(amountAwayFromFreeDelivery)}</span> more for <span className="font-bold text-gray-900">Free Delivery</span></p>
-              <div className="w-full bg-gray-200 rounded-full h-1.5">
-                <div 
-                  className="bg-emerald-600 h-1.5 rounded-full transition-all duration-500" 
-                  style={{ width: `${Math.min(100, (cartTotal / 500) * 100)}%` }}
-                ></div>
-              </div>
-            </>
-          ) : (
-            <p className="text-emerald-600 font-bold flex items-center justify-center">
-              🎉 You got Free Delivery!
-            </p>
-          )}
         </div>
 
         {/* Cart Items */}
@@ -148,7 +127,7 @@ export default function CartDrawer() {
               <span className="text-2xl font-black text-gray-900">{rupees(cartTotal)}</span>
             </div>
             <p className="text-xs text-gray-500 text-center mb-4">
-              Inclusive of all taxes. Shipping calculated at checkout.
+              Inclusive of all taxes. Shipping is added at checkout, at the courier's price for your PIN code.
             </p>
             
             <button 

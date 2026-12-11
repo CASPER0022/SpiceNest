@@ -32,7 +32,7 @@ const BUY_BAR_HEIGHT = 64;
 
 // Delivery, quality and FSSAI promises: one compact row of three under the description
 const TRUST_BADGES = [
-  { icon: Truck, title: 'Free delivery', text: 'Orders over ₹500' },
+  { icon: Truck, title: 'All India delivery', text: 'Shipped with Delhivery' },
   { icon: ShieldCheck, title: 'Quality guarantee', text: '100% farm fresh' },
   { icon: Leaf, title: 'FSSAI registered', text: 'Licensed food seller' }
 ];

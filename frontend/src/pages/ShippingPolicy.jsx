@@ -20,11 +20,19 @@ export default function ShippingPolicy() {
 
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-emerald-800">Shipping charges</h2>
+          <p>
+            You pay what our courier, <strong>Delhivery</strong>, charges for your parcel. The price depends on the parcel&apos;s weight (your
+            packs plus about 100 g of packing) and on how far it travels from Idukki to your PIN code. For example:
+          </p>
           <div className="bg-gray-50 border border-gray-100 p-6 rounded-2xl text-sm font-semibold text-gray-700 space-y-2">
-            <p>Orders of <strong>₹500 or more</strong>: <strong className="text-emerald-700">free shipping</strong></p>
-            <p>Orders below ₹500: <strong>₹50</strong> flat shipping charge</p>
+            <p>One 100 g or 250 g pack: about <strong>₹43</strong> within Kerala, about <strong>₹69</strong> to most other cities</p>
+            <p>One 500 g pack: about <strong>₹82</strong> within Kerala, about <strong>₹132</strong> to most other cities</p>
+            <p>One 1 kg pack: about <strong>₹122</strong> within Kerala, about <strong>₹192</strong> to most other cities</p>
           </div>
-          <p>The shipping charge, if any, is shown in your cart before you pay. There are no other delivery charges.</p>
+          <p>
+            The North-East, Jammu and Kashmir, Ladakh and the islands cost a little more. The exact shipping charge for your order is shown at
+            checkout as soon as you enter your PIN code, before you pay. There are no other delivery charges.
+          </p>
         </section>
 
         <section className="space-y-3">

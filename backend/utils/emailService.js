@@ -1,6 +1,7 @@
 import { BrevoClient } from '@getbrevo/brevo';
 import dotenv from 'dotenv';
 import { plainPersonName } from './personName.js';
+import { orderAmounts } from './tax.js';
 
 dotenv.config();
 
@@ -732,10 +733,9 @@ export function orderProcessingHtml(order, { name = '', trackingUrl = '' } = {})
   const g = orderGoods(order);
   const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
   const logo = absoluteImageUrl('/images/logo.jpg');
-  // The order keeps only the amount paid, so a coupon discount (or a shipping charge) is the
-  // difference between the item prices and that amount
-  const itemsTotal = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const difference = Math.round((itemsTotal - Number(order.totalAmount || 0)) * 100) / 100;
+  // Items, shipping and coupon discount as the order was charged (utils/tax.js orderAmounts)
+  const { itemsTotal, shipping, discount } = orderAmounts(order);
+  const showBreakdown = shipping > 0 || discount > 0;
   const amountRow = (label, value, color = BRAND.muted) => `
             <tr>
               <td colspan="2" style="padding:10px 0 0;font-family:${SANS};font-size:14px;color:${color};">${label}</td>
@@ -786,9 +786,9 @@ export function orderProcessingHtml(order, { name = '', trackingUrl = '' } = {})
           <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">Being packed for you</div>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
             ${order.items.map(confirmationItemRow).join('')}
-            ${difference !== 0 ? amountRow('Items', rupeesText(itemsTotal)) : ''}
-            ${difference > 0 ? amountRow('Discount', `&minus;${rupeesText(difference)}`, BRAND.green) : ''}
-            ${difference < 0 ? amountRow('Shipping', rupeesText(-difference)) : ''}
+            ${showBreakdown ? amountRow('Items', rupeesText(itemsTotal)) : ''}
+            ${shipping > 0 ? amountRow('Shipping', rupeesText(shipping)) : ''}
+            ${discount > 0 ? amountRow('Discount', `&minus;${rupeesText(discount)}`, BRAND.green) : ''}
             <tr>
               <td colspan="2" style="padding:14px 0 0;font-family:${SANS};font-size:14px;color:${BRAND.muted};">Total paid (incl. all taxes and shipping)</td>
               <td style="padding:14px 0 0;text-align:right;font-family:${SERIF};font-size:20px;font-weight:bold;color:${BRAND.green};white-space:nowrap;">${rupeesText(order.totalAmount)}</td>

@@ -323,7 +323,6 @@ export function SpiceMixCalculator() {
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const KIT_SLUGS = SPICE_KIT.slugs;
 const KIT_WEIGHT = SPICE_KIT.weight;
-const FREE_DELIVERY_FROM = 500; // as in the cart drawer
 const rupees = (amount) => `₹${Math.round(amount).toLocaleString('en-IN')}`;
 const spiceName = (slug) => PLUM_CAKE_SPICES.find((s) => s.slug === slug)?.name || slug;
 
@@ -414,9 +413,6 @@ export function SpiceKit() {
               <p className="text-3xl font-black">{rupees(total)}</p>
             ) : (
               <span className="h-9 w-24 rounded-lg bg-white/10 animate-pulse" aria-label="Loading price" />
-            )}
-            {products && total >= FREE_DELIVERY_FROM && (
-              <span className="rounded-full bg-emerald-800 px-3 py-1 text-xs font-bold text-emerald-100">Free delivery</span>
             )}
           </div>
           <button

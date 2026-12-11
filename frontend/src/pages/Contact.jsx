@@ -75,8 +75,8 @@ const FAQS = [
     )
   },
   {
-    q: 'Is shipping free?',
-    a: 'Yes, on orders of ₹500 or more. Orders below ₹500 have a flat ₹50 shipping charge, shown in your cart before you pay.'
+    q: 'How much is shipping?',
+    a: 'Shipping is what our courier, Delhivery, charges for your parcel: it depends on its weight and your PIN code. For example, a 100 g or 250 g pack costs about ₹43 within Kerala and about ₹69 to most other cities. The exact amount is shown at checkout as soon as you enter your PIN code, before you pay.'
   },
   {
     q: 'Where is my order?',

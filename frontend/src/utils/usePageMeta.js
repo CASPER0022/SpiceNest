@@ -5,7 +5,7 @@ const SITE_URL = 'https://www.idukkiorigins.com';
 const HOME_TITLE = `${SITE} | Farm-Direct Spices from Idukki, Kerala`;
 // Under ~155 characters, so Google shows it in full
 export const DEFAULT_DESCRIPTION =
-  'Farm-direct whole spices from Idukki, Kerala: black pepper, cardamom, cloves, nutmeg and mace, bought straight from our farmers. Free shipping over ₹500.';
+  'Farm-direct whole spices from Idukki, Kerala: black pepper, cardamom, cloves, nutmeg and mace, bought straight from our farmers and shipped across India.';
 // Picture shown when a page is shared on WhatsApp, Facebook, Instagram or X
 export const DEFAULT_SHARE_IMAGE = '/images/share/idukki-origins.jpg';
 

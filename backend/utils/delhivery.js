@@ -160,6 +160,30 @@ export function boxForGrams(grams) {
   return [length, breadth, height];
 }
 
+// Whether Delhivery delivers prepaid parcels to `pin`: true, false (not on its list of PIN codes, or
+// prepaid not offered there; such parcels go by India Post), or null when Delhivery can't be asked.
+// Answers are kept for the day. Never throws.
+const servesCache = new Map(); // `${day}:${pin}` -> true / false
+export async function delhiveryServes(pin) {
+  if (!TOKEN) return null;
+  const key = `${todayInIndia()}:${pin}`;
+  if (servesCache.has(key)) return servesCache.get(key);
+  try {
+    const url = new URL('/c/api/pin-codes/json/', BASE_URL);
+    url.search = new URLSearchParams({ filter_codes: pin }).toString();
+    const response = await fetch(url, { headers: { Authorization: `Token ${TOKEN}`, Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+    if (!response.ok) throw new Error(`status ${response.status}`);
+    const place = (await response.json())?.delivery_codes?.[0]?.postal_code;
+    const serves = Boolean(place) && String(place.pre_paid || '').toUpperCase() === 'Y';
+    if (servesCache.size >= CACHE_MAX) servesCache.delete(servesCache.keys().next().value);
+    servesCache.set(key, serves);
+    return serves;
+  } catch (error) {
+    console.warn(`Delhivery service check failed for ${pin}:`, error.message);
+    return null;
+  }
+}
+
 // Delhivery's price for a prepaid parcel to `pin`: { total (incl. GST), gross, zone, chargedGrams }
 // or null. mode: 'S' (Surface) or 'E' (Express). Never throws.
 export async function delhiveryPrice({ pin, grams, mode = 'S' }) {

@@ -10,7 +10,9 @@ import express from 'express';
 import prisma from '../db.js';
 import { FRONTEND_URL } from '../config.js';
 import { getProductsVersion } from '../utils/cache.js';
-import { packsFor, getUnitPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, SHOWN_WHERE } from '../utils/pricing.js';
+import { packsFor, getUnitPrice, SHOWN_WHERE } from '../utils/pricing.js';
+import { orderGrams } from '../utils/delhivery.js';
+import { listingShippingFor } from '../utils/shippingRate.js';
 
 const router = express.Router();
 
@@ -82,6 +84,8 @@ async function loadFeedItems() {
     if (images.length === 0) continue; // image_link is required
 
     for (const [weight, option] of Object.entries(packsFor(product))) {
+      // A parcel holding just this pack: the pack plus its packing (100 g, honey 150 g)
+      const parcelGrams = orderGrams({ items: [{ weight, quantity: 1, product }] });
       // Same rounding as the product page shows
       const price = Math.round(product.price * option.multiplier);
       const salePrice = Math.round(getUnitPrice(product.price, weight, product));
@@ -96,10 +100,11 @@ async function loadFeedItems() {
         inStock: product.stock >= option.kg,
         price,
         salePrice: salePrice < price ? salePrice : null,
-        shipping: (salePrice ?? price) >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_CHARGE,
+        // Shipping is Delhivery's price for the customer's PIN code, so listings show the price for
+        // most of India, Mumbai (utils/shippingRate.js)
+        shipping: await listingShippingFor(parcelGrams),
         weight,
-        // a pack with its own packing (honey: glass jar and wrapping, see PRODUCT_PACKS) weighs more
-        shippingWeight: `${Math.round(option.kg * 1000 + (option.packagingGrams || 0))} g`,
+        shippingWeight: `${parcelGrams} g`,
         // Lets Google show a comparable price per 100 g across pack sizes
         unitPricingMeasure: `${option.kg * 1000}g`,
         category: product.category,
@@ -139,10 +144,12 @@ function buildXml(items) {
     out += tag('g:product_type', item.category);
     out += tag('g:google_product_category', item.googleCategory);
     out += tag('g:shipping_weight', item.shippingWeight);
-    out += '      <g:shipping>\n';
-    out += '        <g:country>IN</g:country>\n';
-    out += `        <g:price>${formatPrice(item.shipping)}</g:price>\n`;
-    out += '      </g:shipping>\n';
+    if (item.shipping !== null) {
+      out += '      <g:shipping>\n';
+      out += '        <g:country>IN</g:country>\n';
+      out += `        <g:price>${formatPrice(item.shipping)}</g:price>\n`;
+      out += '      </g:shipping>\n';
+    }
     out += '    </item>\n';
     return out;
   });
@@ -185,7 +192,7 @@ function buildCsv(items) {
     item.category,
     item.googleCategory,
     item.shippingWeight,
-    `IN:::${formatPrice(item.shipping)}`
+    item.shipping !== null ? `IN:::${formatPrice(item.shipping)}` : ''
   ].map(cell).join(','));
   return [columns.join(','), ...rows].join('\n') + '\n';
 }

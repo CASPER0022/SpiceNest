@@ -23,7 +23,7 @@ const IMAGES = [
 const FEATURES = [
   "Direct from Idukki Farms",
   "No Middlemen",
-  "Free Delivery Rs 500+",
+  "Shipped Across India",
   "Know Your Farmer"
 ];
 

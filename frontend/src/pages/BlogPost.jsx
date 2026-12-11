@@ -168,7 +168,7 @@ function ShopCta({ title = 'Taste the Spice Route at home', image = '/images/hom
       <div className="relative p-8 sm:p-10 text-white max-w-lg">
         <h3 className="text-2xl sm:text-3xl font-black">{title}</h3>
         <p className="mt-3 text-emerald-50/90">
-          Whole spices from Idukki farmers, packed by hand and shipped across India. Free shipping on orders of ₹500 or more.
+          Whole spices from Idukki farmers, packed by hand and shipped across India.
         </p>
         <Link to="/shop" className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-extrabold text-emerald-800 hover:bg-emerald-50 transition-colors">
           Shop spices <ArrowRight className="w-4 h-4" />

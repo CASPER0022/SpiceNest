@@ -99,7 +99,8 @@ const periodDays = (range) => {
   return Math.max(1, Math.ceil((end - range.from) / (24 * 60 * 60 * 1000)));
 };
 
-// Sales figures: GST is included in all prices, shipping is ₹50 below ₹500 (same as checkout)
+// Sales figures: GST is included in all prices. Shipping is Delhivery's price, stored with each order;
+// older orders paid a flat charge below ₹500 (the rules below read those)
 const GST_RATE = 0.05;
 const FREE_SHIPPING_THRESHOLD = 500;
 // Shipping charges over time, oldest first (until = when the next one was pushed; null = current).
@@ -126,10 +127,29 @@ const NON_SALE_STATUSES = [...REFUNDED_STATUSES, 'Failed', 'Pending Payment'];
 
 // Shipping and coupon discount of one order. Orders store the price paid per item and the
 // total, so both are worked out the same way checkout charged them (and the invoice shows them).
+// Shipping charged since checkout asks Delhivery: stored with the order (address JSON: shipping.charge)
+const storedShipping = (address) => {
+  try {
+    const charge = Number((typeof address === 'string' ? JSON.parse(address) : address)?.shipping?.charge);
+    return Number.isFinite(charge) && charge >= 0 ? charge : null;
+  } catch {
+    return null;
+  }
+};
+
+// Courier planned at checkout: 'india-post' where Delhivery doesn't deliver to the PIN code (older orders: null)
+const plannedCarrier = (address) => {
+  try {
+    return (typeof address === 'string' ? JSON.parse(address) : address)?.shipping?.carrier || null;
+  } catch {
+    return null;
+  }
+};
+
 const orderBreakdown = (order) => {
   const itemsTotal = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  let shipping = 0;
-  if (itemsTotal > 0 && itemsTotal < FREE_SHIPPING_THRESHOLD) {
+  let shipping = storedShipping(order.address) ?? 0;
+  if (storedShipping(order.address) === null && itemsTotal > 0 && itemsTotal < FREE_SHIPPING_THRESHOLD) {
     const discounts = [0, ...COUPON_DISCOUNTS.map((d) => Math.min(d, itemsTotal))];
     const fits = (charge) => discounts.some((d) => Math.abs(itemsTotal + charge - order.totalAmount - d) < 1);
     const charges = shippingChargesFor(order.createdAt);
@@ -3692,11 +3712,20 @@ export default function Dashboard() {
                             </button>
                           ) : (
                             <button
-                              onClick={() => setTrackingEdit({ id: order.id, customerName, status: order.status, carrier: CARRIERS[0].id, value: '', markShipped: true, notifyCustomer: true })}
+                              onClick={() => setTrackingEdit({ id: order.id, customerName, status: order.status, carrier: plannedCarrier(order.address) === 'india-post' ? 'india-post' : CARRIERS[0].id, value: '', markShipped: true, notifyCustomer: true })}
                               className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 px-2.5 py-1.5 rounded-lg transition-colors"
                             >
                               + Add tracking
                             </button>
+                          )}
+                          {/* Delhivery doesn't deliver to this PIN code (found at checkout): it goes by India Post */}
+                          {!order.trackingNumber && ['PAID', 'Processing'].includes(order.status) && plannedCarrier(order.address) === 'india-post' && (
+                            <span
+                              title="Delhivery doesn't deliver to this PIN code. Send it by India Post, then add the tracking number."
+                              className="mt-1.5 block w-fit text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg"
+                            >
+                              Send by India Post
+                            </span>
                           )}
                           {!order.trackingNumber && ['PAID', 'Processing'].includes(order.status) && (
                             <button

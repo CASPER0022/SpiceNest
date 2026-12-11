@@ -5,7 +5,7 @@
 export const PAGE_META = {
   '/shop': {
     title: 'Shop Whole Spices',
-    description: 'Buy farm-direct black pepper, cardamom, cloves, nutmeg and mace from Idukki, Kerala in 100 g to 1 kg packs. Free shipping above ₹500.'
+    description: 'Buy farm-direct black pepper, cardamom, cloves, nutmeg and mace from Idukki, Kerala in 100 g to 1 kg packs, shipped across India.'
   },
   '/farmers': {
     title: 'Our Farmers',
@@ -37,7 +37,7 @@ export const PAGE_META = {
   },
   '/shipping-policy': {
     title: 'Shipping Policy',
-    description: 'Idukki Origins ships across India with Delhivery, DTDC and India Post. Orders dispatch within 2 working days and usually arrive in 1–8 days. Free shipping above ₹500.'
+    description: 'Idukki Origins ships across India with Delhivery, DTDC and India Post. Orders dispatch within 2 working days and usually arrive in 1–8 days. Shipping is the courier’s price for your PIN code.'
   },
   '/cancellation-return': {
     title: 'Cancellation & Return Policy',

@@ -161,7 +161,12 @@ export default function OrderBreakdown({ apiUrl, orderId, onEditTracking, tracki
           </div>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between gap-4"><dt className="text-gray-500">Charge</dt><dd className="font-semibold text-right">{shipping.charge ? `${rupees(shipping.charge)} (incl. 18% GST)` : 'Free'}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-gray-500">Courier</dt><dd className="font-semibold text-right">{shipping.carrier?.name || 'Not shipped yet'}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-gray-500">Courier</dt><dd className="font-semibold text-right">
+              {shipping.carrier?.name || 'Not shipped yet'}
+              {!shipping.trackingNumber && shipping.planned === 'india-post' && (
+                <span className="block text-xs font-bold text-amber-700">Send by India Post: Delhivery doesn&apos;t deliver to this PIN code</span>
+              )}
+            </dd></div>
             <div className="flex justify-between gap-4">
               <dt className="text-gray-500">Tracking number</dt>
               <dd className="font-mono font-semibold text-right break-all">

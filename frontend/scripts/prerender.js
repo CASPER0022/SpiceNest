@@ -267,7 +267,7 @@ ${packs.length
       const price = packPrice(product, pack);
       return `<li>${escapeHtml(packName(pack))}: ${rupees(price)}${pack.discountPercent ? ` (${pack.discountPercent}% off)` : ''}</li>`;
     }).join('')}</ul>
-<p>In stock. Free shipping on orders above ₹500.</p>`
+<p>In stock. Shipped across India; shipping is shown at checkout for your PIN code.</p>`
     : `<p>${isComingSoon(product) ? 'Coming soon.' : 'Out of stock.'}</p>`}
 ${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : ''}
 ${product.story?.trim() ? `<section>\n<h2>The story</h2>\n${storyHtml(product.story)}\n</section>` : ''}
@@ -311,7 +311,7 @@ function blogBlock(block) {
       if (!kit.length) return '';
       const total = kit.reduce((sum, p) => sum + p.price, 0);
       return `<h3>Christmas Spice Kit</h3>
-<p>${kit.length} spices for your plum cake, ${SPICE_KIT.weight.replace('g', ' g')} each, for ${rupees(total)}${total >= 500 ? ' with free delivery' : ''}:</p>
+<p>${kit.length} spices for your plum cake, ${SPICE_KIT.weight.replace('g', ' g')} each, for ${rupees(total)}:</p>
 <ul>${kit.map((p) => `<li>${link(`/product/${p.slug}`, p.name)}: ${rupees(p.price)}</li>`).join('')}</ul>`;
     }
     // The baking plan: both versions, step by step
