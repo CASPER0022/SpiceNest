@@ -172,7 +172,7 @@ export function CartProvider({ children }) {
       const existing = prev.find((item) => item.cartItemId === cartItemId || (!item.cartItemId && item.id === product.id));
       if (existing) {
         return prev.map((item) =>
-          (item.cartItemId === cartItemId || item.id === product.id) ? { ...item, quantity: item.quantity + adding } : item
+          item === existing ? { ...item, quantity: item.quantity + adding } : item
         );
       }
       return [...prev, { ...product, cartItemId, weight, price: priceToUse, quantity: adding }];

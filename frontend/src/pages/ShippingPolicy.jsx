@@ -22,7 +22,7 @@ export default function ShippingPolicy() {
           <h2 className="text-xl font-bold text-emerald-800">Shipping charges</h2>
           <p>
             You pay what our courier, <strong>Delhivery</strong>, charges for your parcel. The price depends on the parcel&apos;s weight (your
-            packs plus about 100 g of packing) and on how far it travels from Idukki to your PIN code. For example:
+            packs plus about 100 g of packaging) and on how far it travels from Idukki to your PIN code. For example:
           </p>
           <div className="bg-gray-50 border border-gray-100 p-6 rounded-2xl text-sm font-semibold text-gray-700 space-y-2">
             <p>One 100 g or 250 g pack: about <strong>₹43</strong> within Kerala, about <strong>₹69</strong> to most other cities</p>

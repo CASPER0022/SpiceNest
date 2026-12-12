@@ -15,7 +15,7 @@ import { normalizeIndianMobile } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees } from '../utils/money';
-import { gramsText } from '../utils/packs';
+import { gramsText, packSaving, cartSavings } from '../utils/packs';
 import { visitSource } from '../utils/visitSource';
 
 const loadRazorpayScript = () => {
@@ -547,6 +547,7 @@ export default function Cart() {
             <ul className="divide-y divide-gray-100">
               {cartItems.map((item) => {
                 const itemId = item.cartItemId || item.id;
+                const saving = packSaving(item);
                 return (
                 <li key={itemId} className="p-4 sm:p-6 flex items-center gap-4 sm:gap-6">
                   <img src={thumbSrc(item.images ? item.images[0] : item.image)} onError={onThumbError(item.images ? item.images[0] : item.image)} alt={item.name} className="w-20 h-20 object-cover rounded-xl shadow-sm shrink-0" />
@@ -554,7 +555,11 @@ export default function Cart() {
                   <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
                     <div className="flex-1 min-w-0">
                       <h3 className="text-base sm:text-lg font-bold text-gray-900 leading-snug">{item.name} <span className="text-sm text-gray-500 font-normal">({item.weight || '100g'})</span></h3>
-                      <p className="text-emerald-600 font-bold">{rupees(item.price)}</p>
+                      <p className="text-emerald-600 font-bold">
+                        {saving && <span className="mr-2 text-sm font-normal text-gray-400 line-through">{rupees(saving.fullPrice)}</span>}
+                        {rupees(item.price)}
+                        {saving && <span className="ml-2 px-1.5 py-0.5 text-xs bg-amber-100 text-amber-800 font-bold rounded align-middle">{saving.percent}% off</span>}
+                      </p>
                       {stockProblem(item) && <p className="text-sm font-semibold text-red-600 mt-1" role="alert">{stockProblem(item)}</p>}
                     </div>
                     <div className="flex items-center gap-3">
@@ -571,6 +576,9 @@ export default function Cart() {
                 </li>
               )})}
             </ul>
+            {cartSavings(cartItems) > 0 && (
+              <p className="px-4 sm:px-6 py-3 border-t border-gray-100 bg-amber-50 text-sm font-semibold text-amber-800">You saved {rupees(cartSavings(cartItems))} with bigger packs</p>
+            )}
           </div>
 
           {isDesktop && addressSection}
@@ -690,8 +698,10 @@ export default function Cart() {
 
               return (
                 <div className="space-y-3 mb-6">
-                  <div className="flex justify-between text-gray-600 font-medium">
-                    <span>Subtotal</span>
+                  <div className="flex justify-between gap-4 text-gray-600 font-medium">
+                    <span>
+                      Subtotal
+                    </span>
                     <span>{rupees(cartTotal)}</span>
                   </div>
                   <div className="flex justify-between gap-4 text-gray-600 font-medium">
@@ -699,7 +709,7 @@ export default function Cart() {
                       Shipping
                       {/* India Post where Delhivery doesn't deliver (same price) */}
                       {shippingStatus === 'ready' && <span className="block text-xs font-normal text-gray-400">{shippingAnswer.courier === 'india-post' ? 'India Post' : 'Delhivery'}, {parcel} parcel</span>}
-                      {shippingStatus === 'ready' && shippingAnswer.packing > 0 && <span className="block text-xs font-normal text-gray-400">{weightText(shippingAnswer.contents)} of packs + {weightText(shippingAnswer.packing)} packing</span>}
+                      {shippingStatus === 'ready' && shippingAnswer.packing > 0 && <span className="block text-xs font-normal text-gray-400">{weightText(shippingAnswer.contents)} of packs + {weightText(shippingAnswer.packing)} packaging</span>}
                     </span>
                     <span className="text-right">
                       {shippingStatus === 'ready' && rupees(shippingCharge)}

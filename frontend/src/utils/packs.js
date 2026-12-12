@@ -61,6 +61,20 @@ export function parcelOf(items) {
 }
 export const gramsText = (grams) => (grams >= 1000 ? `${(grams / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })}\u00a0kg` : `${grams}\u00a0g`);
 
+// The bigger-pack discount on a cart item (its price is already the discounted pack price):
+// { percent, fullPrice } of one pack, or null for a pack with no discount
+export function packSaving(item) {
+  const percent = packsFor(item).find((pack) => pack.label === item.weight)?.discountPercent || 0;
+  if (!percent) return null;
+  return { percent, fullPrice: Math.round(Number(item.price || 0) / (1 - percent / 100)) };
+}
+// What the bigger-pack discounts take off the whole cart (₹)
+export const cartSavings = (items) =>
+  Math.round(items.reduce((sum, item) => {
+    const saving = packSaving(item);
+    return sum + (saving ? (saving.fullPrice - Number(item.price || 0)) * (item.quantity || 1) : 0);
+  }, 0));
+
 // "350 g" from "350g". A product sold in one fixed size (netWeight) shows it as its net weight,
 // so the page doesn't offer a choice of one
 export const packName = (pack) => pack.label.replace(/(\d)(k?g)$/i, '$1 $2');

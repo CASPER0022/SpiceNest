@@ -4,7 +4,7 @@ import { thumbSrc, onThumbError } from '../utils/images';
 import { X, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { rupees } from '../utils/money';
-import { parcelOf, gramsText } from '../utils/packs';
+import { parcelOf, gramsText, packSaving, cartSavings } from '../utils/packs';
 
 export default function CartDrawer() {
   const { cartItems, updateQuantity, canAddMore, stockProblem, removeFromCart, cartTotal, isCartOpen, setIsCartOpen, clearCart } = useCart();
@@ -95,13 +95,17 @@ export default function CartDrawer() {
               <ul className="space-y-6">
                 {cartItems.map((item) => {
                   const itemId = item.cartItemId || item.id;
+                  const saving = packSaving(item);
                   return (
                   <li key={itemId} className="flex gap-4">
                     <img src={thumbSrc(item.images ? item.images[0] : item.image)} onError={onThumbError(item.images ? item.images[0] : item.image)} alt={item.name} className="w-20 h-20 object-cover rounded-xl border border-gray-100" />
                     <div className="flex-1 flex flex-col justify-between">
                       <div>
                         <h3 className="text-sm font-bold text-gray-900 leading-tight mb-1">{item.name}</h3>
-                        <p className="text-xs text-gray-500">{item.weight || '100g'}</p>
+                        <p className="text-xs text-gray-500">
+                          {item.weight || '100g'}
+                          {saving && <span className="ml-2 px-1.5 py-0.5 bg-amber-100 text-amber-800 font-bold rounded">{saving.percent}% off</span>}
+                        </p>
                       </div>
                       <div className="flex items-center justify-between mt-2">
                         <div className="flex items-center border border-gray-200 rounded-md bg-white">
@@ -110,7 +114,10 @@ export default function CartDrawer() {
                           <button onClick={() => updateQuantity(itemId, item.quantity + 1)} disabled={!canAddMore(item)} aria-label={canAddMore(item) ? `Add one more ${item.name}` : `No more ${item.name} in stock`} title={canAddMore(item) ? undefined : 'No more in stock'} className="p-1 hover:bg-gray-100 text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"><Plus size={14} /></button>
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className="font-bold text-gray-900">{rupees(item.price)}</span>
+                          <span className="text-right leading-tight">
+                            {saving && <span className="block text-xs text-gray-400 line-through">{rupees(saving.fullPrice)}</span>}
+                            <span className="font-bold text-gray-900">{rupees(item.price)}</span>
+                          </span>
                           <button onClick={() => removeFromCart(itemId)} className="text-gray-400 hover:text-red-500 transition-colors">
                             <Trash2 size={16} />
                           </button>
@@ -132,12 +139,15 @@ export default function CartDrawer() {
               <span className="text-gray-600 font-medium text-lg">Subtotal</span>
               <span className="text-2xl font-black text-gray-900">{rupees(cartTotal)}</span>
             </div>
+            {cartSavings(cartItems) > 0 && (
+              <p className="text-xs font-semibold text-amber-700 text-right">You saved {rupees(cartSavings(cartItems))} with bigger packs</p>
+            )}
             {/* The courier charges by weight step (500 g, then 1 kg): what still fits for the same shipping */}
             {(() => {
               const parcel = parcelOf(cartItems);
               return (
                 <p className="text-xs text-gray-500 mt-1 mb-3">
-                  Shipping added at checkout. Parcel {gramsText(parcel.grams)} with packing.
+                  Shipping added at checkout. Parcel {gramsText(parcel.grams)} with packaging.
                   {parcel.room >= 100 && <span className="font-semibold text-emerald-700"> You can add up to {gramsText(parcel.room)} more and pay the same shipping charge.</span>}
                 </p>
               );
