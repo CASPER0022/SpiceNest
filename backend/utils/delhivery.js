@@ -144,10 +144,15 @@ const clean = (text) => oneLine(text).replace(/[&#%;\\"']/g, ' ').replace(/\s+/g
 // PACKAGING_GRAMS, or more when a pack needs heavier packing (honey jar: 150 g in all, see
 // PRODUCT_PACKS in pricing.js); the heaviest one counts once for the whole parcel.
 const packingGrams = (item) => (item.product ? packsFor(item.product)[item.weight]?.packagingGrams : 0) || 0;
-export const orderGrams = (order) => {
+// The parcel split into its contents and its packing: { contents, packing } in grams
+export const parcelParts = (order) => {
   const items = order.items || [];
   const contents = items.reduce((sum, item) => sum + packGrams(item.weight) * (item.quantity || 1), 0);
-  return contents + Math.max(PACKAGING_GRAMS, ...items.map(packingGrams));
+  return { contents, packing: Math.max(PACKAGING_GRAMS, ...items.map(packingGrams)) };
+};
+export const orderGrams = (order) => {
+  const { contents, packing } = parcelParts(order);
+  return contents + packing;
 };
 
 // A box (length, breadth, height in whole cm, about 1.5 : 1.2 : 1) as large as possible while its

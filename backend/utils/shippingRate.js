@@ -14,7 +14,7 @@
 // Ladakh and the islands). For those the charge is the same, and the order is marked to go by
 // India Post (courier: 'india-post'), which the checkout and the dashboard show.
 // ==========================================
-import { delhiveryPrice, delhiveryServes, orderGrams } from './delhivery.js';
+import { delhiveryPrice, delhiveryServes, parcelParts } from './delhivery.js';
 import { matchState } from './tax.js';
 
 // A main city PIN code for each state and union territory (names as in tax.js STATE_CODES)
@@ -65,6 +65,11 @@ async function priceFor(pin, grams) {
   return price;
 }
 
+// Delhivery prices a parcel by weight step: every 500 g up to 2 kg, then every 1 kg (checked on
+// 12 December 2026 for Mumbai, Kerala and Assam). The price is the same for any weight up to the top
+// of the parcel's step: 600 g costs the same as 1 kg, 2.2 kg the same as 3 kg.
+export const stepTopGrams = (grams) => (grams <= 2000 ? Math.ceil(grams / 500) * 500 : Math.ceil(grams / 1000) * 1000);
+
 // ₹43.47 -> ₹44 (the paise are rounded first, so ₹43.00000001 stays ₹43)
 const roundUpToRupee = (amount) => Math.ceil(Math.round(amount * 100) / 100);
 
@@ -72,19 +77,22 @@ const roundUpToRupee = (amount) => Math.ceil(Math.round(amount * 100) / 100);
  * The shipping charge for cart lines ({ weight, quantity, product }) sent to `pin` in `state`:
  *   { charge, grams, pin: the PIN code priced, nearby: true when that is not the customer's own,
  *     stored: true when Delhivery didn't answer and the stored Mumbai price was used,
- *     courier: 'delhivery', or 'india-post' when Delhivery doesn't deliver to the PIN code }
+ *     courier: 'delhivery', or 'india-post' when Delhivery doesn't deliver to the PIN code,
+ *     contents, packing: the parcel weight split into packs and packing (g),
+ *     stepTop: the weight (g) up to which the parcel costs the same }
  * or null for an invalid PIN code or an empty cart. Never throws.
  */
 export async function shippingQuote({ pin, state, lines }) {
   const target = String(pin || '').trim();
   if (!PIN_REGEX.test(target) || !lines?.length) return null;
-  const grams = orderGrams({ items: lines.map((line) => ({ weight: line.weight, quantity: line.quantity, product: line.product })) });
+  const { contents, packing } = parcelParts({ items: lines.map((line) => ({ weight: line.weight, quantity: line.quantity, product: line.product })) });
+  const grams = contents + packing;
 
   // Asked together: the price, and whether Delhivery delivers there at all (unknown counts as yes)
   const [own, serves] = await Promise.all([priceFor(target, grams), delhiveryServes(target)]);
   const courier = serves === false ? 'india-post' : 'delhivery';
   const quote = await priceQuote(target, state, grams, own);
-  return { ...quote, courier };
+  return { ...quote, courier, contents, packing, stepTop: stepTopGrams(grams) };
 }
 
 async function priceQuote(target, state, grams, own) {

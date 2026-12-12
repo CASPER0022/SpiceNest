@@ -4,6 +4,7 @@ import { thumbSrc, onThumbError } from '../utils/images';
 import { X, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { rupees } from '../utils/money';
+import { parcelOf, gramsText } from '../utils/packs';
 
 export default function CartDrawer() {
   const { cartItems, updateQuantity, canAddMore, stockProblem, removeFromCart, cartTotal, isCartOpen, setIsCartOpen, clearCart } = useCart();
@@ -54,7 +55,7 @@ export default function CartDrawer() {
       />
 
       {/* Drawer */}
-      <div className="fixed top-0 right-0 h-full w-full sm:w-[400px] bg-white shadow-2xl z-[70] flex flex-col transform transition-transform duration-300 translate-x-0">
+      <div className="fixed top-0 right-0 h-full w-[80%] sm:w-[400px] bg-white shadow-2xl z-[70] flex flex-col transform transition-transform duration-300 translate-x-0">
         
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-gray-100">
@@ -85,7 +86,12 @@ export default function CartDrawer() {
             </div>
           ) : (
             <div className="space-y-6">
-              <p className="text-sm text-gray-500 font-medium">{cartItems.length} item{cartItems.length > 1 ? 's' : ''} in your cart</p>
+              <div className="flex justify-between items-center">
+                <p className="text-sm text-gray-500 font-medium">{cartItems.length} item{cartItems.length > 1 ? 's' : ''} in your cart</p>
+                <button onClick={clearCart} className="text-sm font-medium text-gray-500 hover:text-red-500 transition-colors">
+                  Clear cart
+                </button>
+              </div>
               <ul className="space-y-6">
                 {cartItems.map((item) => {
                   const itemId = item.cartItemId || item.id;
@@ -121,31 +127,35 @@ export default function CartDrawer() {
 
         {/* Footer */}
         {cartItems.length > 0 && (
-          <div className="p-5 border-t border-gray-100 bg-white">
-            <div className="flex justify-between items-center mb-4">
+          <div className="px-5 py-4 border-t border-gray-100 bg-white">
+            <div className="flex justify-between items-center">
               <span className="text-gray-600 font-medium text-lg">Subtotal</span>
               <span className="text-2xl font-black text-gray-900">{rupees(cartTotal)}</span>
             </div>
-            <p className="text-xs text-gray-500 text-center mb-4">
-              Inclusive of all taxes. Shipping is added at checkout, at the courier's price for your PIN code.
-            </p>
-            
-            <button 
-              onClick={goToShop}
-              className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3.5 px-4 rounded-xl flex justify-center items-center mb-3 transition-colors shadow-sm"
-            >
-              Add more products
-            </button>
-            <button 
-              onClick={handleProceedToCheckout}
-              className="w-full bg-white hover:bg-gray-50 border border-gray-200 text-gray-900 font-bold py-3.5 px-4 rounded-xl flex justify-center items-center transition-colors shadow-sm mb-4"
-            >
-              Proceed to Checkout
-            </button>
-            
-            <button onClick={clearCart} className="w-full text-center text-sm font-medium text-gray-500 hover:text-red-500 transition-colors">
-              Clear Cart
-            </button>
+            {/* The courier charges by weight step (500 g, then 1 kg): what still fits for the same shipping */}
+            {(() => {
+              const parcel = parcelOf(cartItems);
+              return (
+                <p className="text-xs text-gray-500 mt-1 mb-3">
+                  Shipping added at checkout. Parcel {gramsText(parcel.grams)} with packing.
+                  {parcel.room >= 100 && <span className="font-semibold text-emerald-700"> You can add up to {gramsText(parcel.room)} more and pay the same shipping charge.</span>}
+                </p>
+              );
+            })()}
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                onClick={goToShop}
+                className="w-full bg-white hover:bg-gray-50 border border-gray-200 text-gray-900 font-bold py-3 px-3 rounded-xl transition-colors shadow-sm"
+              >
+                Add more
+              </button>
+              <button
+                onClick={handleProceedToCheckout}
+                className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 px-3 rounded-xl transition-colors shadow-sm"
+              >
+                Checkout
+              </button>
+            </div>
           </div>
         )}
       </div>

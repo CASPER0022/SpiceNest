@@ -13,7 +13,7 @@ export const DEFAULT_PACKS = [
 export const PRODUCT_PACKS = {
   // Small bee (stingless bee) honey: one size, 350 g net weight
   'small-bee-honey': [
-    { label: '350g', multiplier: 1.0, kg: 0.35, discountPercent: 0, netWeight: true },
+    { label: '350g', multiplier: 1.0, kg: 0.35, discountPercent: 0, netWeight: true, packagingGrams: 150 },
   ],
 };
 
@@ -46,6 +46,20 @@ export const packPrice = (product, pack) => Number(product?.price || 0) * pack.m
 // kg of any pack size sold on the site ('100g' -> 0.1, '350g' -> 0.35), for cart stock checks
 const PACK_KG = Object.fromEntries([DEFAULT_PACKS, ...Object.values(PRODUCT_PACKS)].flat().map((pack) => [pack.label, pack.kg]));
 export const packKg = (label) => PACK_KG[String(label || '100g').toLowerCase()] || 0.1;
+
+// The parcel for cart items, as the server weighs it (backend/utils/delhivery.js parcelParts): the
+// packs plus packing (100 g, or more for a pack with its own packagingGrams, like the honey jar), and
+// the top of its Delhivery weight step (every 500 g up to 2 kg, then every 1 kg; the same as
+// stepTopGrams in backend/utils/shippingRate.js), up to which shipping costs the same.
+const PACKING_GRAMS = 100;
+export function parcelOf(items) {
+  const contents = Math.round(items.reduce((sum, item) => sum + packKg(item.weight) * 1000 * (item.quantity || 1), 0));
+  const packing = Math.max(PACKING_GRAMS, ...items.map((item) => packsFor(item).find((pack) => pack.label === item.weight)?.packagingGrams || 0));
+  const grams = contents + packing;
+  const stepTop = grams <= 2000 ? Math.ceil(grams / 500) * 500 : Math.ceil(grams / 1000) * 1000;
+  return { contents, packing, grams, stepTop, room: stepTop - grams };
+}
+export const gramsText = (grams) => (grams >= 1000 ? `${(grams / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })}\u00a0kg` : `${grams}\u00a0g`);
 
 // "350 g" from "350g". A product sold in one fixed size (netWeight) shows it as its net weight,
 // so the page doesn't offer a choice of one

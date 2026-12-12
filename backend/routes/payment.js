@@ -669,7 +669,8 @@ router.get('/delivery-time/:pin', async (req, res) => {
 // SHIPPING CHARGE (public): Delhivery's price for the cart's parcel to a PIN code, shown in the order
 // summary before paying. The checkout routes work it out again themselves (addShipping).
 //   POST /shipping-quote { items: [{ id, weight, quantity }], pincode, state }
-//     -> { shipping: 132, grams: 600, nearby: false, courier: 'delhivery' | 'india-post' }
+//     -> { shipping: 132, grams: 600, nearby: false, courier: 'delhivery' | 'india-post',
+//          contents: 500, packing: 100, stepTop: 1000 (same price up to this weight) }
 //     -> 503 { error } when Delhivery can't give a price
 // ==========================================
 router.post('/shipping-quote', async (req, res) => {
@@ -679,7 +680,10 @@ router.post('/shipping-quote', async (req, res) => {
     const priced = await priceCart(prisma, req.body.items, '', { enforceAvailability: false });
     const quote = await shippingQuote({ pin, state: String(req.body.state ?? '').slice(0, 100), lines: priced.lines });
     if (!quote) return res.status(503).json({ error: SHIPPING_UNAVAILABLE(pin) });
-    return res.json({ shipping: quote.charge, grams: quote.grams, nearby: quote.nearby, courier: quote.courier });
+    return res.json({
+      shipping: quote.charge, grams: quote.grams, nearby: quote.nearby, courier: quote.courier,
+      contents: quote.contents, packing: quote.packing, stepTop: quote.stepTop
+    });
   } catch (error) {
     if (error instanceof CheckoutError) return res.status(error.status).json({ error: error.message });
     console.error('Shipping quote error:', error);

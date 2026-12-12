@@ -30,6 +30,10 @@ export default function ShippingPolicy() {
             <p>One 1 kg pack: about <strong>₹122</strong> within Kerala, about <strong>₹192</strong> to most other cities</p>
           </div>
           <p>
+            Delhivery charges by weight step: every 500 g up to 2 kg, then every 1 kg. So a 700 g parcel costs the same as a 1 kg parcel,
+            and you can add more packs up to the end of the step without paying more for shipping. Checkout shows how much more fits.
+          </p>
+          <p>
             The North-East, Jammu and Kashmir, Ladakh and the islands cost a little more. The exact shipping charge for your order is shown at
             checkout as soon as you enter your PIN code, before you pay. There are no other delivery charges.
           </p>

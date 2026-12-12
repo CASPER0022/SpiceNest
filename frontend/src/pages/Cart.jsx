@@ -149,7 +149,7 @@ export default function Cart() {
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
         setShippingAnswer(res.ok
-          ? { key: quoteKey, status: 'ready', shipping: data.shipping, grams: data.grams, courier: data.courier }
+          ? { key: quoteKey, status: 'ready', shipping: data.shipping, grams: data.grams, courier: data.courier, contents: data.contents, packing: data.packing, stepTop: data.stepTop }
           : { key: quoteKey, status: 'failed', error: data.error || 'We couldn’t work out the shipping charge just now. Please try again.' });
       } catch {
         if (!cancelled) setShippingAnswer({ key: quoteKey, status: 'failed', error: 'We couldn’t work out the shipping charge. Please check your internet connection.' });
@@ -681,7 +681,11 @@ export default function Cart() {
             {(() => {
               const discountedSubtotal = Math.max(0, cartTotal - (activeCoupon && !shownCouponProblem ? activeCoupon.discount : 0)); // a refused coupon takes nothing off
               const finalTotal = Math.round(discountedSubtotal + shippingCharge); // same sum as the server (backend/utils/pricing.js withShipping)
-              const parcel = shippingAnswer.grams >= 1000 ? `${(shippingAnswer.grams / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg` : `${shippingAnswer.grams} g`;
+              const weightText = (grams) => (grams >= 1000 ? `${(grams / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg` : `${grams} g`);
+              const parcel = weightText(shippingAnswer.grams);
+              // Delhivery charges by weight step (500 g, then 1 kg): what still fits in this parcel's step
+              // for the same shipping. Shown only when at least the smallest pack (100 g) fits.
+              const roomGrams = shippingAnswer.stepTop ? shippingAnswer.stepTop - shippingAnswer.grams : 0;
 
               return (
                 <div className="space-y-3 mb-6">
@@ -694,6 +698,7 @@ export default function Cart() {
                       Shipping
                       {/* India Post where Delhivery doesn't deliver (same price) */}
                       {shippingStatus === 'ready' && <span className="block text-xs font-normal text-gray-400">{shippingAnswer.courier === 'india-post' ? 'India Post' : 'Delhivery'}, {parcel} parcel</span>}
+                      {shippingStatus === 'ready' && shippingAnswer.packing > 0 && <span className="block text-xs font-normal text-gray-400">{weightText(shippingAnswer.contents)} of packs + {weightText(shippingAnswer.packing)} packing</span>}
                     </span>
                     <span className="text-right">
                       {shippingStatus === 'ready' && rupees(shippingCharge)}
@@ -702,6 +707,11 @@ export default function Cart() {
                       {shippingStatus === 'failed' && <span className="text-sm text-gray-400">Not available</span>}
                     </span>
                   </div>
+                  {shippingStatus === 'ready' && roomGrams >= 100 && (
+                    <p className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">
+                      Shipping costs the same for a parcel up to {weightText(shippingAnswer.stepTop)}. You can add {weightText(roomGrams)} more without paying more for shipping.
+                    </p>
+                  )}
                   {shippingStatus === 'failed' && (
                     <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" role="alert">{shippingAnswer.error}</p>
                   )}
