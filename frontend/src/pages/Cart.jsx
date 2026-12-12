@@ -15,6 +15,7 @@ import { normalizeIndianMobile } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees } from '../utils/money';
+import { gramsText } from '../utils/packs';
 import { visitSource } from '../utils/visitSource';
 
 const loadRazorpayScript = () => {
@@ -681,7 +682,7 @@ export default function Cart() {
             {(() => {
               const discountedSubtotal = Math.max(0, cartTotal - (activeCoupon && !shownCouponProblem ? activeCoupon.discount : 0)); // a refused coupon takes nothing off
               const finalTotal = Math.round(discountedSubtotal + shippingCharge); // same sum as the server (backend/utils/pricing.js withShipping)
-              const weightText = (grams) => (grams >= 1000 ? `${(grams / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg` : `${grams} g`);
+              const weightText = gramsText;
               const parcel = weightText(shippingAnswer.grams);
               // Delhivery charges by weight step (500 g, then 1 kg): what still fits in this parcel's step
               // for the same shipping. Shown only when at least the smallest pack (100 g) fits.
@@ -709,7 +710,7 @@ export default function Cart() {
                   </div>
                   {shippingStatus === 'ready' && roomGrams >= 100 && (
                     <p className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">
-                      Shipping costs the same for a parcel up to {weightText(shippingAnswer.stepTop)}. You can add {weightText(roomGrams)} more without paying more for shipping.
+                      You can add up to {weightText(roomGrams)} more and pay the same shipping charge.
                     </p>
                   )}
                   {shippingStatus === 'failed' && (
