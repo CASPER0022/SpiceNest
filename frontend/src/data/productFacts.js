@@ -13,6 +13,8 @@ export const PRODUCT_FACTS = {
     storage: 'Keep the peppercorns whole in an airtight jar, away from heat and light, and grind only what you need. Whole pepper keeps its bite for a year or more.'
   },
   cardamom: {
+    // Product video in the gallery, second after the pouch photo (see cocoa-beans below)
+    video: { src: '/images/cardamom/cardamom-video.mp4', poster: '/images/cardamom/cardamom-video-poster.jpg', position: 2 },
     names: [
       { language: 'Malayalam', name: 'Elakka', script: 'ഏലയ്ക്ക' },
       { language: 'Hindi', name: 'Elaichi', script: 'इलायची' }
