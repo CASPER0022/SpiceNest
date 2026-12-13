@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus, Info, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Play, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus, Info, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useViewed } from '../context/ViewedContext';
 import { useAuth } from '../context/AuthContext';
@@ -105,10 +105,20 @@ export default function ProductDetails() {
   const [selectedWeight, setSelectedWeight] = useState(() => packsFor(null)[0]);
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(null);
+  // The gallery: the product's photos, plus its video (data/productFacts.js) at its place among them
+  const productVideo = PRODUCT_FACTS[product?.slug]?.video;
+  const gallery = useMemo(() => {
+    const images = product?.images || [];
+    if (!productVideo) return images;
+    const at = Math.max(0, Math.min(productVideo.position - 1, images.length));
+    return [...images.slice(0, at), productVideo.src, ...images.slice(at)];
+  }, [product, productVideo]);
+  const isVideo = (src) => Boolean(productVideo) && src === productVideo.src;
+  const videoRef = useRef(null);
   // Swipe left / right on the main photo to move through the photos (phones)
   const swipeStart = useRef(null);
   const showPhoto = (step) => {
-    const images = product?.images || [];
+    const images = gallery;
     if (images.length < 2) return;
     const current = Math.max(0, images.indexOf(activeImage || images[0]));
     setActiveImage(images[(current + step + images.length) % images.length]);
@@ -455,6 +465,24 @@ export default function ProductDetails() {
           >
             {/* Web-sized version (about half the bytes of the original); keyed so switching photos
                 starts fresh if one has to fall back to the original */}
+            {isVideo(activeImage) ? (
+              // The product video: plays on its own, silent and looping; a tap pauses or plays it.
+              // Only loaded once chosen, so the page opens as fast as before.
+              <video
+                ref={videoRef}
+                key={productVideo.src}
+                src={productVideo.src}
+                poster={productVideo.poster}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                onClick={() => { const v = videoRef.current; if (v) { if (v.paused) v.play(); else v.pause(); } }}
+                aria-label={`${product.name} video`}
+                className="w-full h-full object-cover cursor-pointer"
+              />
+            ) : (
             <SiteImg
               size="web"
               key={activeImage || product.images?.[0]}
@@ -463,6 +491,7 @@ export default function ProductDetails() {
               fetchPriority="high"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
+            )}
             {/* The chosen pack size (and its discount) on the photo, so 100g vs 500g is clear */}
             <div className="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none" aria-live="polite">
               <span className="px-3 py-1.5 rounded-full bg-white/95 text-gray-900 text-sm font-black shadow-md border border-gray-100">
@@ -475,7 +504,7 @@ export default function ProductDetails() {
               )}
             </div>
             {/* Previous / next arrows on computers (phones swipe) */}
-            {product.images?.length > 1 && (
+            {gallery.length > 1 && (
               <>
                 <button
                   type="button"
@@ -496,16 +525,16 @@ export default function ProductDetails() {
               </>
             )}
             {/* Dots showing which photo is on screen; tap one to jump to it */}
-            {product.images?.length > 1 && (
+            {gallery.length > 1 && (
               <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
-                {product.images.map((img, i) => {
-                  const active = (activeImage || product.images[0]) === img;
+                {gallery.map((img, i) => {
+                  const active = (activeImage || gallery[0]) === img;
                   return (
                     <button
                       key={i}
                       type="button"
                       onClick={() => setActiveImage(img)}
-                      aria-label={`Show photo ${i + 1} of ${product.images.length}`}
+                      aria-label={isVideo(img) ? 'Play the video' : `Show photo ${i + 1} of ${gallery.length}`}
                       className={`h-2 rounded-full transition-all cursor-pointer ${active ? 'w-5 bg-emerald-600' : 'w-2 bg-white/80 border border-gray-300'}`}
                     />
                   );
@@ -516,13 +545,25 @@ export default function ProductDetails() {
           {/* Thumbnails: a full-width row of square tiles (up to 4 across), so the photos fill the
               column beside the product details. Not on phones, where the photo swipes and its dots
               show which one is on screen. */}
-          {product.images?.length > 1 && (
-          <div className={`hidden md:grid gap-3 ${product.images.length >= 4 ? 'grid-cols-4' : product.images.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {product.images.map((img, i) => (
+          {gallery.length > 1 && (
+          <div className={`hidden md:grid gap-3 ${gallery.length >= 5 ? 'grid-cols-5' : gallery.length === 4 ? 'grid-cols-4' : gallery.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {gallery.map((img, i) => isVideo(img) ? (
+              <button
+                key={i}
+                onClick={() => setActiveImage(img)}
+                aria-label="Play the video"
+                className={`relative aspect-square rounded-2xl overflow-hidden border-2 ${activeImage === img ? 'border-emerald-500 opacity-100' : 'border-transparent opacity-70'} hover:opacity-100 transition-opacity bg-stone-50 cursor-pointer`}
+              >
+                <img src={productVideo.poster} alt={`${product.name} video`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <span className="w-9 h-9 rounded-full bg-black/55 flex items-center justify-center"><Play size={16} className="text-white fill-white ml-0.5" /></span>
+                </span>
+              </button>
+            ) : (
               <button 
                 key={i} 
                 onClick={() => setActiveImage(img)}
-                className={`aspect-square rounded-2xl overflow-hidden border-2 ${(activeImage || product.images[0]) === img ? 'border-emerald-500 opacity-100' : 'border-transparent opacity-70'} hover:opacity-100 transition-opacity bg-stone-50 cursor-pointer`}
+                className={`aspect-square rounded-2xl overflow-hidden border-2 ${(activeImage || gallery[0]) === img ? 'border-emerald-500 opacity-100' : 'border-transparent opacity-70'} hover:opacity-100 transition-opacity bg-stone-50 cursor-pointer`}
               >
                  <img 
                    src={thumbSrc(img)} 
