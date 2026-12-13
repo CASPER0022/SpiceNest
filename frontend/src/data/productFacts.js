@@ -51,7 +51,7 @@ export const PRODUCT_FACTS = {
   'cocoa-beans': {
     // A product video in the photo gallery (position: its place among the photos, 1 = first).
     // Made from the 1080 px original at 720 px, no sound (about 3 MB); the poster is its first frame.
-    video: { src: '/images/cocoa/cocoa-beans-video.mp4', poster: '/images/cocoa/cocoa-beans-video-poster.jpg', position: 3 },
+    video: { src: '/images/cocoa/cocoa-beans-video.mp4', poster: '/images/cocoa/cocoa-beans-video-poster.jpg', position: 2 },
     names: [
       { language: 'Malayalam', name: 'Kokko', script: 'കൊക്കോ' },
       { language: 'Hindi', name: 'Kokoa', script: 'कोको' }
