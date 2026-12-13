@@ -360,6 +360,23 @@ const exportAbandonedCsv = (checkouts) => {
   URL.revokeObjectURL(url);
 };
 
+// Where the customer came from, as saved with the checkout (address.source: UTM source / medium /
+// campaign, see utils/visitSource.js): "Google Ads", "Facebook", "Instagram", "Direct", a linking
+// site... null for orders placed before sources were saved. Same data as the Excel orders report.
+const SOURCE_NAMES = { google: 'Google', facebook: 'Facebook', fb: 'Facebook', instagram: 'Instagram', ig: 'Instagram', whatsapp: 'WhatsApp', youtube: 'YouTube', bing: 'Bing' };
+const orderSource = (address) => {
+  const source = address?.source;
+  if (!source || typeof source !== 'object') return null;
+  const raw = String(source.source || '').trim().toLowerCase();
+  const medium = String(source.medium || '').trim().toLowerCase();
+  const campaign = String(source.campaign || '').trim();
+  if (!raw && !campaign) return { label: 'Direct', campaign: '' };
+  const key = raw.replace(/^(www\.|m\.|l\.|lm\.)/, '').replace(/\.(com|in|co\.in)$/, '');
+  const name = SOURCE_NAMES[key] || source.source || 'Campaign';
+  const paid = ['cpc', 'ppc', 'paid', 'paid_social', 'paidsocial', 'ads', 'ad'].includes(medium);
+  return { label: paid ? `${name} Ads` : name, campaign };
+};
+
 const parseAddress = (addressStr) => {
   try {
     return typeof addressStr === 'string' ? JSON.parse(addressStr) : addressStr;
@@ -1398,7 +1415,8 @@ export default function Dashboard() {
   };
 
   const productRange = periodRange(productPeriod, productStartDate, productEndDate);
-  const productPeriodOrders = orders.filter(order => inPeriod(order.createdAt, productRange));
+  // Sales only, as in Sales Analytics: Cancelled, Refunded, Failed and Pending Payment orders are left out
+  const productPeriodOrders = orders.filter(order => inPeriod(order.createdAt, productRange) && !NON_SALE_STATUSES.includes(order.status));
 
   const calculateProductAnalytics = () => {
     const productStats = {};
@@ -1825,6 +1843,7 @@ export default function Dashboard() {
     });
 
     const recipientEmail = address.email || selectedOrder.user?.email || 'No email provided';
+    const customerName = String(address.fullName || selectedOrder.user?.name || '').trim();
 
     return (
       <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 min-h-[85vh] animate-fadeIn">
@@ -1845,7 +1864,10 @@ export default function Dashboard() {
         <div className="bg-white rounded-3xl border border-gray-150 p-6 md:p-8 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-8">
           <div>
             <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Order #{selectedOrder.id}</h2>
+              <h2 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">
+                Order #{selectedOrder.id}
+                {customerName && <span className="text-gray-400 font-bold"> · {customerName}</span>}
+              </h2>
               <div className="relative inline-flex items-center">
                 <select
                   value={selectedOrder.status}
@@ -1905,7 +1927,7 @@ export default function Dashboard() {
                         </div>
                         <div className="flex flex-col">
                           <span className="text-sm font-extrabold text-gray-800 leading-snug">{item.productName || (item.product ? item.product.name : 'Unknown Product')}</span>
-                          <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded w-fit mt-1">{item.weight}</span>
+                          <span className="text-sm font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md w-fit mt-1">{item.weight}</span>
                           <span className="text-xs text-gray-400 font-bold mt-1">Qty: {item.quantity} × {rupeesPaise(item.price)}</span>
                           {/* What the packer puts in the parcel for this line */}
                           <span className="mt-2 w-fit text-xs font-black text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
@@ -3606,6 +3628,14 @@ export default function Dashboard() {
                             <div className="flex flex-col">
                               <span className="text-sm font-bold text-gray-800 hover:text-emerald-600 transition-colors">{customerName}</span>
                               <span className="text-[10px] text-gray-400 font-semibold">{order.userId ? 'Registered customer' : 'Guest'}</span>
+                              {orderSource(address) && (
+                                <span
+                                  className="mt-1 w-fit text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-full"
+                                  title={orderSource(address).campaign ? `Campaign: ${orderSource(address).campaign}` : 'Where the customer came from'}
+                                >
+                                  {orderSource(address).label}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </td>
