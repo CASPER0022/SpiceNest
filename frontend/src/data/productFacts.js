@@ -4,6 +4,8 @@
 
 export const PRODUCT_FACTS = {
   'black-pepper': {
+    // Product video in the gallery, second after the pouch photo (see cocoa-beans below)
+    video: { src: '/images/pepper/pepper-video.mp4', poster: '/images/pepper/pepper-video-poster.jpg', position: 2 },
     names: [
       { language: 'Malayalam', name: 'Kurumulaku', script: 'കുരുമുളക്' },
       { language: 'Hindi', name: 'Kali mirch', script: 'काली मिर्च' }
