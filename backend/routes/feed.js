@@ -1,7 +1,8 @@
 // ==========================================
 // PRODUCT FEEDS for Google Merchant Center and Facebook / Instagram (Meta Commerce Manager)
 //   GET /api/feed/google.xml    RSS 2.0 with the g: namespace (Google's feed spec)
-//   GET /api/feed/facebook.xml  Same feed; Meta Commerce Manager accepts Google's format
+//   GET /api/feed/facebook.xml  Same feed; Meta Commerce Manager accepts Google's format (videos as
+//                               Meta's <video><url> in place of Google's g:video_link)
 //   GET /api/feed/facebook.csv  CSV version for Meta, if preferred
 // Every weight option is its own item (e.g. "1-250g"), grouped by product with item_group_id,
 // and links to the product page with that weight pre-selected so the prices match.
@@ -28,6 +29,15 @@ const GOOGLE_CATEGORIES = {
   'Beverages': 'Food, Beverages & Tobacco > Beverages > Coffee',
   // small bee honey
   'Sweeteners': 'Food, Beverages & Tobacco > Food Items > Condiments & Sauces > Honey'
+};
+
+// Product videos (by slug), the same files the product pages show in their gallery (frontend
+// src/data/productFacts.js "video"; keep the two in sync). Sent to Google as g:video_link and to Meta
+// as <video><url> (XML) or video[0].url (CSV): a direct link to the MP4 file, as both require.
+const PRODUCT_VIDEOS = {
+  'black-pepper': '/images/pepper/pepper-video.mp4',
+  cardamom: '/images/cardamom/cardamom-video.mp4',
+  'cocoa-beans': '/images/cocoa/cocoa-beans-video.mp4'
 };
 
 const formatPrice = (amount) => `${amount.toFixed(2)} ${CURRENCY}`;
@@ -76,7 +86,12 @@ async function loadFeedItems() {
     orderBy: { id: 'asc' }
   });
 
-  const imageUrls = await versionImages(products.flatMap((p) => (p.images || []).filter(Boolean).map(absoluteUrl)));
+  // Photos and videos get the same "?v=" link versioning (versionedImageUrl)
+  const videoUrl = (product) => (PRODUCT_VIDEOS[product.slug] ? absoluteUrl(PRODUCT_VIDEOS[product.slug]) : null);
+  const imageUrls = await versionImages([
+    ...products.flatMap((p) => (p.images || []).filter(Boolean).map(absoluteUrl)),
+    ...products.map(videoUrl).filter(Boolean)
+  ]);
 
   const items = [];
   for (const product of products) {
@@ -97,6 +112,7 @@ async function loadFeedItems() {
         link: `${SITE_URL}/product/${product.slug}?weight=${encodeURIComponent(weight)}`,
         image: images[0],
         additionalImages: images.slice(1, 11),
+        video: videoUrl(product) ? imageUrls.get(videoUrl(product)) : null,
         inStock: product.stock >= option.kg,
         price,
         salePrice: salePrice < price ? salePrice : null,
@@ -121,7 +137,8 @@ const xml = (value) => String(value)
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
   .replace(/[&<>"']/g, (ch) => XML_ESCAPES[ch]);
 
-function buildXml(items) {
+// forMeta: Meta's video field (<video><url>); Google's is g:video_link
+function buildXml(items, { forMeta = false } = {}) {
   const tag = (name, value) => (value === null || value === undefined || value === '' ? '' : `      <${name}>${xml(value)}</${name}>\n`);
   const entries = items.map((item) => {
     let out = '    <item>\n';
@@ -132,6 +149,9 @@ function buildXml(items) {
     out += tag('g:link', item.link);
     out += tag('g:image_link', item.image);
     for (const image of item.additionalImages) out += tag('g:additional_image_link', image);
+    if (item.video) {
+      out += forMeta ? `      <video>\n        <url>${xml(item.video)}</url>\n      </video>\n` : tag('g:video_link', item.video);
+    }
     out += tag('g:availability', item.inStock ? 'in_stock' : 'out_of_stock');
     out += tag('g:price', formatPrice(item.price));
     if (item.salePrice !== null) out += tag('g:sale_price', formatPrice(item.salePrice));
@@ -168,7 +188,7 @@ function buildXml(items) {
 }
 
 function buildCsv(items) {
-  const columns = ['id', 'item_group_id', 'title', 'description', 'availability', 'condition', 'price', 'sale_price', 'link', 'image_link', 'additional_image_link', 'brand', 'size', 'unit_pricing_measure', 'unit_pricing_base_measure', 'product_type', 'google_product_category', 'shipping_weight', 'shipping'];
+  const columns = ['id', 'item_group_id', 'title', 'description', 'availability', 'condition', 'price', 'sale_price', 'link', 'image_link', 'additional_image_link', 'brand', 'size', 'unit_pricing_measure', 'unit_pricing_base_measure', 'product_type', 'google_product_category', 'shipping_weight', 'shipping', 'video[0].url'];
   const cell = (value) => {
     const text = value === null || value === undefined ? '' : String(value);
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -192,7 +212,8 @@ function buildCsv(items) {
     item.category,
     item.googleCategory,
     item.shippingWeight,
-    item.shipping !== null ? `IN:::${formatPrice(item.shipping)}` : ''
+    item.shipping !== null ? `IN:::${formatPrice(item.shipping)}` : '',
+    item.video || ''
   ].map(cell).join(','));
   return [columns.join(','), ...rows].join('\n') + '\n';
 }
@@ -219,9 +240,8 @@ function serveFeed(format, contentType, build) {
   };
 }
 
-const serveXml = serveFeed('xml', 'application/xml; charset=utf-8', buildXml);
-router.get('/google.xml', serveXml);
-router.get('/facebook.xml', serveXml);
+router.get('/google.xml', serveFeed('google-xml', 'application/xml; charset=utf-8', buildXml));
+router.get('/facebook.xml', serveFeed('facebook-xml', 'application/xml; charset=utf-8', (items) => buildXml(items, { forMeta: true })));
 router.get('/facebook.csv', serveFeed('facebook-csv', 'text/csv; charset=utf-8', buildCsv));
 
 // ==========================================
