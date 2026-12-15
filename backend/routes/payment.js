@@ -1996,6 +1996,31 @@ router.post('/admin/orders/:id/send-confirmation', verifyToken, async (req, res)
 // itself (so older orders have them too); later changes come from OrderEvent.
 // Each entry: { id, type: 'order' | 'payment' | 'stock' | 'status' | 'email' | 'shipping' | 'address' | 'message', message, actor, createdAt }
 // ==========================================
+// Live Delhivery tracking of one order for the dashboard: { awb, status, tracking } (tracking is
+// null when the order has no Delhivery AWB yet or Delhivery can't say). Shipped orders that
+// Delhivery reports delivered are marked Delivered, as on Track Order.
+router.get('/admin/orders/:id/live-tracking', verifyToken, async (req, res) => {
+  try {
+    if (!(await requireAdmin(req, res))) return;
+    const id = Number(req.params.id);
+    const order = Number.isInteger(id) && id > 0
+      ? await prisma.order.findUnique({ where: { id }, select: { id: true, status: true, shippingCarrier: true, trackingNumber: true } })
+      : null;
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    const awb = order.trackingNumber || null;
+    if (order.shippingCarrier !== 'delhivery' || !awb) {
+      return res.json({ awb, carrier: order.shippingCarrier || null, status: order.status, tracking: null });
+    }
+    const live = LIVE_TRACKING_STATUSES.includes(order.status)
+      ? await withLiveTracking(order)
+      : { liveTracking: await delhiveryTracking(awb), status: order.status };
+    res.json({ awb, carrier: 'delhivery', status: live.status, tracking: live.liveTracking });
+  } catch (error) {
+    console.error('Admin live tracking error:', error);
+    res.status(500).json({ error: 'Could not get the Delhivery tracking' });
+  }
+});
+
 router.get('/admin/orders/:id/history', verifyToken, async (req, res) => {
   try {
     if (!(await requireAdminUser(req, res))) return;

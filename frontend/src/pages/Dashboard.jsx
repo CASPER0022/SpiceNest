@@ -14,6 +14,7 @@ import SearchConsole from '../components/SearchConsole';
 import ReviewManager from '../components/ReviewManager';
 import OrderBreakdown from '../components/OrderBreakdown';
 import OrderHistory from '../components/OrderHistory';
+import AdminLiveTracking from '../components/AdminLiveTracking';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees, rupeesPaise } from '../utils/money';
@@ -2331,6 +2332,17 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
+
+            {/* Live Delhivery tracking */}
+            <AdminLiveTracking
+              apiUrl={API_URL}
+              orderId={selectedOrder.id}
+              carrier={selectedOrder.shippingCarrier}
+              trackingNumber={selectedOrder.trackingNumber}
+              onStatus={(status) => {
+                if (status !== selectedOrder.status) setOrders((prev) => prev.map((o) => (o.id === selectedOrder.id ? { ...o, status } : o)));
+              }}
+            />
           </div>
         </div>
       </div>
