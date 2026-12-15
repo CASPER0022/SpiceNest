@@ -1,6 +1,7 @@
-// Admin dashboard "Google Analytics" tab: Google Analytics (GA4) figures, fetched by the backend
+// Admin dashboard "Google Analytics" tab: Google Analytics (GA4) figures, fetched by the backend.
+// Google search figures have their own tab (SearchConsole.jsx), which reuses Card, Kpi and BarList.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Users, UserPlus, Eye, ShoppingBag, Percent, Clock, Radio, RefreshCw, AlertTriangle, Repeat, Layers, MousePointerClick, Trophy } from 'lucide-react';
+import { Users, UserPlus, Eye, ShoppingBag, Percent, Clock, Radio, RefreshCw, AlertTriangle, Repeat, Layers } from 'lucide-react';
 
 // Quick ranges. "days" = the last N days up to today; Yesterday is sent as a one-day custom range.
 const RANGES = [
@@ -45,7 +46,7 @@ function presetSelection(range) {
 }
 const rangeText = (start, end) => (start === end ? longDate(start) : `${shortDate(start)} – ${longDate(end)}`);
 
-function Card({ title, subtitle, children, className = '' }) {
+export function Card({ title, subtitle, children, className = '' }) {
   return (
     <div className={`bg-white rounded-3xl border border-gray-100 p-6 shadow-sm ${className}`}>
       <div className="mb-5">
@@ -58,7 +59,7 @@ function Card({ title, subtitle, children, className = '' }) {
 }
 
 // Headline number with the change against the previous period of the same length
-function Kpi({ icon: Icon, label, value, now, before, format = num, hint, lowerIsBetter = false }) {
+export function Kpi({ icon: Icon, label, value, now, before, format = num, hint, lowerIsBetter = false }) {
   let change = null;
   if (before > 0) change = (now - before) / before;
   else if (now > 0) change = null;
@@ -165,7 +166,7 @@ function TimelineChart({ timeline }) {
 }
 
 // Horizontal bar list: label, bar, value. Bars share one scale within the list.
-function BarList({ rows, valueKey, labelOf, formatValue = num, extra, titleOf }) {
+export function BarList({ rows, valueKey, labelOf, formatValue = num, extra, titleOf }) {
   const max = Math.max(1, ...rows.map((r) => r[valueKey]));
   if (!rows.length) return <p className="text-sm text-gray-400">No data yet.</p>;
   return (
@@ -214,81 +215,6 @@ function Funnel({ steps }) {
         );
       })}
     </ol>
-  );
-}
-
-// Google search (Search Console): how people find the shop on Google
-function SearchSection({ search, singleDay }) {
-  if (!search || !search.configured) return null;
-  if (search.error) {
-    return (
-      <Card title="Google search" subtitle="From Google Search Console">
-        <div className="flex gap-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl p-4">
-          <AlertTriangle className="w-5 h-5 shrink-0" />
-          <span>{search.error}</span>
-        </div>
-      </Card>
-    );
-  }
-  const t = search.totals;
-  const b = search.previousTotals;
-  const position = (v) => (v ? v.toFixed(1) : '–');
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-2 px-1">
-        <div>
-          <h2 className="text-lg font-black text-gray-900">Google search</h2>
-          <p className="text-xs text-gray-500">From Google Search Console: how people find you on Google</p>
-        </div>
-        {singleDay && (
-          <p className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 rounded-full">Google shares search data 2–3 days late, so a single recent day may show little.</p>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Kpi icon={MousePointerClick} label="Clicks from Google" value={num(t.clicks)} now={t.clicks} before={b.clicks} hint="Times someone clicked your site in Google search results" />
-        <Kpi icon={Eye} label="Shown in Google" value={num(t.impressions)} now={t.impressions} before={b.impressions} hint="Times your site appeared in Google search results (impressions)" />
-        <Kpi icon={Percent} label="Click rate" value={pct(t.ctr)} now={t.ctr} before={b.ctr} format={(v) => pct(v)} hint="Clicks per time shown (CTR)" />
-        <Kpi icon={Trophy} label="Avg. position" value={position(t.position)} now={t.position} before={b.position} format={position} lowerIsBetter hint="Average place in Google results. 1 is the top; lower is better." />
-      </div>
-
-      <div className="grid lg:grid-cols-2 gap-6">
-        <Card title="Top searches" subtitle="What people typed into Google before finding you">
-          <SearchTable rows={search.queries} labelOf={(r) => r.query} empty="No searches yet for these dates." />
-        </Card>
-        <Card title="Top pages in Google" subtitle="Which pages get the clicks from Google">
-          <SearchTable rows={search.pages} labelOf={(r) => (r.page === '/' ? 'Home' : r.page)} empty="No pages yet for these dates." />
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function SearchTable({ rows, labelOf, empty }) {
-  if (!rows.length) return <p className="text-sm text-gray-400">{empty}</p>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wider text-gray-500 border-b border-gray-100">
-            <th className="py-2 pr-3 font-black">Search / page</th>
-            <th className="py-2 px-2 font-black text-right">Clicks</th>
-            <th className="py-2 px-2 font-black text-right">Shown</th>
-            <th className="py-2 pl-2 font-black text-right">Position</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="border-b border-gray-50 last:border-0">
-              <td className="py-2 pr-3 text-gray-800 break-words">{labelOf(r)}</td>
-              <td className="py-2 px-2 text-right tabular-nums font-bold">{num(r.clicks)}</td>
-              <td className="py-2 px-2 text-right tabular-nums">{num(r.impressions)}</td>
-              <td className="py-2 pl-2 text-right tabular-nums text-gray-500">{r.position.toFixed(1)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -531,8 +457,6 @@ export default function WebsiteAnalytics({ apiUrl }) {
               />
             </Card>
           </div>
-
-          <SearchSection search={data.search} singleDay={data.days === 1} />
 
           <Card title="Devices" subtitle="Share of visitors">
             <BarList

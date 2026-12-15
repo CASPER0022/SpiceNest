@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import TaxReport from '../components/TaxReport';
 import OrdersReport from '../components/OrdersReport';
 import WebsiteAnalytics from '../components/WebsiteAnalytics';
+import SearchConsole from '../components/SearchConsole';
 import ReviewManager from '../components/ReviewManager';
 import OrderBreakdown from '../components/OrderBreakdown';
 import OrderHistory from '../components/OrderHistory';
@@ -37,7 +38,7 @@ const priceLabel = (slug) => {
 };
 
 // Date periods shared by Sales Analytics and the Order Registry
-const DATE_PERIODS = ['Today', 'Last 7 days', 'This month', 'Last month', 'Year', 'Custom'];
+const DATE_PERIODS = ['Today', 'Yesterday', 'Last 7 days', 'This month', 'Last month', 'Year', 'Custom'];
 
 // Couriers for tracking numbers. Keep the ids in sync with backend/utils/carriers.js
 const CARRIERS = [
@@ -63,6 +64,9 @@ const periodRange = (period, customStart, customEnd) => {
   switch (period) {
     case 'Today':
       return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()), to: null };
+    case 'Yesterday':
+      // The whole of yesterday, up to the first moment of today
+      return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1), to: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
     case 'Last 7 days': {
       const from = new Date(now);
       from.setDate(now.getDate() - 7);
@@ -1288,7 +1292,7 @@ export default function Dashboard() {
     const now = new Date();
 
     let isHourly = false;
-    if (timeFilter === 'Today') {
+    if (timeFilter === 'Today' || timeFilter === 'Yesterday') {
       isHourly = true;
     } else if (timeFilter === 'Custom' && customStartDate) {
       const start = new Date(customStartDate);
@@ -2862,6 +2866,16 @@ export default function Dashboard() {
             Google Analytics
           </button>
           <button 
+            onClick={() => setActiveTab('searchConsole')}
+            className={`text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full transition-all ${
+              activeTab === 'searchConsole' 
+                ? 'bg-white text-emerald-700 shadow-md transform scale-105' 
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Search Console
+          </button>
+          <button 
             onClick={() => setActiveTab('orders')}
             className={`text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full transition-all ${
               activeTab === 'orders' 
@@ -3883,6 +3897,9 @@ export default function Dashboard() {
       ) : activeTab === 'website' ? (
         /* Google Analytics: visitors, sources, shopping funnel */
         <WebsiteAnalytics apiUrl={API_URL} />
+      ) : activeTab === 'searchConsole' ? (
+        /* Google search: searches, pages, countries, devices, sitemaps */
+        <SearchConsole apiUrl={API_URL} />
       ) : activeTab === 'tax' ? (
         /* Monthly GST report per state */
         <TaxReport apiUrl={API_URL} />

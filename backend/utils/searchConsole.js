@@ -1,6 +1,6 @@
 // ==========================================
-// GOOGLE SEARCH CONSOLE figures for the dashboard's Google Analytics tab: how the site does in
-// Google search (clicks, impressions, top searches and pages). Uses the same service account as
+// GOOGLE SEARCH CONSOLE figures for the dashboard's Search Console tab: how the site does in
+// Google search (clicks, impressions, searches, pages, countries, devices, sitemaps). Uses the same service account as
 // Google Analytics (see utils/googleAnalytics.js); it must be added as a user of the Search Console
 // property, and the "Google Search Console API" must be enabled in its Google Cloud project.
 //
@@ -48,10 +48,11 @@ async function findSite(creds) {
   return siteUrl;
 }
 
-async function query(creds, site, { startDate, endDate, dimensions = [], rowLimit }) {
+async function query(creds, site, { startDate, endDate, dimensions = [], rowLimit, type }) {
   const data = await call(creds, 'POST', `/sites/${encodeURIComponent(site)}/searchAnalytics/query`, {
     startDate, endDate, dimensions, dataState: 'all', // 'all' includes the last day or two, which are still being finalised
-    ...(rowLimit ? { rowLimit } : {})
+    ...(rowLimit ? { rowLimit } : {}),
+    ...(type ? { type } : {}) // web (default), image, video or news
   });
   return (data.rows || []).map((row) => ({
     keys: row.keys || [],
@@ -64,37 +65,90 @@ async function query(creds, site, { startDate, endDate, dimensions = [], rowLimi
 
 const EMPTY_TOTALS = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
 const CACHE_MS = 15 * 60 * 1000; // Search Console updates a few times a day
-const cache = new Map();
 
-// Search figures from `start` to `end`, compared with the same number of days just before.
-// Never throws: problems come back as { error } so the rest of the tab still loads.
-export async function getSearchReport(start, end, days) {
+// ==========================================
+// The dashboard's own SEARCH CONSOLE tab: everything Search Console reports for the dates, for one
+// kind of Google search (web, image, video or news):
+//   totals and the same number of days just before; clicks, impressions, CTR and position per day;
+//   searches and pages (up to 1,000 each, with the previous period's figures to show the change);
+//   which search led to which page; countries; devices; search appearance (rich results...);
+//   and the sitemaps Google has with their status.
+// Never throws: problems come back as { error }.
+// ==========================================
+export const SEARCH_TYPES = ['web', 'image', 'video', 'news'];
+const ROWS = 1000;
+const fullCache = new Map();
+const pathOf = (url) => url.replace(/^https?:\/\/[^/]+/i, '') || '/';
+
+export async function getSearchConsoleReport(start, end, days, type = 'web') {
   const creds = credentials();
   if (!creds) return { configured: false };
-  const key = `${start}_${end}`;
-  const cached = cache.get(key);
+  const key = `${type}_${start}_${end}`;
+  const cached = fullCache.get(key);
   if (cached && cached.expires > Date.now()) return cached.data;
   try {
     const site = await findSite(creds);
-    const previous = { startDate: addDays(start, -days), endDate: addDays(start, -1) };
-    const [now, before, queries, pages] = await Promise.all([
-      query(creds, site, { startDate: start, endDate: end }),
+    const now = { startDate: start, endDate: end, type };
+    const previous = { startDate: addDays(start, -days), endDate: addDays(start, -1), type };
+    const [
+      totals, previousTotals, daily, queries, previousQueries, pages, previousPages,
+      queryPages, countries, devices, appearance, sitemaps
+    ] = await Promise.all([
+      query(creds, site, now),
       query(creds, site, previous),
-      query(creds, site, { startDate: start, endDate: end, dimensions: ['query'], rowLimit: 15 }),
-      query(creds, site, { startDate: start, endDate: end, dimensions: ['page'], rowLimit: 10 })
+      query(creds, site, { ...now, dimensions: ['date'], rowLimit: 500 }),
+      query(creds, site, { ...now, dimensions: ['query'], rowLimit: ROWS }),
+      query(creds, site, { ...previous, dimensions: ['query'], rowLimit: ROWS }),
+      query(creds, site, { ...now, dimensions: ['page'], rowLimit: ROWS }),
+      query(creds, site, { ...previous, dimensions: ['page'], rowLimit: ROWS }),
+      query(creds, site, { ...now, dimensions: ['query', 'page'], rowLimit: ROWS }),
+      query(creds, site, { ...now, dimensions: ['country'], rowLimit: 250 }),
+      query(creds, site, { ...now, dimensions: ['device'] }),
+      // Search appearance can't be combined with other dimensions; some search types don't have it
+      query(creds, site, { ...now, dimensions: ['searchAppearance'] }).catch(() => []),
+      call(creds, 'GET', `/sites/${encodeURIComponent(site)}/sitemaps`).catch(() => ({}))
     ]);
     const strip = ({ keys, ...rest }) => rest; // eslint-disable-line no-unused-vars
+    const byClicks = (a, b) => b.clicks - a.clicks || b.impressions - a.impressions;
+    // Each row with the previous period's clicks, impressions and position for the same search / page
+    const withPrevious = (rows, before, label) => {
+      const earlier = new Map(before.map((row) => [label(row.keys[0]), row]));
+      return rows.map((row) => {
+        const name = label(row.keys[0]);
+        const old = earlier.get(name);
+        return { name, ...strip(row), previous: old ? { clicks: old.clicks, impressions: old.impressions, position: old.position } : null };
+      }).sort(byClicks);
+    };
     const data = {
       configured: true,
       site,
-      totals: now[0] ? strip(now[0]) : EMPTY_TOTALS,
-      previousTotals: before[0] ? strip(before[0]) : EMPTY_TOTALS,
-      queries: queries.map((row) => ({ query: row.keys[0], ...strip(row) })),
-      // Shown as the path, e.g. "/product/cloves"
-      pages: pages.map((row) => ({ page: row.keys[0].replace(/^https?:\/\/[^/]+/i, '') || '/', ...strip(row) }))
+      type,
+      start,
+      end,
+      previousStart: previous.startDate,
+      previousEnd: previous.endDate,
+      totals: totals[0] ? strip(totals[0]) : EMPTY_TOTALS,
+      previousTotals: previousTotals[0] ? strip(previousTotals[0]) : EMPTY_TOTALS,
+      daily: daily.map((row) => ({ date: row.keys[0], ...strip(row) })).sort((a, b) => a.date.localeCompare(b.date)),
+      queries: withPrevious(queries, previousQueries, (q) => q),
+      pages: withPrevious(pages, previousPages, pathOf),
+      queryPages: queryPages.map((row) => ({ query: row.keys[0], page: pathOf(row.keys[1]), ...strip(row) })).sort(byClicks),
+      countries: countries.map((row) => ({ country: row.keys[0], ...strip(row) })).sort(byClicks),
+      devices: devices.map((row) => ({ device: row.keys[0], ...strip(row) })).sort(byClicks),
+      appearance: appearance.map((row) => ({ appearance: row.keys[0], ...strip(row) })).sort(byClicks),
+      sitemaps: (sitemaps.sitemap || []).map((map) => ({
+        path: map.path,
+        lastSubmitted: map.lastSubmitted || null,
+        lastDownloaded: map.lastDownloaded || null,
+        isPending: Boolean(map.isPending),
+        warnings: Number(map.warnings || 0),
+        errors: Number(map.errors || 0),
+        submitted: (map.contents || []).reduce((sum, c) => sum + Number(c.submitted || 0), 0)
+      })),
+      generatedAt: new Date().toISOString()
     };
-    if (cache.size >= 40) cache.delete(cache.keys().next().value);
-    cache.set(key, { data, expires: Date.now() + CACHE_MS });
+    if (fullCache.size >= 40) fullCache.delete(fullCache.keys().next().value);
+    fullCache.set(key, { data, expires: Date.now() + CACHE_MS });
     return data;
   } catch (error) {
     console.error('Search Console error:', error.message);
