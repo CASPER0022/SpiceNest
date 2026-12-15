@@ -4,7 +4,7 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import pkg from '@prisma/client';
 import prisma from '../db.js';
-import { sendOrderConfirmation, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing, sendOrderDelivered } from '../utils/emailService.js';
+import { sendOrderConfirmation, sendNewOrderAlert, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing, sendOrderDelivered } from '../utils/emailService.js';
 import { plainPersonName } from '../utils/personName.js';
 import { CARRIERS, DEFAULT_CARRIER, carrierFor, trackingInfo } from '../utils/carriers.js';
 import { invalidateProducts } from '../utils/cache.js';
@@ -13,6 +13,7 @@ import { renderInvoicePdf, renderInvoicesPdf, invoiceFileName, invoiceData, invo
 import { orderAmounts, matchState } from '../utils/tax.js';
 import { buildOrdersExcel } from '../utils/ordersReport.js';
 import { renderShippingLabelPdf, renderShippingLabelsPdf, labelFileName } from '../utils/shippingLabel.js';
+import { renderPackingSlipPdf, packingSlipFileName } from '../utils/packingSlip.js';
 import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './auth.js';
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
 import { readMetaBrowser, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
@@ -426,6 +427,7 @@ if (process.env.DELHIVERY_API_TOKEN && process.env.DELHIVERY_DELIVERY_CHECK !== 
 // Purchase event for Meta (deduplicated against the browser Pixel by its order_<id> event ID)
 function onNewOrder(order) {
   sendConfirmationInBackground(order);
+  sendShopAlert(order).catch((e) => console.error('New order alert failed:', e));
   metaPurchase(order, SITE_URL);
 }
 
@@ -476,6 +478,26 @@ async function shipWithDelhivery(orderId, actor, parcel) {
   await logOrderEvents(events);
   console.log(`🚚 Order ${orderId} shipped with Delhivery, AWB ${result.waybill}`);
   return { ok: true, waybill: result.waybill, order: updated, emailed };
+}
+
+// Emails the shop about a new order with the packing slip attached, and records it in the order
+// history. If the slip cannot be built, the email still goes out without it.
+async function sendShopAlert(order) {
+  let slip = null;
+  try {
+    slip = { name: packingSlipFileName(order), content: await renderPackingSlipPdf(order) };
+  } catch (err) {
+    console.error(`Packing slip for order ${order.id} could not be created:`, err);
+  }
+  const email = await orderRecipient(order).catch(() => null);
+  const sentTo = await sendNewOrderAlert(order, { email: email || '', slip, dashboardUrl: `${SITE_URL}/dashboard` });
+  await logOrderEvents([{
+    orderId: order.id,
+    type: 'email',
+    message: sentTo
+      ? `New order alert sent to ${sentTo}${slip ? ' with the packing slip' : ''}.`
+      : 'New order alert to the shop could not be sent.'
+  }]);
 }
 
 function sendConfirmationInBackground(order) {

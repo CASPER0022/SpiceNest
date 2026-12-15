@@ -1011,3 +1011,126 @@ export async function sendOrderDelivered(to, name, order, { trackingUrl = '', ca
     return false;
   }
 }
+
+// ---------- New order alert (to the shop) ----------
+// Sent to the shop's inbox (SHOP_ORDER_EMAIL, else SUPPORT_EMAIL) for every new order, with the
+// packing slip attached. Full buyer details: it only goes to the shop. Plain layout, no emoji.
+const SHOP_ORDER_EMAIL = process.env.SHOP_ORDER_EMAIL || SUPPORT_EMAIL;
+
+const SOURCE_LABELS = { google: 'Google', facebook: 'Facebook', fb: 'Facebook', instagram: 'Instagram', ig: 'Instagram', whatsapp: 'WhatsApp', youtube: 'YouTube', bing: 'Bing' };
+function sourceText(address) {
+  const source = address?.source;
+  if (!source || typeof source !== 'object') return '';
+  const raw = String(source.source || '').trim().toLowerCase();
+  const medium = String(source.medium || '').trim().toLowerCase();
+  const campaign = String(source.campaign || '').trim();
+  if (!raw && !campaign) return 'Direct';
+  const key = raw.replace(/^(www\.|m\.|l\.|lm\.)/, '').replace(/\.(com|in|co\.in)$/, '');
+  const name = SOURCE_LABELS[key] || source.source || 'Campaign';
+  const paid = ['cpc', 'ppc', 'paid', 'paid_social', 'paidsocial', 'ads', 'ad'].includes(medium);
+  return `${paid ? `${name} Ads` : name}${campaign ? ` (${campaign})` : ''}`;
+}
+
+export function newOrderAlertHtml(order, { email = '', slipName = '', dashboardUrl = '' } = {}) {
+  let address = {};
+  try {
+    address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {});
+  } catch {
+    address = {};
+  }
+  const { itemsTotal, shipping, discount, total } = orderAmounts(order);
+  const when = new Date(order.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  const cell = 'padding:8px 6px;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#111827;';
+  const rows = (order.items || []).map((item) => `
+      <tr>
+        <td style="${cell}">${escapeHtml(item.productName || item.product?.name || 'Product')}</td>
+        <td style="${cell}white-space:nowrap;">${escapeHtml(String(item.weight || '').replace(/(\d)(k?g)$/i, '$1 $2'))}</td>
+        <td style="${cell}text-align:right;white-space:nowrap;">&times; ${escapeHtml(item.quantity)}</td>
+        <td style="${cell}text-align:right;white-space:nowrap;">${rupeesText(Number(item.price) * item.quantity)}</td>
+      </tr>`).join('');
+  const sum = (label, value, bold = false) => `
+      <tr><td colspan="3" style="padding:4px 6px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#374151;text-align:right;${bold ? 'font-weight:bold;color:#111827;' : ''}">${label}</td>
+      <td style="padding:4px 6px;font-family:Arial,Helvetica,sans-serif;font-size:14px;text-align:right;white-space:nowrap;${bold ? 'font-weight:bold;color:#111827;' : 'color:#374151;'}">${value}</td></tr>`;
+  const line = (text) => (text ? `<div>${text}</div>` : '');
+  const source = sourceText(address);
+  const notPaid = order.status && order.status !== 'PAID';
+
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New order #${escapeHtml(order.id)}</title></head>
+<body style="margin:0;padding:0;background:#f3f4f6;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f3f4f6;"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#ffffff;border-radius:8px;">
+  <tr><td style="padding:20px 22px;background:${BRAND.green};border-radius:8px 8px 0 0;font-family:Arial,Helvetica,sans-serif;color:#ffffff;">
+    <div style="font-size:13px;letter-spacing:1px;color:#d9e8d4;">NEW ORDER</div>
+    <div style="font-size:24px;font-weight:bold;margin-top:4px;">#${escapeHtml(order.id)} &middot; ${rupeesText(total)}</div>
+    <div style="font-size:13px;margin-top:4px;color:#d9e8d4;">${escapeHtml(when)}</div>
+  </td></tr>
+  ${notPaid ? `<tr><td style="padding:12px 22px;background:#fef3c7;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#92400e;font-weight:bold;">Status: ${escapeHtml(order.status)}. Check this order in the dashboard before packing.</td></tr>` : ''}
+  <tr><td style="padding:18px 22px 6px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111827;">
+    <div style="font-size:12px;letter-spacing:1px;color:#6b7280;margin-bottom:4px;">SHIP TO</div>
+    <div style="font-size:16px;font-weight:bold;">${addr(address, 'fullName') || 'Customer'}</div>
+    ${line([addr(address, 'houseNo'), addr(address, 'area')].filter(Boolean).join(', '))}
+    ${line(address.landmark ? `Landmark: ${addr(address, 'landmark')}` : '')}
+    ${line([[addr(address, 'city'), addr(address, 'state')].filter(Boolean).join(', '), addr(address, 'pincode')].filter(Boolean).join(' - '))}
+    ${line(address.mobileNumber ? `Phone: <a href="tel:${addr(address, 'mobileNumber')}" style="color:${BRAND.green};">${addr(address, 'mobileNumber')}</a>` : '')}
+    ${line(email ? `Email: ${escapeHtml(email)}` : '')}
+    ${line(source ? `Came from: ${escapeHtml(source)}` : '')}
+    ${line(address.coupon ? `Coupon: ${addr(address, 'coupon')}` : '')}
+  </td></tr>
+  <tr><td style="padding:10px 16px 4px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+      <tr>
+        <td style="padding:6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;border-bottom:2px solid #e5e7eb;">PRODUCT</td>
+        <td style="padding:6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;border-bottom:2px solid #e5e7eb;">PACK</td>
+        <td style="padding:6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;border-bottom:2px solid #e5e7eb;text-align:right;">QTY</td>
+        <td style="padding:6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;border-bottom:2px solid #e5e7eb;text-align:right;">AMOUNT</td>
+      </tr>${rows}
+      ${sum('Items', rupeesText(itemsTotal))}
+      ${sum('Shipping', shipping ? rupeesText(shipping) : 'Free')}
+      ${discount ? sum('Coupon discount', `-${rupeesText(discount)}`) : ''}
+      ${sum('Total paid', rupeesText(total), true)}
+    </table>
+  </td></tr>
+  <tr><td style="padding:14px 22px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#374151;line-height:1.5;">
+    ${slipName ? `The packing slip is attached (${escapeHtml(slipName)}).<br>` : 'The packing slip could not be attached. Print it from the dashboard.<br>'}
+    ${dashboardUrl ? `<a href="${escapeHtml(dashboardUrl)}" style="display:inline-block;margin-top:12px;padding:10px 18px;background:${BRAND.green};color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;">Open the dashboard</a>` : ''}
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
+/**
+ * Tells the shop about a new order, with the packing slip attached.
+ * @param {object} order - The order with items
+ * @param {object} [opts] - { email: buyer's email, slip: { name, content: Buffer }, dashboardUrl }
+ * @returns {Promise<string|false>} the address it was sent to, or false
+ */
+export async function sendNewOrderAlert(order, { email = '', slip = null, dashboardUrl = '' } = {}) {
+  try {
+    if (!process.env.BREVO_API_KEY) {
+      console.error('❌ BREVO_API_KEY is missing');
+      return false;
+    }
+    let address = {};
+    try {
+      address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {});
+    } catch {
+      address = {};
+    }
+    const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
+    const name = String(address.fullName || '').trim();
+    const place = String(address.city || address.state || '').trim();
+    await client.transactionalEmails.sendTransacEmail({
+      subject: `New order #${order.id}: Rs ${Math.round(Number(order.totalAmount) || 0)}${name ? ` from ${name}` : ''}${place ? `, ${place}` : ''}`,
+      htmlContent: newOrderAlertHtml(order, { email, slipName: slip?.name || '', dashboardUrl }),
+      sender: { name: 'Idukki Origins Orders', email: SENDER_EMAIL },
+      to: [{ email: SHOP_ORDER_EMAIL, name: 'Idukki Origins' }],
+      ...(slip && { attachment: [{ name: slip.name, content: slip.content.toString('base64') }] })
+    });
+    return SHOP_ORDER_EMAIL;
+  } catch (error) {
+    console.error('❌ Failed to send new order alert via Brevo:', error.response?.body || error);
+    return false;
+  }
+}
