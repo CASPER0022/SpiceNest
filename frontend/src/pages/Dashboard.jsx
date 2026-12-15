@@ -17,7 +17,7 @@ import OrderHistory from '../components/OrderHistory';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees, rupeesPaise } from '../utils/money';
-import { packsFor, packName } from '../utils/packs';
+import { packsFor, packName, packKg, gramsText } from '../utils/packs';
 
 // A product's web address part from its name, as the server makes it (backend/utils/slug.js), so the
 // add form knows which product a name will become ("Small Bee Honey" -> "small-bee-honey")
@@ -1434,6 +1434,7 @@ export default function Dashboard() {
         stock: p.stock,
         image: p.images && p.images.length > 0 ? p.images[0] : '/images/placeholder.jpg',
         quantitySold: 0,
+        gramsSold: 0,
         revenue: 0,
         weights: {},
         ordersCount: 0
@@ -1454,6 +1455,7 @@ export default function Dashboard() {
             stock: 0,
             image: item.productImage || '/images/placeholder.jpg',
             quantitySold: 0,
+            gramsSold: 0,
             revenue: 0,
             weights: {},
             ordersCount: 0
@@ -1462,6 +1464,7 @@ export default function Dashboard() {
 
         const stats = productStats[prodId];
         stats.quantitySold += item.quantity;
+        stats.gramsSold += Math.round(packKg(item.weight) * 1000) * item.quantity;
         stats.revenue += item.price * item.quantity;
         stats.ordersCount += 1;
 
@@ -3189,6 +3192,7 @@ export default function Dashboard() {
                     <th className="py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Category</th>
                     <th className="py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Base Price</th>
                     <th className="py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Quantity Sold</th>
+                    <th className="py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Weight Sold</th>
                     <th className="py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Total Revenue</th>
                     <th className="py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">Top Weight Preferred</th>
                     <th className="py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Current Stock</th>
@@ -3200,7 +3204,7 @@ export default function Dashboard() {
                     if (prodAnalytics.length === 0) {
                       return (
                         <tr>
-                          <td colSpan={7} className="py-10 text-center text-gray-400 text-sm font-semibold">
+                          <td colSpan={8} className="py-10 text-center text-gray-400 text-sm font-semibold">
                             No product sales recorded in the selected period.
                           </td>
                         </tr>
@@ -3220,6 +3224,9 @@ export default function Dashboard() {
                         </td>
                         <td className="py-4 pr-4 text-right text-sm font-black text-gray-800">
                           {item.quantitySold} units
+                        </td>
+                        <td className="py-4 pr-4 text-right text-sm font-black text-gray-800 whitespace-nowrap">
+                          {item.gramsSold ? gramsText(item.gramsSold) : '–'}
                         </td>
                         <td className="py-4 pr-4 text-right text-sm font-black text-emerald-600">
                           {rupeesPaise(item.revenue)}
