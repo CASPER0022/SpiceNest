@@ -242,7 +242,7 @@ ${img(product.images?.[0], product.name)}
 const storyHtml = (markdown) => renderToStaticMarkup(createElement(Markdown, { skipHtml: true }, markdown));
 
 // Local names, origin, harvest season and storage, as on the product page
-const spiceFactsHtml = (facts) => (facts
+const spiceFactsHtml = (facts) => (facts?.names
   ? `<dl>
 <dt>Also called</dt><dd>${facts.names.map((n) => `${escapeHtml(n.name)} (${escapeHtml(n.script)}) in ${escapeHtml(n.language)}`).join('; ')}</dd>
 <dt>Origin</dt><dd>${escapeHtml(facts.origin)}</dd>
