@@ -56,7 +56,7 @@ export function productJsonLd(product) {
   };
   // Local names (Elakka, Elaichi...), origin and harvest season from data/productFacts.js
   const facts = PRODUCT_FACTS[product.slug];
-  if (facts) {
+  if (facts?.names) {
     data.alternateName = facts.names.map((n) => n.name);
     data.countryOfOrigin = { '@type': 'Country', name: 'India' };
     data.additionalProperty = [

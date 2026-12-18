@@ -52,6 +52,10 @@ export const PRODUCT_FACTS = {
     harvest: 'With the nutmeg, mainly in the monsoon months. It is peeled from the fresh fruit by hand and dried for a few days until orange-gold.',
     storage: 'Airtight jar, away from light, which fades its colour and aroma. Break off pieces as you need them; it is best within about a year.'
   },
+  // Only the video for now: products without local names show no facts section
+  'small-bee-honey': {
+    video: { src: '/images/honey/small-bee-honey-video.mp4', poster: '/images/honey/small-bee-honey-video-poster.jpg', position: 2 }
+  },
   'cocoa-beans': {
     // A product video in the photo gallery (position: its place among the photos, 1 = first).
     // Made from the 1080 px original at 720 px, no sound (about 3 MB); the poster is its first frame.

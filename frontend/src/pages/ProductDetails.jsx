@@ -839,7 +839,7 @@ export default function ProductDetails() {
         </Suspense>
       )}
 
-      {PRODUCT_FACTS[product.slug] && <SpiceFacts facts={PRODUCT_FACTS[product.slug]} />}
+      {PRODUCT_FACTS[product.slug]?.names && <SpiceFacts facts={PRODUCT_FACTS[product.slug]} />}
 
       {/* Reviews Section */}
       <div className="mt-10 md:mt-12 border-t border-gray-200 pt-8">

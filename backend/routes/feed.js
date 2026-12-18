@@ -37,7 +37,8 @@ const GOOGLE_CATEGORIES = {
 const PRODUCT_VIDEOS = {
   'black-pepper': '/images/pepper/pepper-video.mp4',
   cardamom: '/images/cardamom/cardamom-video.mp4',
-  'cocoa-beans': '/images/cocoa/cocoa-beans-video.mp4'
+  'cocoa-beans': '/images/cocoa/cocoa-beans-video.mp4',
+  'small-bee-honey': '/images/honey/small-bee-honey-video.mp4'
 };
 
 const formatPrice = (amount) => `${amount.toFixed(2)} ${CURRENCY}`;
