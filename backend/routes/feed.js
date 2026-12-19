@@ -35,10 +35,7 @@ const GOOGLE_CATEGORIES = {
 // src/data/productFacts.js "video"; keep the two in sync). Sent to Google as g:video_link and to Meta
 // as <video><url> (XML) or video[0].url (CSV): a direct link to the MP4 file, as both require.
 const PRODUCT_VIDEOS = {
-  'black-pepper': '/images/pepper/pepper-video.mp4',
-  cardamom: '/images/cardamom/cardamom-video.mp4',
-  'cocoa-beans': '/images/cocoa/cocoa-beans-video.mp4',
-  'small-bee-honey': '/images/honey/small-bee-honey-video.mp4'
+  // none at the moment
 };
 
 const formatPrice = (amount) => `${amount.toFixed(2)} ${CURRENCY}`;

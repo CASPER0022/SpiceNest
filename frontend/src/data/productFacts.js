@@ -2,10 +2,11 @@
 // local names in Malayalam and Hindi, where the spice comes from, when it is harvested and how to
 // store it. Keyed by product slug; a product without an entry simply shows no facts.
 
+// A product can also have a video in its photo gallery (none at the moment):
+//   video: { src: '/images/x/x-video.mp4', poster: '/images/x/x-video-poster.jpg', position: 2 }
+// (position: its place among the photos, 1 = first). Add it to PRODUCT_VIDEOS in backend/routes/feed.js too.
 export const PRODUCT_FACTS = {
   'black-pepper': {
-    // Product video in the gallery, second after the pouch photo (see cocoa-beans below)
-    video: { src: '/images/pepper/pepper-video.mp4', poster: '/images/pepper/pepper-video-poster.jpg', position: 2 },
     names: [
       { language: 'Malayalam', name: 'Kurumulaku', script: 'കുരുമുളക്' },
       { language: 'Hindi', name: 'Kali mirch', script: 'काली मिर्च' }
@@ -15,8 +16,6 @@ export const PRODUCT_FACTS = {
     storage: 'Keep the peppercorns whole in an airtight jar, away from heat and light, and grind only what you need. Whole pepper keeps its bite for a year or more.'
   },
   cardamom: {
-    // Product video in the gallery, second after the pouch photo (see cocoa-beans below)
-    video: { src: '/images/cardamom/cardamom-video.mp4', poster: '/images/cardamom/cardamom-video-poster.jpg', position: 2 },
     names: [
       { language: 'Malayalam', name: 'Elakka', script: 'ഏലയ്ക്ക' },
       { language: 'Hindi', name: 'Elaichi', script: 'इलायची' }
@@ -52,14 +51,7 @@ export const PRODUCT_FACTS = {
     harvest: 'With the nutmeg, mainly in the monsoon months. It is peeled from the fresh fruit by hand and dried for a few days until orange-gold.',
     storage: 'Airtight jar, away from light, which fades its colour and aroma. Break off pieces as you need them; it is best within about a year.'
   },
-  // Only the video for now: products without local names show no facts section
-  'small-bee-honey': {
-    video: { src: '/images/honey/small-bee-honey-video.mp4', poster: '/images/honey/small-bee-honey-video-poster.jpg', position: 2 }
-  },
   'cocoa-beans': {
-    // A product video in the photo gallery (position: its place among the photos, 1 = first).
-    // Made from the 1080 px original at 720 px, no sound (about 3 MB); the poster is its first frame.
-    video: { src: '/images/cocoa/cocoa-beans-video.mp4', poster: '/images/cocoa/cocoa-beans-video-poster.jpg', position: 2 },
     names: [
       { language: 'Malayalam', name: 'Kokko', script: 'കൊക്കോ' },
       { language: 'Hindi', name: 'Kokoa', script: 'कोको' }
