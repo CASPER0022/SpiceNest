@@ -335,7 +335,9 @@ app.put('/api/products/:id', verifyToken, async (req, res) => {
     if (description !== undefined) updatedData.description = description;
     if (category !== undefined) updatedData.category = category;
     if (story !== undefined) updatedData.story = story;
-    if (farmerId !== undefined) {
+    if (farmerId === null || farmerId === 'sourced') {
+      updatedData.farmerId = null; // sourced: no farmer, shown as "Sourced" on the product page
+    } else if (farmerId !== undefined) {
       const farmer = Number.isInteger(Number(farmerId))
         ? await prisma.farmer.findUnique({ where: { id: Number(farmerId) }, select: { id: true } })
         : null;
@@ -375,7 +377,7 @@ app.post('/api/products', verifyToken, async (req, res) => {
       return res.status(403).json({ error: 'Access denied: Admins only' });
     }
 
-    if (!name || !price || !description || !category || !farmerId) {
+    if (!name || !price || !description || !category) {
       return res.status(400).json({ error: 'Missing required product details' });
     }
 
@@ -389,7 +391,8 @@ app.post('/api/products', verifyToken, async (req, res) => {
         stock: parseFloat(stock || 10.0),
         description,
         category,
-        farmerId: parseInt(farmerId, 10),
+        // No farmer = a sourced product (shown as "Sourced" on the product page)
+        farmerId: farmerId === null || farmerId === undefined || farmerId === '' || farmerId === 'sourced' ? null : parseInt(farmerId, 10),
         images: productImages,
         story: story || null,
         slug: await uniqueProductSlug(prisma, name)
