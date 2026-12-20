@@ -71,7 +71,7 @@ const confirmationItemRow = (item) => {
                 <td style="padding:14px 10px;border-bottom:1px solid ${BRAND.line};vertical-align:top;font-family:${SANS};">
                   <div style="font-family:${SERIF};font-size:17px;color:${BRAND.ink};font-weight:bold;">${escapeHtml(item.productName || item.product?.name || 'Product')}</div>
                   <div style="margin-top:4px;font-size:12px;color:${BRAND.muted};">${escapeHtml(item.weight)} &middot; Qty ${escapeHtml(item.quantity)}</div>
-                  ${farmer ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">Grown by ${escapeHtml(farmer)}, Idukki</div>` : ''}
+                  ${farmer ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">Grown by ${escapeHtml(farmer)}, Idukki</div>` : isSourced(item) ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">Sourced</div>` : ''}
                 </td>
                 <td style="padding:14px 0;border-bottom:1px solid ${BRAND.line};vertical-align:top;text-align:right;font-family:${SANS};font-size:15px;color:${BRAND.ink};white-space:nowrap;">${rupeesText(item.price * item.quantity)}</td>
               </tr>`;
@@ -131,11 +131,40 @@ const GOODS = {
   }
 };
 const isHoney = (item) => /honey/i.test(item?.productName || item?.product?.name || '');
+// Products without a farmer (e.g. star anise) are sourced, not grown by our farmers: orders with
+// one get wording that makes no farm claim for them (sourced: some items, allSourced: every item).
+const isSourced = (item) => Boolean(item?.product) && !item.product.farmerId && !item.product.farmer;
 export function orderGoods(order) {
   const items = order?.items || [];
   const honey = items.filter(isHoney).length;
-  if (honey === 0) return GOODS.spices;
-  return honey === items.length ? GOODS.honey : GOODS.mixed;
+  const base = honey === 0 ? GOODS.spices : honey === items.length ? GOODS.honey : GOODS.mixed;
+  const sourced = items.filter(isSourced).length;
+  if (sourced === 0) {
+    return {
+      ...base,
+      sourced: false,
+      tagline: `Farm-direct ${base.what} from the hills of Idukki, Kerala`,
+      confirmedLine: `The ${base.what} you chose ${base.cameFrom} our farmers in the hills of Idukki, and ${base.they} now being hand-packed for you, straight from the farm. No warehouses, no middlemen.`,
+      fresh: `farm-fresh ${base.what}`,
+      thanksLine: 'Thank you for buying straight from our farmers in Idukki. We hope you enjoy them.',
+      reviewLine: `A short review helps other families find real farm-direct ${base.what}, and tells our farmers how their harvest is enjoyed.`,
+      replyLine: 'Just reply to this email and tell us. Our farmers love hearing how their harvest is enjoyed.'
+    };
+  }
+  const allSourced = sourced === items.length;
+  return {
+    ...base,
+    sourced: true,
+    step1: allSourced
+      ? ['Chosen with care', 'Sourced for quality and checked before packing.']
+      : ['From the farm', `Your ${base.what} come from our farmers in Idukki, with sourced spices chosen for quality.`],
+    tagline: `${base.what.charAt(0).toUpperCase()}${base.what.slice(1)} packed by hand in Idukki, Kerala`,
+    confirmedLine: `The ${base.what} you chose ${base.are} now being hand-packed for you in Idukki.`,
+    fresh: base.what,
+    thanksLine: 'Thank you for buying from Idukki Origins. We hope you enjoy them.',
+    reviewLine: `A short review helps other families choose their ${base.what}, and tells us what you liked.`,
+    replyLine: 'Just reply to this email and tell us. We love hearing how you enjoyed your order.'
+  };
 }
 
 export function orderConfirmationHtml(order, { buyerName = '', address = {}, includeBuyerDetails = false, trackingUrl = '', invoiceName = '' } = {}) {
@@ -160,15 +189,14 @@ export function orderConfirmationHtml(order, { buyerName = '', address = {}, inc
         <!-- Logo -->
         <tr><td align="center" style="padding:24px 24px 16px;">
           <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
-          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct ${g.what} from the hills of Idukki, Kerala</div>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">${g.tagline}</div>
         </td></tr>
 
         <!-- Thank you -->
         <tr><td style="padding:28px 32px 8px;background:${BRAND.green};">
           <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">Thank you${firstName ? `, ${firstName}` : ''}!</div>
           <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
-            Your order is confirmed. The ${g.what} you chose ${g.cameFrom} our farmers in the hills of Idukki,
-            and ${g.they} now being hand-packed for you, straight from the farm. No warehouses, no middlemen.
+            Your order is confirmed. ${g.confirmedLine}
           </div>
         </td></tr>
         <tr><td style="padding:16px 32px 24px;background:${BRAND.green};">
@@ -282,7 +310,7 @@ export async function sendOrderConfirmation(to, order, trackingUrl, { includeBuy
     });
 
     const response = await client.transactionalEmails.sendTransacEmail({
-      subject: `Order #${order.id} confirmed: your farm-fresh ${orderGoods(order).what} ${orderGoods(order).are} being packed`,
+      subject: `Order #${order.id} confirmed: your ${orderGoods(order).fresh} ${orderGoods(order).are} being packed`,
       htmlContent,
       sender: { name: "Idukki Origins", email: SENDER_EMAIL },
       to: [{ email: to, name: buyerName || "Valued Customer" }],
@@ -472,7 +500,7 @@ export function customMessageHtml(order, { name = '', message = '', address = {}
         <!-- Logo -->
         <tr><td align="center" style="padding:24px 24px 16px;">
           <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
-          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct ${g.what} from the hills of Idukki, Kerala</div>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">${g.tagline}</div>
         </td></tr>
 
         <!-- Heading -->
@@ -614,7 +642,7 @@ export function shippingUpdateHtml(order, { name = '', trackingNumber = '', trac
         <!-- Logo -->
         <tr><td align="center" style="padding:24px 24px 16px;">
           <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
-          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct ${g.what} from the hills of Idukki, Kerala</div>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">${g.tagline}</div>
         </td></tr>
 
         <!-- Heading -->
@@ -759,7 +787,7 @@ export function orderProcessingHtml(order, { name = '', trackingUrl = '' } = {})
         <!-- Logo -->
         <tr><td align="center" style="padding:24px 24px 16px;">
           <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
-          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct ${g.what} from the hills of Idukki, Kerala</div>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">${g.tagline}</div>
         </td></tr>
 
         <!-- Heading -->
@@ -776,7 +804,7 @@ export function orderProcessingHtml(order, { name = '', trackingUrl = '' } = {})
         <tr><td style="padding:28px 26px 4px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
             ${progressStep('Order received', 'Payment confirmed. Thank you!', true)}
-            ${progressStep('Packing', 'Fresh from this season, sealed in small batches.', true)}
+            ${progressStep('Packing', g.sourced ? 'Checked and sealed in small batches.' : 'Fresh from this season, sealed in small batches.', true)}
             ${progressStep('Shipped', 'We will email your tracking number.', false)}
           </tr></table>
         </td></tr>
@@ -900,7 +928,7 @@ export function orderDeliveredHtml(order, { name = '', trackingUrl = '', canRevi
         <!-- Logo -->
         <tr><td align="center" style="padding:24px 24px 16px;">
           <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
-          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct ${g.what} from the hills of Idukki, Kerala</div>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">${g.tagline}</div>
         </td></tr>
 
         <!-- Heading -->
@@ -908,7 +936,7 @@ export function orderDeliveredHtml(order, { name = '', trackingUrl = '', canRevi
           <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">Your ${g.what} ${g.have} arrived</div>
           <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
             Hi${firstName ? ` ${firstName}` : ''}, your order <strong style="color:#ffffff;">#${escapeHtml(order.id)}</strong> has been delivered.
-            Thank you for buying straight from our farmers in Idukki. We hope you enjoy them.
+            ${g.thanksLine}
           </div>
           <div style="margin-top:18px;">${orderSummaryRow(order, 'ORDERED')}</div>
         </td></tr>
@@ -944,7 +972,7 @@ ${canReview && products.length > 0 ? `
         <tr><td style="padding:26px 32px 0;">
           <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">${g.likeIt}</div>
           <div style="margin-top:6px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.muted};">
-            A short review helps other families find real farm-direct ${g.what}, and tells our farmers how their harvest is enjoyed.
+            ${g.reviewLine}
           </div>
           <div style="margin-top:8px;">${reviewLinks}
           </div>
@@ -953,7 +981,7 @@ ${canReview && products.length > 0 ? `
         <tr><td style="padding:26px 32px 0;">
           <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">${g.likeIt}</div>
           <div style="margin-top:6px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.muted};">
-            Just reply to this email and tell us. Our farmers love hearing how their harvest is enjoyed.
+            ${g.replyLine}
           </div>
         </td></tr>`}
 ${trackingUrl ? `

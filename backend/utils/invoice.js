@@ -32,7 +32,7 @@ const HSN_RULES = [
   [/pepper|chilli|chili/i, '0904'],
   [/cardamom|nutmeg|mace/i, '0908'],
   [/clove/i, '0907'],
-  [/coriander/i, '0909'],
+  [/coriander|anise|badian/i, '0909'],
   [/coffee/i, '0901'],
   [/honey/i, '0409'],
   [/cocoa|cacao/i, '1801']

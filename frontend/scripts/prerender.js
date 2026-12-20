@@ -269,7 +269,7 @@ ${packs.length
     }).join('')}</ul>
 <p>In stock. Shipped across India; shipping is shown at checkout for your PIN code.</p>`
     : `<p>${isComingSoon(product) ? 'Coming soon.' : 'Out of stock.'}</p>`}
-${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : ''}
+${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : '<p>Sourced.</p>'}
 ${product.story?.trim() ? `<section>\n<h2>The story</h2>\n${storyHtml(product.story)}\n</section>` : ''}
 ${relatedProducts(product, products).length ? `<section>\n<h2>You may also like</h2>\n<ul>${relatedProducts(product, products).map(productCard).join('\n')}</ul>\n</section>` : ''}
 ${postsForProduct(product.slug).length ? `<section>\n<h2>From the blog</h2>\n<ul>${postsForProduct(product.slug).map((post) => `<li>${link(`/blog/${post.slug}`, post.title)}</li>`).join('')}</ul>\n</section>` : ''}

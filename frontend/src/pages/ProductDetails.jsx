@@ -74,10 +74,11 @@ function SpiceFacts({ facts }) {
   );
 }
 
-function TrustBadges() {
+// sourced: products without a farmer make no "farm fresh" claim
+function TrustBadges({ sourced = false }) {
   return (
     <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {TRUST_BADGES.map(({ icon: Icon, title, text }) => (
+      {TRUST_BADGES.map(({ icon: Icon, title, text }) => ({ icon: Icon, title, text: sourced && text === '100% farm fresh' ? 'Checked before packing' : text })).map(({ icon: Icon, title, text }) => (
         <div key={title} className="flex flex-col items-center text-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-3 rounded-2xl bg-emerald-50/60 border border-emerald-100/70">
           <Icon size={20} className="text-emerald-600" />
           <span className="text-[11px] sm:text-xs font-bold text-gray-800 leading-tight">{title}</span>
@@ -546,7 +547,7 @@ export default function ProductDetails() {
               column beside the product details. Not on phones, where the photo swipes and its dots
               show which one is on screen. */}
           {gallery.length > 1 && (
-          <div className={`hidden md:grid gap-3 ${gallery.length >= 5 ? 'grid-cols-5' : gallery.length === 4 ? 'grid-cols-4' : gallery.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <div className={`hidden md:grid gap-3 ${gallery.length >= 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>{/* at least 4 slots: the same photo size whatever the number of photos */}
             {gallery.map((img, i) => isVideo(img) ? (
               <button
                 key={i}
@@ -580,7 +581,7 @@ export default function ProductDetails() {
 
           {/* Computers: the delivery, quality and FSSAI badges sit under the photos, balancing the columns */}
           <div className="hidden lg:block">
-            <TrustBadges />
+            <TrustBadges sourced={!product.farmer} />
           </div>
         </div>
 
@@ -592,7 +593,7 @@ export default function ProductDetails() {
               {product.category}
             </span>
             <span className="px-3 py-1 text-emerald-600 text-[10px] font-bold rounded-full uppercase tracking-wider bg-emerald-50/50">
-              Farm Fresh
+              {product.farmer ? 'Farm Fresh' : 'Sourced'}
             </span>
             {product.stock !== undefined && (
               comingSoon ? (
@@ -747,7 +748,7 @@ export default function ProductDetails() {
           ) : isSoldOut ? (
             <div className="mb-6 p-4 bg-rose-50 border border-rose-150 text-rose-800 rounded-2xl text-center font-bold text-sm flex items-center justify-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-              <span>Currently Out of Stock. {product.farmer?.name || 'Our farmer'} is preparing the next fresh harvest! 🌿</span>
+              <span>{product.farmer ? `Currently Out of Stock. ${product.farmer.name} is preparing the next fresh harvest! 🌿` : 'Currently Out of Stock. We are restocking it soon.'}</span>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 mb-6">
@@ -800,7 +801,7 @@ export default function ProductDetails() {
             </div>
           )}
 
-          <p className={`text-gray-600 mb-6 md:mb-8 leading-relaxed ${product.farmer ? "" : "lg:mb-0"}`}>
+          <p className="text-gray-600 mb-6 md:mb-8 leading-relaxed">
             {product.description}
           </p>
 
@@ -826,9 +827,21 @@ export default function ProductDetails() {
               </Link>
             </div>
           )}
+          {/* Products without a farmer are sourced, not grown on our farms */}
+          {!product.farmer && (
+            <div className="mb-6 md:mb-8 lg:mb-0 p-5 bg-amber-50 rounded-2xl border border-amber-100 flex items-center space-x-4">
+              <span className="w-12 h-12 shrink-0 rounded-full bg-white border-2 border-amber-100 flex items-center justify-center text-amber-700">
+                <Leaf size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-xs text-amber-700 font-bold uppercase tracking-wider mb-0.5">Origin</p>
+                <p className="text-gray-900 font-bold">Sourced</p>
+              </div>
+            </div>
+          )}
 
           <div className="lg:hidden">
-            <TrustBadges />
+            <TrustBadges sourced={!product.farmer} />
           </div>
         </div>
       </div>
