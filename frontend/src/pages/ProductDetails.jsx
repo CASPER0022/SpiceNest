@@ -254,7 +254,7 @@ export default function ProductDetails() {
     : 'Whole Spices';
   const productMissing = error === 'Product not found';
   usePageMeta(
-    productMissing ? 'Product not found' : `Buy ${product?.name || nameFromUrl} Online – Farm-Direct from Idukki`,
+    productMissing ? 'Product not found' : `Buy ${product?.name || nameFromUrl} Online – ${product && !product.farmer ? "Packed in Idukki" : "Farm-Direct from Idukki"}`,
     product?.description ? shortDescription(product.description) : undefined,
     // Shared links show the product photo; an unknown product is kept out of search results
     { image: product?.images?.[0], type: 'product', noindex: productMissing }

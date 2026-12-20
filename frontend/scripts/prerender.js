@@ -406,7 +406,8 @@ add({
 for (const product of listed) {
   add({
     path: `/product/${product.slug}`,
-    title: `Buy ${product.name} Online – Farm-Direct from Idukki`,
+    // A sourced product (no farmer) is not called farm-direct
+    title: `Buy ${product.name} Online – ${product.farmer || product.farmerId ? "Farm-Direct from Idukki" : "Packed in Idukki"}`,
     description: product.description ? shortDescription(product.description) : undefined,
     image: product.images?.[0],
     // The main photo, the product data and the product page's script start downloading straight away
