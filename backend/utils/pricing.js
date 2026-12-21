@@ -55,9 +55,11 @@ export const isInStock = (product) => product.stock >= Math.min(...Object.values
 
 // Keep in sync with COMING_SOON in frontend/src/utils/packs.js
 export const COMING_SOON = new Set(['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower', 'cocoa-beans', 'small-bee-honey', BOX_SLUG]);
-export const isShown = (product) => isInStock(product) || COMING_SOON.has(product?.slug);
+// Every product in this category is one too, including spices added later
+const COMING_SOON_CATEGORY = 'Whole Spices';
+export const isShown = (product) => isInStock(product) || COMING_SOON.has(product?.slug) || product?.category === COMING_SOON_CATEGORY;
 // Database filter for the same products (farmer pages, sitemap)
-export const SHOWN_WHERE = { OR: [{ stock: { gte: MIN_PACK_KG } }, { slug: { in: [...COMING_SOON] } }] };
+export const SHOWN_WHERE = { OR: [{ stock: { gte: MIN_PACK_KG } }, { slug: { in: [...COMING_SOON] } }, { category: COMING_SOON_CATEGORY }] };
 
 // Coupon amounts no longer offered, still found on past orders: STARTER was ₹70 until December 2026
 export const PAST_COUPON_DISCOUNTS = [70];

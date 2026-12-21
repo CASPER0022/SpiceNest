@@ -36,11 +36,14 @@ const HARVESTS = {
   'small-bee-honey': 'the new honey',
   spicebox: 'new boxes', // packed, not harvested: see comingSoonNote
 };
+// Every product in this category is one too, including spices added later (same rule in pricing.js)
+const COMING_SOON_CATEGORY = 'Whole Spices';
 export const isComingSoon = (product) =>
-  Boolean(HARVESTS[product?.slug]) && product.stock !== undefined
+  (Boolean(HARVESTS[product?.slug]) || product?.category === COMING_SOON_CATEGORY) && product.stock !== undefined
   && !packsFor(product).some((pack) => pack.kg <= Number(product.stock || 0));
 export const comingSoonNote = (product) => {
   if (product?.slug === 'spicebox') return 'We will pack new boxes soon.';
+  if (product && !product.farmer) return 'New stock is coming soon.'; // sourced (star anise)
   const farmer = product?.farmer?.name || 'Our farmer';
   const harvest = HARVESTS[product?.slug];
   return harvest ? `${farmer} will harvest ${harvest} soon.` : `${farmer} will bring in the new harvest soon.`;
