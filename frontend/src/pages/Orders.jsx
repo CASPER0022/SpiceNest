@@ -315,7 +315,7 @@ export default function Orders() {
                           Qty: <span className="text-gray-800">{item.quantity}</span>
                         </span>
                         <span className="text-xs text-gray-400 font-semibold italic">
-                          {item.product && !item.product.farmerId ? "Sourced" : "Farm Direct"}
+                          {item.product?.slug === "spicebox" ? "Packed in Idukki" : item.product && !item.product.farmerId ? "Sourced" : "Farm Direct"}
                         </span>
                       </div>
                     </div>

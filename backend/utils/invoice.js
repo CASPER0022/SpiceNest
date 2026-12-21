@@ -29,6 +29,7 @@ export const SELLER = {
 
 // HSN codes by product name (spices: chapter 09, honey: 0409, cocoa beans: 1801). Shipping is a transport service.
 const HSN_RULES = [
+  [/spice\s*box/i, '0910'], // a mixture of spices
   [/pepper|chilli|chili/i, '0904'],
   [/cardamom|nutmeg|mace/i, '0908'],
   [/clove/i, '0907'],

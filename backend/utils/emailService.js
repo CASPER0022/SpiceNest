@@ -2,6 +2,7 @@ import { BrevoClient } from '@getbrevo/brevo';
 import dotenv from 'dotenv';
 import { plainPersonName } from './personName.js';
 import { orderAmounts } from './tax.js';
+import { packsFor } from './pricing.js';
 
 dotenv.config();
 
@@ -71,7 +72,7 @@ const confirmationItemRow = (item) => {
                 <td style="padding:14px 10px;border-bottom:1px solid ${BRAND.line};vertical-align:top;font-family:${SANS};">
                   <div style="font-family:${SERIF};font-size:17px;color:${BRAND.ink};font-weight:bold;">${escapeHtml(item.productName || item.product?.name || 'Product')}</div>
                   <div style="margin-top:4px;font-size:12px;color:${BRAND.muted};">${escapeHtml(item.weight)} &middot; Qty ${escapeHtml(item.quantity)}</div>
-                  ${farmer ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">Grown by ${escapeHtml(farmer)}, Idukki</div>` : isSourced(item) ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">Sourced</div>` : ''}
+                  ${farmer ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">Grown by ${escapeHtml(farmer)}, Idukki</div>` : isSourced(item) ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">${escapeHtml(boxContents(item) || 'Sourced')}</div>` : ''}
                 </td>
                 <td style="padding:14px 0;border-bottom:1px solid ${BRAND.line};vertical-align:top;text-align:right;font-family:${SANS};font-size:15px;color:${BRAND.ink};white-space:nowrap;">${rupeesText(item.price * item.quantity)}</td>
               </tr>`;
@@ -134,6 +135,8 @@ const isHoney = (item) => /honey/i.test(item?.productName || item?.product?.name
 // Products without a farmer (e.g. star anise) are sourced, not grown by our farmers: orders with
 // one get wording that makes no farm claim for them (sourced: some items, allSourced: every item).
 const isSourced = (item) => Boolean(item?.product) && !item.product.farmerId && !item.product.farmer;
+// What a box of several spices holds (SpiceBox: farm spices and a sourced one), or ''
+const boxContents = (item) => (item?.product && packsFor(item.product)[item.weight]?.contents) || '';
 export function orderGoods(order) {
   const items = order?.items || [];
   const honey = items.filter(isHoney).length;
@@ -151,7 +154,7 @@ export function orderGoods(order) {
       replyLine: 'Just reply to this email and tell us. Our farmers love hearing how their harvest is enjoyed.'
     };
   }
-  const allSourced = sourced === items.length;
+  const allSourced = items.every((item) => isSourced(item) && !boxContents(item));
   return {
     ...base,
     sourced: true,

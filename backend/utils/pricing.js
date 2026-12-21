@@ -20,6 +20,10 @@ export const PRODUCT_PACKS = {
   'small-bee-honey': {
     '350g': { multiplier: 1.0, kg: 0.35, discountPercent: 0, packagingGrams: 150 },
   },
+  // SpiceBox: one box of four spices, 180 g net. Its stock is its own, not taken from the single spices
+  spicebox: {
+    '180g': { multiplier: 1.0, kg: 0.18, discountPercent: 0, packagingGrams: 250, contents: 'Cardamom 50 g, black pepper 50 g, cloves 50 g, star anise 30 g' },
+  },
 };
 
 // The pack sizes a product is sold in

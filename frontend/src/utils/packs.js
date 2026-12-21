@@ -15,6 +15,10 @@ export const PRODUCT_PACKS = {
   'small-bee-honey': [
     { label: '350g', multiplier: 1.0, kg: 0.35, discountPercent: 0, netWeight: true, packagingGrams: 150 },
   ],
+  // SpiceBox: one box of four spices, 180 g net weight (what is in it: data/productFacts.js "contents")
+  spicebox: [
+    { label: '180g', multiplier: 1.0, kg: 0.18, discountPercent: 0, netWeight: true, packagingGrams: 250 },
+  ],
 };
 
 export const packsFor = (product) => PRODUCT_PACKS[product?.slug] || DEFAULT_PACKS;

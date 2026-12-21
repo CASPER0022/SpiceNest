@@ -235,7 +235,7 @@ const productCard = (product) => `<li>
 ${img(product.images?.[0], product.name)}
 <h3>${link(`/product/${product.slug}`, nameWithLocal(product))}</h3>
 <p>${escapeHtml(shortDescription(product.description, 200))}</p>
-<p>From ${rupees(product.price)} for 100 g</p>
+<p>${packsFor(product).length > 1 ? 'From ' : ''}${rupees(product.price)} for ${packName(packsFor(product)[0])}</p>
 </li>`;
 
 // A product story (markdown, as on the product page) as plain HTML; raw HTML in the text is ignored
@@ -269,7 +269,9 @@ ${packs.length
     }).join('')}</ul>
 <p>In stock. Shipped across India; shipping is shown at checkout for your PIN code.</p>`
     : `<p>${isComingSoon(product) ? 'Coming soon.' : 'Out of stock.'}</p>`}
-${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : '<p>Sourced.</p>'}
+${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : PRODUCT_FACTS[product.slug]?.contents
+    ? `<h2>What’s inside</h2>\n<ul>${PRODUCT_FACTS[product.slug].contents.map((s) => `<li>${link(`/product/${s.slug}`, s.name)}: ${escapeHtml(s.weight)}. ${escapeHtml(s.from)}.</li>`).join('')}</ul>`
+    : '<p>Sourced.</p>'}
 ${product.story?.trim() ? `<section>\n<h2>The story</h2>\n${storyHtml(product.story)}\n</section>` : ''}
 ${relatedProducts(product, products).length ? `<section>\n<h2>You may also like</h2>\n<ul>${relatedProducts(product, products).map(productCard).join('\n')}</ul>\n</section>` : ''}
 ${postsForProduct(product.slug).length ? `<section>\n<h2>From the blog</h2>\n<ul>${postsForProduct(product.slug).map((post) => `<li>${link(`/blog/${post.slug}`, post.title)}</li>`).join('')}</ul>\n</section>` : ''}

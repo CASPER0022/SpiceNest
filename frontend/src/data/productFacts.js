@@ -6,6 +6,15 @@
 //   video: { src: '/images/x/x-video.mp4', poster: '/images/x/x-video-poster.jpg', position: 2 }
 // (position: its place among the photos, 1 = first). Add it to PRODUCT_VIDEOS in backend/routes/feed.js too.
 export const PRODUCT_FACTS = {
+  // A box of several spices: what is inside, shown on its page in place of the farmer
+  spicebox: {
+    contents: [
+      { name: 'Cardamom (8 mm)', weight: '50 g', slug: 'cardamom', from: 'From our farmers' },
+      { name: 'Black pepper', weight: '50 g', slug: 'black-pepper', from: 'From our farmers' },
+      { name: 'Cloves', weight: '50 g', slug: 'cloves', from: 'From our farmers' },
+      { name: 'Star anise', weight: '30 g', slug: 'star-anise', from: 'Sourced' }
+    ]
+  },
   'black-pepper': {
     names: [
       { language: 'Malayalam', name: 'Kurumulaku', script: 'കുരുമുളക്' },

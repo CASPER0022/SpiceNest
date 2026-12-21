@@ -290,6 +290,7 @@ export default function ProductDetails() {
   // This product's pack sizes (utils/packs.js); one fixed size (e.g. 350 g net weight) is shown as a label, not a choice
   const WEIGHT_OPTIONS = packsFor(product);
   const singlePack = WEIGHT_OPTIONS.length === 1;
+  const boxContents = PRODUCT_FACTS[product?.slug]?.contents; // a box of several spices
 
   // Packs of the chosen size the stock allows (no limit while the stock isn't known)
   const maxQuantity = product && product.stock !== undefined && selectedWeight
@@ -593,7 +594,7 @@ export default function ProductDetails() {
               {product.category}
             </span>
             <span className="px-3 py-1 text-emerald-600 text-[10px] font-bold rounded-full uppercase tracking-wider bg-emerald-50/50">
-              {product.farmer ? 'Farm Fresh' : 'Sourced'}
+              {product.farmer ? 'Farm Fresh' : boxContents ? 'Spice Box' : 'Sourced'}
             </span>
             {product.stock !== undefined && (
               comingSoon ? (
@@ -827,8 +828,25 @@ export default function ProductDetails() {
               </Link>
             </div>
           )}
+          {boxContents && (
+            <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4 mb-6">
+              <h2 className="text-xs text-amber-700 font-bold uppercase tracking-wider mb-2">What’s inside</h2>
+              <ul className="divide-y divide-amber-100">
+                {boxContents.map((spice) => (
+                  <li key={spice.slug} className="flex items-center justify-between gap-4 py-2">
+                    <span>
+                      <Link to={`/product/${spice.slug}`} className="font-bold text-gray-900 hover:underline">{spice.name}</Link>
+                      <span className="block text-xs text-gray-600">{spice.from}</span>
+                    </span>
+                    <span className="font-bold text-gray-900 whitespace-nowrap">{spice.weight}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Products without a farmer are sourced, not grown on our farms */}
-          {!product.farmer && (
+          {!product.farmer && !boxContents && (
             <div className="mb-6 md:mb-8 lg:mb-0 p-5 bg-amber-50 rounded-2xl border border-amber-100 flex items-center space-x-4">
               <span className="w-12 h-12 shrink-0 rounded-full bg-white border-2 border-amber-100 flex items-center justify-center text-amber-700">
                 <Leaf size={20} aria-hidden="true" />
