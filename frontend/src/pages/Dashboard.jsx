@@ -351,7 +351,8 @@ const deliveryFailedWhatsappMessage = (order, name, failed) => {
   return [
     `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
     '',
-    `Delhivery tried to deliver your order #${order.id} ${failed.attempts > 1 ? `${failed.attempts} times` : 'once'}, but ${failed.customerText}.`,
+    `Your order #${order.id} could not be delivered.`,
+    `Delhivery tried ${failed.attempts > 1 ? `${failed.attempts} times` : 'once'}, but ${failed.customerText}.`,
     '',
     failed.final
       ? '*Please reply today.* The courier has stopped trying, and the parcel will come back to us unless we hear from you.'
@@ -360,7 +361,7 @@ const deliveryFailedWhatsappMessage = (order, name, failed) => {
     ...(failed.kind === 'refused' ? ['Do you still want the parcel? If this was a mistake, please send us:'] : ['Please send us:']),
     '1. A good day and time for the delivery',
     '2. Your full address with a landmark',
-    '3. A phone number that is switched on',
+    '3. The best phone number to reach you',
     '',
     `Delhivery tracking number: ${order.trackingNumber}`,
     ...(orderUrl ? [`See where your parcel is: ${orderUrl}`] : [])

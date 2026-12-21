@@ -960,7 +960,7 @@ export function deliveryFailedHtml(order, { name = '', trackingUrl = '', failed 
             ${refused ? askRow('Yes or no', 'If this was a mistake, tell us and we will ask the courier to try again.') : ''}
             ${askRow('A good day and time', 'When will someone be there to take the parcel?')}
             ${askRow('Your full address with a landmark', 'So the courier can find you easily.')}
-            ${askRow('A phone number that is switched on', 'So the courier can call you.')}
+            ${askRow('The best phone number to reach you', 'So the courier can call you.')}
           </table>
         </td></tr>
 
