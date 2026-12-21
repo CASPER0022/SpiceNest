@@ -893,6 +893,138 @@ export async function sendOrderProcessing(to, name, order, trackingUrl) {
   }
 }
 
+// ---------- Failed delivery (NDR) email ----------
+/**
+ * HTML of the "the courier could not deliver your order" email (also used for previews): why it
+ * failed and what the customer should send us so the courier can try again.
+ * @param {object} order - Order with items
+ * @param {object} opts - { name, trackingUrl, failed } (failed: utils/delhivery.js failedDelivery)
+ */
+export function deliveryFailedHtml(order, { name = '', trackingUrl = '', failed } = {}) {
+  const g = orderGoods(order);
+  const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
+  const logo = absoluteImageUrl('/images/logo.jpg');
+  const refused = failed.kind === 'refused';
+  const tries = failed.attempts > 1 ? `${failed.attempts} times` : 'once';
+  const whatsappUrl = `https://wa.me/918129074658?text=${encodeURIComponent(`Hi Idukki Origins, about the delivery of my order #${order.id}: `)}`;
+  const urgency = failed.final
+    ? 'The courier has stopped trying, and the parcel will come back to us unless we hear from you. Please reply today.'
+    : 'Please reply today, so the next attempt reaches you.';
+  const askRow = (title, text) => `
+            <tr><td style="padding:12px 0;border-bottom:1px solid ${BRAND.line};font-family:${SANS};font-size:14px;line-height:1.6;color:${BRAND.muted};">
+              <strong style="font-family:${SERIF};font-size:16px;color:${BRAND.ink};">${title}</strong><br>${text}
+            </td></tr>`;
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>We could not deliver your Idukki Origins order #${escapeHtml(order.id)}</title>
+</head>
+<body style="margin:0;padding:0;background:${BRAND.cream};">
+  <div style="display:none;max-height:0;overflow:hidden;">The courier ${escapeHtml(failed.customerText)}. Please reply today.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.cream};">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${BRAND.paper};border:1px solid ${BRAND.line};border-radius:16px;overflow:hidden;">
+
+        <!-- Logo -->
+        <tr><td align="center" style="padding:24px 24px 16px;">
+          <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">${g.tagline}</div>
+        </td></tr>
+
+        <!-- Heading -->
+        <tr><td style="padding:28px 32px 26px;background:${BRAND.green};">
+          <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">We could not deliver your order</div>
+          <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
+            Hi${firstName ? ` ${firstName}` : ''}, Delhivery tried to deliver your parcel ${tries}, but ${escapeHtml(failed.customerText)}.
+          </div>
+          <div style="margin-top:18px;">${orderSummaryRow(order, 'ORDERED')}</div>
+        </td></tr>
+
+        <!-- Urgency -->
+        <tr><td style="padding:26px 32px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="border-left:3px solid ${BRAND.earth};padding:4px 0 4px 14px;font-family:${SANS};font-size:15px;line-height:1.6;color:${BRAND.ink};">
+              <strong>${urgency}</strong>
+            </td>
+          </tr></table>
+        </td></tr>
+
+        <!-- What we need -->
+        <tr><td style="padding:22px 32px 8px;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">${refused ? 'Do you still want your parcel?' : 'Please send us'}</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
+            ${refused ? askRow('Yes or no', 'If this was a mistake, tell us and we will ask the courier to try again.') : ''}
+            ${askRow('A good day and time', 'When will someone be there to take the parcel?')}
+            ${askRow('Your full address with a landmark', 'So the courier can find you easily.')}
+            ${askRow('A phone number that is switched on', 'So the courier can call you.')}
+          </table>
+        </td></tr>
+
+        <tr><td align="center" style="padding:22px 32px 0;">
+          <a href="${escapeHtml(whatsappUrl)}" style="display:inline-block;background:${BRAND.green};color:#ffffff;text-decoration:none;font-family:${SANS};font-weight:bold;font-size:15px;padding:13px 28px;border-radius:30px;">Reply on WhatsApp</a>
+          <div style="margin-top:10px;font-family:${SANS};font-size:13px;color:${BRAND.muted};">or just reply to this email</div>
+        </td></tr>
+
+        <!-- Parcel -->
+        <tr><td align="center" style="padding:22px 32px 0;font-family:${SANS};font-size:13px;line-height:1.7;color:${BRAND.muted};">
+          Delhivery tracking number: <strong style="color:${BRAND.ink};">${escapeHtml(order.trackingNumber || '')}</strong>
+          ${trackingUrl ? `<br><a href="${escapeHtml(trackingUrl)}" style="color:${BRAND.green};font-weight:bold;">See where your parcel is</a>
+          <br><span style="font-size:11px;">Keep this link private: it shows your delivery details.</span>` : ''}
+        </td></tr>
+
+        <!-- Footer -->
+        <tr><td style="padding:28px 32px 0;">
+          <div style="border-top:1px solid ${BRAND.line};"></div>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 32px 28px;font-family:${SANS};font-size:13px;line-height:1.7;color:${BRAND.muted};">
+          Our WhatsApp number is <a href="https://wa.me/918129074658" style="color:${BRAND.green};font-weight:bold;text-decoration:none;">+91 81290 74658</a>.
+          <div style="margin-top:16px;font-family:${SERIF};font-size:15px;color:${BRAND.green};">Idukki Origins</div>
+          <div style="font-size:11px;color:${BRAND.muted};">Kanjikuzhy, Idukki, Kerala 685606 &middot; <a href="${escapeHtml(PUBLIC_SITE_URL)}" style="color:${BRAND.muted};">idukkiorigins.com</a></div>
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Asks the customer for what the courier needs to try again (sent by an admin from the dashboard).
+ * @param {string} to - recipient
+ * @param {string} name - greeting name ('' for the generic greeting)
+ * @param {object} order - Order with items
+ * @param {object} opts - { trackingUrl, failed }
+ */
+export async function sendDeliveryFailed(to, name, order, { trackingUrl = '', failed } = {}) {
+  try {
+    if (!process.env.BREVO_API_KEY) {
+      console.error('❌ BREVO_API_KEY is missing');
+      return false;
+    }
+
+    const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
+
+    const response = await client.transactionalEmails.sendTransacEmail({
+      subject: `Please reply: we could not deliver your Idukki Origins order #${order.id}`,
+      htmlContent: deliveryFailedHtml(order, { name, trackingUrl, failed }),
+      sender: { name: "Idukki Origins", email: SENDER_EMAIL },
+      to: [{ email: to, name: name || "Valued Customer" }],
+      replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }
+    });
+
+    console.log('✅ Failed delivery email sent via Brevo:', response.data?.messageId || response.messageId || 'Success');
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to send the failed delivery email via Brevo:', error.response?.body || error);
+    return false;
+  }
+}
+
 // ---------- Order delivered email ----------
 /**
  * HTML of the "your order has been delivered" email (also used for previews). Farm-direct look.

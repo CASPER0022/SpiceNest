@@ -4,7 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { 
   Package, Calendar, CreditCard, ChevronDown, ChevronUp, MapPin, 
   TrendingUp, Layers, Users, ShoppingBag, Percent, ArrowRightLeft, IndianRupee, Activity,
-  ArrowLeft, Mail, Clock, Globe, Search, Trash2, Download, Phone, Info, Scale, FileText
+  ArrowLeft, Mail, Clock, Globe, Search, Trash2, Download, Phone, Info, Scale, FileText,
+  AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import TaxReport from '../components/TaxReport';
@@ -340,6 +341,32 @@ const deliveredWhatsappMessage = (order, name) => {
   ].join('\n');
 };
 
+// WhatsApp message when the courier could not deliver (failed: the backend's failedDelivery): what
+// happened and what we need so it can try again. Opens pre-filled in WhatsApp; the admin can edit it.
+const deliveryFailedWhatsappMessage = (order, name, failed) => {
+  const firstName = String(name || '').trim().split(/\s+/)[0];
+  const orderUrl = order.trackingToken
+    ? `https://www.idukkiorigins.com/track-order?id=${order.id}&token=${order.trackingToken}`
+    : '';
+  return [
+    `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
+    '',
+    `Delhivery tried to deliver your order #${order.id} ${failed.attempts > 1 ? `${failed.attempts} times` : 'once'}, but ${failed.customerText}.`,
+    '',
+    failed.final
+      ? '*Please reply today.* The courier has stopped trying, and the parcel will come back to us unless we hear from you.'
+      : '*Please reply today*, so the next attempt reaches you.',
+    '',
+    ...(failed.kind === 'refused' ? ['Do you still want the parcel? If this was a mistake, please send us:'] : ['Please send us:']),
+    '1. A good day and time for the delivery',
+    '2. Your full address with a landmark',
+    '3. A phone number that is switched on',
+    '',
+    `Delhivery tracking number: ${order.trackingNumber}`,
+    ...(orderUrl ? [`See where your parcel is: ${orderUrl}`] : [])
+  ].join('\n');
+};
+
 const formatAbandonedAddress = (a = {}) =>
   [a.houseNo, a.area, a.landmark, a.city, a.state, a.pincode].filter(Boolean).join(', ');
 
@@ -437,6 +464,8 @@ export default function Dashboard() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState(null);
+  // Shipped orders the courier could not deliver: { [orderId]: { attempts, reason, final } }
+  const [failedDeliveries, setFailedDeliveries] = useState({});
   // Delete-order confirmation (used to clean up test orders)
   const [orderToDelete, setOrderToDelete] = useState(null);
   const [restoreStockOnDelete, setRestoreStockOnDelete] = useState(true);
@@ -865,6 +894,12 @@ export default function Dashboard() {
 
         const data = await res.json();
         setOrders(data);
+
+        // Failed deliveries come from Delhivery and can take a few seconds, so nothing waits for them
+        fetch(`${API_URL}/api/payment/admin/failed-deliveries`, { headers: { 'Authorization': `Bearer ${token}` } })
+          .then((r) => (r.ok ? r.json() : {}))
+          .then(setFailedDeliveries)
+          .catch(() => {}); // only the labels are missing then
 
         // Fetch products list too, including sold-out ones (hidden from customers)
         const prodRes = await fetch(`${API_URL}/api/products?includeOutOfStock=1`, {
@@ -2365,6 +2400,13 @@ export default function Dashboard() {
               orderId={selectedOrder.id}
               carrier={selectedOrder.shippingCarrier}
               trackingNumber={selectedOrder.trackingNumber}
+              whatsappUrl={(failed) => {
+                const phoneDigits = normalizeIndianMobile(address.mobileNumber);
+                const customerName = selectedOrder.user?.name || address.fullName || '';
+                return phoneDigits
+                  ? `https://wa.me/91${phoneDigits}?text=${encodeURIComponent(deliveryFailedWhatsappMessage(selectedOrder, customerName, failed))}`
+                  : null;
+              }}
               onStatus={(status) => {
                 if (status !== selectedOrder.status) setOrders((prev) => prev.map((o) => (o.id === selectedOrder.id ? { ...o, status } : o)));
               }}
@@ -3787,6 +3829,17 @@ export default function Dashboard() {
                               <ChevronDown size={12} />
                             </div>
                           </div>
+                          {order.status === 'Shipped' && failedDeliveries[order.id] && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrderId(order.id)}
+                              title={`${failedDeliveries[order.id].reason || 'The courier could not deliver'}${failedDeliveries[order.id].final ? '. Delhivery has stopped trying.' : ''} Open the order to contact the customer.`}
+                              className="mt-1.5 flex w-fit items-center gap-1 text-[10px] font-black uppercase tracking-wider text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1.5 rounded-lg transition-colors"
+                            >
+                              <AlertTriangle size={12} aria-hidden="true" />
+                              Delivery failed{failedDeliveries[order.id].attempts > 1 ? ` × ${failedDeliveries[order.id].attempts}` : ''}
+                            </button>
+                          )}
                         </td>
                         <td className="px-4 py-5 whitespace-nowrap">
                           {/* Courier and tracking number */}

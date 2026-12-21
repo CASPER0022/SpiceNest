@@ -4,7 +4,7 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import pkg from '@prisma/client';
 import prisma from '../db.js';
-import { sendOrderConfirmation, sendNewOrderAlert, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing, sendOrderDelivered } from '../utils/emailService.js';
+import { sendOrderConfirmation, sendNewOrderAlert, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing, sendOrderDelivered, sendDeliveryFailed } from '../utils/emailService.js';
 import { plainPersonName } from '../utils/personName.js';
 import { CARRIERS, DEFAULT_CARRIER, carrierFor, trackingInfo } from '../utils/carriers.js';
 import { invalidateProducts } from '../utils/cache.js';
@@ -328,6 +328,7 @@ const customerTracking = (order) => NOT_SHIPPED_STATUSES.includes(order.status)
 // ==========================================
 const LIVE_TRACKING_STATUSES = ['Shipped', 'Delivered'];
 const DELHIVERY_ACTOR = 'Delhivery tracking';
+const FAILED_DELIVERY_SENT = '"We could not deliver your order" email sent to'; // order history text
 
 // { ...order fields } with liveTracking (or null) and the status after any automatic Delivered
 async function withLiveTracking(order) {
@@ -1954,10 +1955,81 @@ router.get('/admin/orders/:id/live-tracking', verifyToken, async (req, res) => {
     const live = LIVE_TRACKING_STATUSES.includes(order.status)
       ? await withLiveTracking(order)
       : { liveTracking: await delhiveryTracking(awb), status: order.status };
-    res.json({ awb, carrier: 'delhivery', status: live.status, tracking: live.liveTracking });
+    // When the customer was last emailed about a failed delivery, so it isn't sent twice by accident
+    const emailed = live.liveTracking?.failedDelivery
+      ? await prisma.orderEvent.findFirst({
+          where: { orderId: id, type: 'email', message: { startsWith: FAILED_DELIVERY_SENT } },
+          orderBy: { createdAt: 'desc' },
+          select: { createdAt: true }
+        })
+      : null;
+    res.json({ awb, carrier: 'delhivery', status: live.status, tracking: live.liveTracking, failedDeliveryEmailedAt: emailed?.createdAt || null });
   } catch (error) {
     console.error('Admin live tracking error:', error);
     res.status(500).json({ error: 'Could not get the Delhivery tracking' });
+  }
+});
+
+// Shipped Delhivery orders whose delivery failed, for the label in the Order Registry:
+// { [orderId]: { attempts, reason, final } }. Reads the tracking only (cached for 30 minutes).
+router.get('/admin/failed-deliveries', verifyToken, async (req, res) => {
+  try {
+    if (!(await requireAdminUser(req, res))) return;
+    const orders = await prisma.order.findMany({
+      where: { shippingCarrier: 'delhivery', status: 'Shipped', trackingNumber: { not: null } },
+      select: { id: true, trackingNumber: true },
+      orderBy: { id: 'desc' },
+      take: 200
+    });
+    const failed = {};
+    for (let i = 0; i < orders.length; i += 5) { // five at a time, gently
+      await Promise.all(orders.slice(i, i + 5).map(async (order) => {
+        const problem = (await delhiveryTracking(order.trackingNumber))?.failedDelivery;
+        if (problem) failed[order.id] = { attempts: problem.attempts, reason: problem.reason, final: problem.final };
+      }));
+    }
+    res.json(failed);
+  } catch (error) {
+    console.error('Failed deliveries error:', error);
+    res.status(500).json({ error: 'Could not check the deliveries' });
+  }
+});
+
+// Emails the customer that the courier could not deliver, asking for what it needs to try again.
+// Only while Delhivery's tracking shows a failed delivery. Returns { recipient, sentAt }.
+router.post('/admin/orders/:id/delivery-failed-email', verifyToken, async (req, res) => {
+  try {
+    const admin = await requireAdminUser(req, res);
+    if (!admin) return;
+    const id = Number(req.params.id);
+    const order = Number.isInteger(id) && id > 0
+      ? await prisma.order.findUnique({ where: { id }, include: ORDER_INCLUDE })
+      : null;
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    const tracking = order.status === 'Shipped' && order.shippingCarrier === 'delhivery'
+      ? await delhiveryTracking(order.trackingNumber)
+      : null;
+    const failed = tracking?.failedDelivery;
+    if (!failed) return res.status(409).json({ error: 'Delhivery does not show a failed delivery for this order now, so no email was sent.' });
+    const recipient = await orderRecipient(order);
+    if (!recipient) return res.status(400).json({ error: 'No email address found for this order' });
+
+    const address = parseAddress(order.address);
+    // Guests' typed names are only used when they are a plain personal name
+    const name = order.userId ? (address.fullName || '') : plainPersonName(address.fullName);
+    const trackingUrl = order.trackingToken ? `${FRONTEND_URL}/track-order?id=${order.id}&token=${order.trackingToken}` : '';
+    const sent = await sendDeliveryFailed(recipient, name, order, { trackingUrl, failed });
+    await logOrderEvents([{
+      orderId: id,
+      type: 'email',
+      actor: admin.email,
+      message: sent ? `${FAILED_DELIVERY_SENT} ${recipient}.` : `"We could not deliver your order" email to ${recipient} could not be sent.`
+    }]);
+    if (!sent) return res.status(502).json({ error: 'The email could not be sent. Please try again.' });
+    res.json({ recipient, sentAt: new Date().toISOString() });
+  } catch (error) {
+    console.error('Failed delivery email error:', error);
+    res.status(500).json({ error: 'Could not send the email' });
   }
 });
 

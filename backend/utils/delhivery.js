@@ -317,18 +317,54 @@ export function trackingState(status, statusType) {
   return { state: 'in-transit', label: 'In transit' };
 }
 
+// Why a delivery failed, said to the customer: "The courier tried to deliver it, but <this>."
+const FAILED_REASONS = [
+  { kind: 'refused', pattern: /refus|reject|cancel/i, text: 'was told the parcel was not wanted' },
+  { kind: 'address', pattern: /address|pin ?code|landmark|shifted|location/i, text: 'could not find the address' },
+  { kind: 'unavailable', pattern: /unavailable|not available|closed|not reachable|unreachable|no response|not respond/i, text: 'could not reach you' }
+];
+
+// A failed delivery that still needs the customer (NDR, "non-delivery report"), or null once the
+// parcel is out for delivery again, delivered or on its way back. Delhivery marks a failed attempt
+// with an EOD- code on an undelivered (UD) scan, and ST-108 when it will not try again by itself.
+//   { attempts, reason (Delhivery's words), kind, customerText, at, final }
+export function failedDelivery(scans, state) {
+  if (state !== 'in-transit') return null;
+  let attempts = 0;
+  let last = null;
+  let final = false;
+  const inOrder = scans
+    .map((scan) => ({ scan, time: indiaTime(scan.StatusDateTime || scan.ScanDateTime) }))
+    .filter(({ time }) => time)
+    .sort((a, b) => a.time.localeCompare(b.time));
+  for (const { scan, time } of inOrder) {
+    const code = String(scan.StatusCode || '').toUpperCase();
+    if (code.startsWith('EOD-') && String(scan.ScanType || '').toUpperCase() === 'UD') {
+      attempts += 1;
+      last = { reason: String(scan.Instructions || '').trim(), at: time };
+      final = false;
+    } else if (code === 'ST-108' && last) {
+      final = true;
+    }
+  }
+  if (!last) return null;
+  const { kind, text } = FAILED_REASONS.find(({ pattern }) => pattern.test(last.reason)) || { kind: 'other', text: 'could not hand it over' };
+  return { attempts, ...last, kind, customerText: text, final };
+}
+
 // Delhivery's tracking answer for one shipment, as the website shows it, or null
 export function readTracking(body) {
   const shipment = body?.ShipmentData?.[0]?.Shipment;
   if (!shipment?.Status) return null;
   const { state, label } = trackingState(shipment.Status.Status, shipment.Status.StatusType);
-  const events = (Array.isArray(shipment.Scans) ? shipment.Scans : [])
-    .map(({ ScanDetail: scan } = {}) => scan && {
+  const scans = (Array.isArray(shipment.Scans) ? shipment.Scans : []).map((entry) => entry?.ScanDetail).filter(Boolean);
+  const events = scans
+    .map((scan) => ({
       text: stepText(scan.Instructions, scan.Scan),
       place: placeName(scan.ScannedLocation),
       time: indiaTime(scan.StatusDateTime || scan.ScanDateTime)
-    })
-    .filter((event) => event && event.text && event.time)
+    }))
+    .filter((event) => event.text && event.time)
     .sort((a, b) => b.time.localeCompare(a.time)); // newest first
   const time = indiaTime(shipment.Status.StatusDateTime);
   return {
@@ -339,6 +375,7 @@ export function readTracking(body) {
     time,
     expectedDelivery: state === 'delivered' ? null : indiaTime(shipment.ExpectedDeliveryDate || shipment.PromisedDeliveryDate),
     deliveredAt: state === 'delivered' ? (indiaTime(shipment.DeliveryDate) || time) : null,
+    failedDelivery: failedDelivery(scans, state),
     events
   };
 }

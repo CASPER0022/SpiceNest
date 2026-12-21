@@ -1,10 +1,79 @@
 import { useEffect, useState } from 'react';
-import { Truck, RefreshCw, ExternalLink } from 'lucide-react';
+import { Truck, RefreshCw, ExternalLink, AlertTriangle, MessageCircle, Mail } from 'lucide-react';
+import toast from 'react-hot-toast';
 import LiveTracking from './LiveTracking';
 
 // Live Delhivery tracking of one order on the dashboard order page (GET .../live-tracking).
 // onStatus(status) is called when the server marked the order Delivered from the tracking.
-export default function AdminLiveTracking({ apiUrl, orderId, carrier, trackingNumber, onStatus }) {
+// When a delivery failed, the admin can ask the customer for what the courier needs: on WhatsApp
+// (whatsappUrl(failed) gives the pre-filled link, or null without a mobile number) or by email.
+const when = (iso) => new Date(iso).toLocaleString('en-IN', {
+  timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'
+});
+
+function FailedDelivery({ failed, apiUrl, orderId, emailedAt, whatsappUrl }) {
+  const [sending, setSending] = useState(false);
+  const [sentAt, setSentAt] = useState(emailedAt);
+  const waLink = whatsappUrl?.(failed);
+
+  const sendEmail = async () => {
+    const again = sentAt ? `\n\nThey were already emailed about this on ${when(sentAt)}.` : '';
+    if (!window.confirm(`Email the customer of order #${orderId} that their parcel could not be delivered?${again}`)) return;
+    setSending(true);
+    try {
+      const res = await fetch(`${apiUrl}/api/payment/admin/orders/${orderId}/delivery-failed-email`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not send the email');
+      setSentAt(data.sentAt);
+      toast.success(`Email sent to ${data.recipient}`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 p-4">
+      <p className="flex items-start gap-2 text-sm font-extrabold text-rose-800">
+        <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+        {failed.attempts === 1 ? 'Delivery failed once' : `Delivery failed ${failed.attempts} times`}{failed.reason ? `: ${failed.reason}` : ''}
+      </p>
+      <p className="mt-1.5 text-xs text-rose-900 leading-relaxed">
+        {failed.final
+          ? 'Delhivery has stopped trying, so the parcel may be sent back to you. Contact the customer now.'
+          : 'Contact the customer so the next attempt succeeds.'}
+        {' '}When they reply, ask Delhivery for another attempt in Delhivery One.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {waLink && (
+          <a
+            href={waLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+          >
+            <MessageCircle size={14} aria-hidden="true" /> WhatsApp customer
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={sendEmail}
+          disabled={sending}
+          className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-60"
+        >
+          <Mail size={14} aria-hidden="true" /> {sending ? 'Sending...' : sentAt ? 'Email again' : 'Email customer'}
+        </button>
+      </div>
+      {sentAt && <p className="mt-2 text-xs text-rose-900">Emailed on {when(sentAt)}</p>}
+    </div>
+  );
+}
+
+export default function AdminLiveTracking({ apiUrl, orderId, carrier, trackingNumber, onStatus, whatsappUrl }) {
   const [state, setState] = useState({ key: '', loading: true, data: null, error: '' });
   const [reload, setReload] = useState(0);
   const isDelhivery = carrier === 'delhivery' && Boolean(trackingNumber);
@@ -65,7 +134,19 @@ export default function AdminLiveTracking({ apiUrl, orderId, carrier, trackingNu
       ) : state.error ? (
         <p className="text-sm text-rose-600">{state.error}</p>
       ) : tracking ? (
-        <LiveTracking tracking={tracking} />
+        <>
+          {tracking.failedDelivery && state.data.status === 'Shipped' && (
+            <FailedDelivery
+              key={key}
+              failed={tracking.failedDelivery}
+              apiUrl={apiUrl}
+              orderId={orderId}
+              emailedAt={state.data.failedDeliveryEmailedAt}
+              whatsappUrl={whatsappUrl}
+            />
+          )}
+          <LiveTracking tracking={tracking} />
+        </>
       ) : (
         <p className="text-sm text-gray-500">Delhivery has no scans for this parcel yet. It usually shows once the parcel is picked up.</p>
       )}
