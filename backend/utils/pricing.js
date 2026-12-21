@@ -254,7 +254,7 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
       const product = productById.get(productId);
       const grams = boxGrams(product.slug);
       if (grams && product.stock < kg + (boxes * grams) / 1000 - 1e-9) {
-        throw new CheckoutError(`There is not enough ${product.name} left for this cart, as each SpiceBox also needs ${grams} g of it. Please reduce the quantity.`);
+        throw new CheckoutError(`There is not enough ${product.name} left for this cart, as each Spice Box also needs ${grams} g of it. Please reduce the quantity.`);
       }
     }
   }

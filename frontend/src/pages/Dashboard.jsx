@@ -1210,7 +1210,7 @@ export default function Dashboard() {
       
       toast.success(`${editProductForm.name} updated successfully! 🌿`);
       // The SpiceBox price follows its spices (backend/utils/spiceBox.js)
-      if (data.box && data.box.id !== productId) toast.success(`SpiceBox price is now ${rupees(data.box.price)}`);
+      if (data.box && data.box.id !== productId) toast.success(`Spice Box Square price is now ${rupees(data.box.price)}`);
       setEditingProductId(null);
 
       // Read the list again: saving a spice can also change what the SpiceBox has in stock
