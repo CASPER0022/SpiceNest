@@ -53,7 +53,7 @@ import taxRoutes from './routes/tax.js';
 import siteAnalyticsRoutes from './routes/siteAnalytics.js';
 import { verifyToken, getRequestUser } from './routes/auth.js';
 import { isShown, SHOWN_WHERE } from './utils/pricing.js';
-import { syncBoxPrice } from './utils/boxPrice.js';
+import { syncBoxPrice, withBoxStock } from './utils/spiceBox.js';
 import { scheduleSiteRebuild } from './utils/rebuildSite.js';
 
 // ==========================================
@@ -194,7 +194,7 @@ async function loadAllProducts() {
   ]);
   products.sort((a, b) => (sales[b.id] || 0) - (sales[a.id] || 0)); // stable: ties stay newest first
 
-  const productsWithRatings = products.map(product => {
+  const productsWithRatings = (await withBoxStock(prisma, products)).map(product => {
     const reviewsCount = product.reviews.length;
     const rating = reviewsCount > 0
       ? parseFloat((product.reviews.reduce((acc, curr) => acc + curr.rating, 0) / reviewsCount).toFixed(1))
@@ -233,10 +233,10 @@ const withRating = (product) => {
 // never wait on the database (about 1.3 s otherwise, mostly the round trip). Still one request
 // with 100 products. Archived products are left out; they load on demand for admins.
 async function loadAllProductDetails() {
-  const products = await prisma.product.findMany({
+  const products = await withBoxStock(prisma, await prisma.product.findMany({
     where: { isArchived: false },
     include: PRODUCT_DETAIL_INCLUDE
-  });
+  }));
   for (const product of products) {
     productCache.set(`product_${product.id}`, withRating(product));
     // The link name (/product/black-pepper) -> product ID lookup, also used by every product page
@@ -298,7 +298,8 @@ app.get('/api/products/:id', async (req, res) => {
       return sendProduct(cachedProduct);
     }
 
-    const product = await prisma.product.findUnique({ where: { id }, include: PRODUCT_DETAIL_INCLUDE });
+    const found = await prisma.product.findUnique({ where: { id }, include: PRODUCT_DETAIL_INCLUDE });
+    const [product] = await withBoxStock(prisma, [found]);
 
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
@@ -364,7 +365,6 @@ app.put('/api/products/:id', verifyToken, async (req, res) => {
     productCache.delete('all_products');
     farmerCache.clear(); // farmer cards list their product names
     productCache.delete(`product_${id}`);
-    if (box) productCache.delete(`product_${box.id}`);
     scheduleSiteRebuild(`product ${id} updated`); // ready-made product pages show the change
 
     res.json({ success: true, product: updatedProduct, box });

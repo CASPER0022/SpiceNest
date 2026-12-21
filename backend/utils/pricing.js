@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { withBoxStock, BOX_SLUG, BOX_WEIGHT, boxGrams, boxesIn, boxesText } from './spiceBox.js';
 
 // ==========================================
 // SERVER-SIDE PRICING (single source of truth)
@@ -20,7 +21,7 @@ export const PRODUCT_PACKS = {
   'small-bee-honey': {
     '350g': { multiplier: 1.0, kg: 0.35, discountPercent: 0, packagingGrams: 150 },
   },
-  // SpiceBox: one box of four spices, 180 g net. Its stock is its own, not taken from the single spices
+  // SpiceBox: one box of four spices, 180 g net. Its stock: utils/spiceBox.js
   spicebox: {
     '180g': { multiplier: 1.0, kg: 0.18, discountPercent: 0, packagingGrams: 250, contents: 'Cardamom 50 g, black pepper 50 g, cloves 50 g, star anise 30 g' },
   },
@@ -53,7 +54,7 @@ export const MIN_PACK_KG = Math.min(...Object.values(PACK_KG));
 export const isInStock = (product) => product.stock >= Math.min(...Object.values(packsFor(product)).map((option) => option.kg));
 
 // Keep in sync with COMING_SOON in frontend/src/utils/packs.js
-export const COMING_SOON = new Set(['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower', 'cocoa-beans', 'small-bee-honey']);
+export const COMING_SOON = new Set(['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower', 'cocoa-beans', 'small-bee-honey', BOX_SLUG]);
 export const isShown = (product) => isInStock(product) || COMING_SOON.has(product?.slug);
 // Database filter for the same products (farmer pages, sitemap)
 export const SHOWN_WHERE = { OR: [{ stock: { gte: MIN_PACK_KG } }, { slug: { in: [...COMING_SOON] } }] };
@@ -191,9 +192,9 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
     merged.set(key, { productId, weight, quantity: totalQty });
   }
 
-  const products = await prisma.product.findMany({
+  const products = await withBoxStock(prisma, await prisma.product.findMany({
     where: { id: { in: [...new Set([...merged.values()].map((l) => l.productId))] } },
-  });
+  }));
   const productById = new Map(products.map((p) => [p.id, p]));
 
   const lines = [];
@@ -228,10 +229,30 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
   if (enforceAvailability) {
     for (const [productId, kg] of requestedKgByProduct) {
       const product = productById.get(productId);
-      if (product.stock < kg) {
+      // 1e-9: 9 boxes of 0.18 kg must fit in 1.62 kg despite floating point
+      if (product.stock < kg - 1e-9) {
+        if (product.slug === BOX_SLUG) {
+          const left = boxesIn(product.stock);
+          throw new CheckoutError(left > 0
+            ? `Only ${boxesText(left)} of ${product.name} left. Please reduce the quantity.`
+            : `${product.name} is out of stock. Please remove it from your cart.`);
+        }
         throw new CheckoutError(
           `Insufficient stock for ${product.name}. Only ${Math.max(0, product.stock).toFixed(2)} kg available, but you requested ${kg.toFixed(2)} kg.`
         );
+      }
+    }
+  }
+
+  // A SpiceBox is filled from the same stock as the spices sold on their own: a cart with both must
+  // leave enough for the boxes
+  const boxes = lines.filter((line) => line.weight === BOX_WEIGHT).reduce((sum, line) => sum + line.quantity, 0);
+  if (enforceAvailability && boxes > 0) {
+    for (const [productId, kg] of requestedKgByProduct) {
+      const product = productById.get(productId);
+      const grams = boxGrams(product.slug);
+      if (grams && product.stock < kg + (boxes * grams) / 1000 - 1e-9) {
+        throw new CheckoutError(`There is not enough ${product.name} left for this cart, as each SpiceBox also needs ${grams} g of it. Please reduce the quantity.`);
       }
     }
   }

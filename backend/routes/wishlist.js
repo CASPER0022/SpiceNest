@@ -2,6 +2,13 @@ import express from 'express';
 import prisma from '../db.js';
 import { verifyToken } from './auth.js';
 import { isShown } from '../utils/pricing.js';
+import { withBoxStock } from '../utils/spiceBox.js';
+
+// Wishlist rows with each product as it can be bought (the SpiceBox stock depends on its spices)
+const withStockForSale = async (items) => {
+  const products = await withBoxStock(prisma, items.map((item) => item.product));
+  return items.map((item, i) => ({ ...item, product: products[i] }));
+};
 
 const router = express.Router();
 
@@ -12,15 +19,16 @@ router.get('/', verifyToken, async (req, res) => {
   try {
     const userId = req.user.id;
 
-    const items = await prisma.wishlistItem.findMany({
+    const items = await withStockForSale(await prisma.wishlistItem.findMany({
       where: { userId },
       include: { product: true }
-    });
+    }));
 
     // Map database structures to matching frontend product structures. Archived and sold-out
     // products stay saved but are not shown (they come back when restocked).
     const formattedItems = items.filter(item => !item.product.isArchived && isShown(item.product)).map(item => ({
       id: item.product.id,
+      slug: item.product.slug, // its pack sizes depend on it (honey jar, SpiceBox)
       name: item.product.name,
       price: item.product.price,
       images: item.product.images,
@@ -110,13 +118,14 @@ router.post('/sync', verifyToken, async (req, res) => {
     }
 
     // Retrieve full, freshly merged user wishlist list
-    const dbItems = await prisma.wishlistItem.findMany({
+    const dbItems = await withStockForSale(await prisma.wishlistItem.findMany({
       where: { userId },
       include: { product: true }
-    });
+    }));
 
     const formattedItems = dbItems.filter(item => !item.product.isArchived && isShown(item.product)).map(item => ({
       id: item.product.id,
+      slug: item.product.slug, // its pack sizes depend on it (honey jar, SpiceBox)
       name: item.product.name,
       price: item.product.price,
       images: item.product.images,

@@ -46,7 +46,13 @@ export const getProductsVersion = () => productsVersion;
 
 class ProductCache extends MemoryCache {
   delete(key) {
-    if (key === 'all_products') productsVersion++;
+    if (key === 'all_products') {
+      productsVersion++;
+      // The SpiceBox page depends on the stock and price of its spices, so it is dropped with the list
+      for (const [cachedKey, item] of this.cache) {
+        if (item.value?.slug === 'spicebox') super.delete(cachedKey);
+      }
+    }
     super.delete(key);
   }
 }

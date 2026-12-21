@@ -57,16 +57,16 @@ export function CartProvider({ children }) {
     const stock = stockOf(productId, item.stock);
     if (stock === null || kgInCart(productId) <= stock + 1e-9) return '';
     if (stock < packKg(item.weight) - 1e-9 && kgInCart(productId) === packKg(item.weight) * item.quantity) {
-      return stock > 0 ? `Only ${kgText(stock)} left, less than this pack. Please remove it or choose a smaller pack.` : 'Out of stock. Please remove it.';
+      return stock > 0 ? `Only ${kgText(stock, item.weight)} left, less than this pack. Please remove it or choose a smaller pack.` : 'Out of stock. Please remove it.';
     }
     const otherKg = kgInCart(productId) - packKg(item.weight) * item.quantity;
     const fits = Math.max(0, Math.floor((stock - otherKg + 1e-9) / packKg(item.weight)));
-    return fits > 0 ? `Only ${kgText(stock)} in stock. Please reduce to ${fits}.` : `Only ${kgText(stock)} in stock. Please remove this.`;
+    return fits > 0 ? `Only ${kgText(stock, item.weight)} in stock. Please reduce to ${fits}.` : `Only ${kgText(stock, item.weight)} in stock. Please remove this.`;
   };
 
-  const tellStockLimit = (name, productId, fallbackStock) => {
+  const tellStockLimit = (name, productId, fallbackStock, weight) => {
     const stock = stockOf(productId, fallbackStock) ?? 0;
-    toast.error(stock > 0 ? `Only ${kgText(stock)} of ${name} is left, and it is all in your cart already.` : `${name} is out of stock.`, {
+    toast.error(stock > 0 ? `Only ${kgText(stock, weight)} of ${name} left, all in your cart already.` : `${name} is out of stock.`, {
       id: `stock-${productId}`,
       style: { borderRadius: '10px', background: '#333', color: '#fff' }
     });
@@ -153,7 +153,7 @@ export function CartProvider({ children }) {
     const cartItemId = `${product.id}-${weight}`;
     const adding = Math.min(count, packsLeft(product.id, weight, product.stock));
     if (adding < 1) {
-      tellStockLimit(product.name, product.id, product.stock);
+      tellStockLimit(product.name, product.id, product.stock, weight);
       setIsCartOpen(true);
       return 0;
     }
@@ -223,7 +223,7 @@ export function CartProvider({ children }) {
     }
     const current = cartItems.find((item) => item.cartItemId === cartItemId || item.id === cartItemId);
     if (current && quantity > current.quantity && packsLeft(productIdOf(current), current.weight, current.stock) < quantity - current.quantity) {
-      tellStockLimit(current.name, productIdOf(current), current.stock);
+      tellStockLimit(current.name, productIdOf(current), current.stock, current.weight);
       return;
     }
 

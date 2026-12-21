@@ -280,7 +280,7 @@ export default function ProductDetails() {
 
   useEffect(() => {
     if (product && product.stock !== undefined && selectedWeight) {
-      const maxQty = Math.floor(product.stock / selectedWeight.kg);
+      const maxQty = Math.floor((product.stock + 1e-9) / selectedWeight.kg);
       if (quantity > maxQty) {
         setQuantity(Math.max(1, maxQty));
       }
@@ -732,8 +732,8 @@ export default function ProductDetails() {
               <p id="stock-limit-note" className="mt-3 flex items-start gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5" role="status">
                 <Info size={16} className="shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
                 <span>
-                  Only <strong>{stockAmountText(product.stock)}</strong> of {product.name} is left
-                  {maxQuantity === 1 ? `, so 1 pack of ${selectedWeight.label} is the most you can order.` : `, so ${maxQuantity} packs of ${selectedWeight.label} is the most you can order.`}
+                  Only <strong>{stockAmountText(product.stock, selectedWeight.label)}</strong> of {product.name} {selectedWeight.unit ? 'left.' : 'is left'}
+                  {selectedWeight.unit ? '' : maxQuantity === 1 ? `, so 1 pack of ${selectedWeight.label} is the most you can order.` : `, so ${maxQuantity} packs of ${selectedWeight.label} is the most you can order.`}
                 </span>
               </p>
             )}
@@ -755,14 +755,14 @@ export default function ProductDetails() {
             <div className="grid grid-cols-2 gap-3 mb-6">
               <button 
                 onClick={handleAddToCart}
-                disabled={product.stock !== undefined && (selectedWeight.kg * quantity > product.stock)}
+                disabled={product.stock !== undefined && (selectedWeight.kg * quantity > product.stock + 1e-9)}
                 className="bg-emerald-700 hover:bg-emerald-800 disabled:bg-gray-300 disabled:cursor-not-allowed disabled:shadow-none text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-emerald-700/20 active:scale-[0.98]"
               >
                 <ShoppingCart size={18} className="mr-2" /> Add to Cart
               </button>
               <button 
                 onClick={handleBuyNow}
-                disabled={product.stock !== undefined && (selectedWeight.kg * quantity > product.stock)}
+                disabled={product.stock !== undefined && (selectedWeight.kg * quantity > product.stock + 1e-9)}
                 className="bg-white hover:bg-gray-50 disabled:bg-gray-50 disabled:text-gray-300 disabled:cursor-not-allowed text-emerald-700 border border-gray-200 font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-all shadow-sm active:scale-[0.98]"
               >
                 <span className="mr-2 text-emerald-500">⚡</span> Buy Now
@@ -1091,7 +1091,7 @@ export default function ProductDetails() {
           </div>
           <button
             onClick={handleAddToCart}
-            disabled={isSoldOut || (product.stock !== undefined && selectedWeight.kg * quantity > product.stock)}
+            disabled={isSoldOut || (product.stock !== undefined && selectedWeight.kg * quantity > product.stock + 1e-9)}
             tabIndex={showBuyBar ? 0 : -1}
             className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-700/20 active:scale-[0.98] disabled:bg-gray-300 disabled:shadow-none"
           >

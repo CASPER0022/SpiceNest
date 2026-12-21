@@ -17,7 +17,7 @@ export const PRODUCT_PACKS = {
   ],
   // SpiceBox: one box of four spices, 180 g net weight (what is in it: data/productFacts.js "contents")
   spicebox: [
-    { label: '180g', multiplier: 1.0, kg: 0.18, discountPercent: 0, netWeight: true, packagingGrams: 250 },
+    { label: '180g', multiplier: 1.0, kg: 0.18, discountPercent: 0, netWeight: true, packagingGrams: 250, unit: 'box', units: 'boxes' },
   ],
 };
 
@@ -34,11 +34,13 @@ const HARVESTS = {
   'nutmeg-flower': 'the new nutmeg flower',
   'cocoa-beans': 'the new cocoa beans',
   'small-bee-honey': 'the new honey',
+  spicebox: 'new boxes', // packed, not harvested: see comingSoonNote
 };
 export const isComingSoon = (product) =>
   Boolean(HARVESTS[product?.slug]) && product.stock !== undefined
   && !packsFor(product).some((pack) => pack.kg <= Number(product.stock || 0));
 export const comingSoonNote = (product) => {
+  if (product?.slug === 'spicebox') return 'We will pack new boxes soon.';
   const farmer = product?.farmer?.name || 'Our farmer';
   const harvest = HARVESTS[product?.slug];
   return harvest ? `${farmer} will harvest ${harvest} soon.` : `${farmer} will bring in the new harvest soon.`;
@@ -50,6 +52,15 @@ export const packPrice = (product, pack) => Number(product?.price || 0) * pack.m
 // kg of any pack size sold on the site ('100g' -> 0.1, '350g' -> 0.35), for cart stock checks
 const PACK_KG = Object.fromEntries([DEFAULT_PACKS, ...Object.values(PRODUCT_PACKS)].flat().map((pack) => [pack.label, pack.kg]));
 export const packKg = (label) => PACK_KG[String(label || '100g').toLowerCase()] || 0.1;
+
+// A pack counted in pieces rather than kg (SpiceBox: "9 boxes"): how many are in `kg`, as text, or null
+const COUNTED = Object.fromEntries(Object.values(PRODUCT_PACKS).flat().filter((pack) => pack.unit).map((pack) => [pack.label, pack]));
+export const piecesIn = (kg, label) => Math.floor((Number(kg) || 0) / COUNTED[label].kg + 1e-6);
+export function piecesText(kg, label) {
+  if (!COUNTED[label]) return null;
+  const count = piecesIn(kg, label);
+  return `${count} ${count === 1 ? COUNTED[label].unit : COUNTED[label].units}`;
+}
 
 // The parcel for cart items, as the server weighs it (backend/utils/delhivery.js parcelParts): the
 // packs plus packing (100 g, or more for a pack with its own packagingGrams, like the honey jar), and

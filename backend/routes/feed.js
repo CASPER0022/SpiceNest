@@ -12,6 +12,7 @@ import prisma from '../db.js';
 import { FRONTEND_URL } from '../config.js';
 import { getProductsVersion } from '../utils/cache.js';
 import { packsFor, getUnitPrice, SHOWN_WHERE } from '../utils/pricing.js';
+import { withBoxStock } from '../utils/spiceBox.js';
 import { orderGrams } from '../utils/delhivery.js';
 import { listingShippingFor } from '../utils/shippingRate.js';
 
@@ -77,12 +78,12 @@ function plainText(text, maxLength) {
 
 // One feed item per product weight option
 async function loadFeedItems() {
-  const products = await prisma.product.findMany({
+  const products = await withBoxStock(prisma, await prisma.product.findMany({
     // Sold-out products are hidden on the site, so their pages would not load for Google / Meta.
     // The shop's regular products stay as "Coming soon" and are listed out of stock (utils/pricing.js COMING_SOON)
     where: { isArchived: false, slug: { not: null }, ...SHOWN_WHERE },
     orderBy: { id: 'asc' }
-  });
+  }));
 
   // Photos and videos get the same "?v=" link versioning (versionedImageUrl)
   const videoUrl = (product) => (PRODUCT_VIDEOS[product.slug] ? absoluteUrl(PRODUCT_VIDEOS[product.slug]) : null);

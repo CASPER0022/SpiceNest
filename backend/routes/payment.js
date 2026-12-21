@@ -18,6 +18,8 @@ import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './a
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
 import { readMetaBrowser, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
 import { delhiveryTransitDays, delhiveryCity, delhiveryOrdersEnabled, delhiveryShipment, createDelhiveryShipment, delhiveryPrice, orderGrams, boxForGrams, volumetricGrams, delhiveryTracking } from '../utils/delhivery.js';
+import { BOX_WEIGHT, boxesIn, boxesText, boxSpicesText } from '../utils/spiceBox.js';
+import { takeStock, reservedKg, stockTakenByItem, moveItemsStock } from '../utils/orderStock.js';
 import { priceCart, withShipping, storedShipping, CheckoutError, PACK_KG, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
 import { shippingQuote } from '../utils/shippingRate.js';
 
@@ -156,40 +158,10 @@ async function logOrderEvents(events) {
     console.error('Could not write order history:', err.message);
   }
 }
-const kgText = (kg) => `${round3(Number(kg) || 0)} kg`;
+// Stock amounts in the order history: kg, or boxes for the SpiceBox
+const spicesNote = (kg, weight) => (weight === BOX_WEIGHT ? `, with its spices (${boxSpicesText(boxesIn(kg))})` : '');
+const kgText = (kg, weight) => (weight === BOX_WEIGHT ? boxesText(boxesIn(kg)) : `${round3(Number(kg) || 0)} kg`);
 const lineKey = (productId, weight) => `${productId}:${weight}`;
-
-// Locks the given product rows (SELECT ... FOR UPDATE, in ID order to avoid deadlocks) and
-// returns their current stock. The locks are held until the transaction ends.
-async function lockProductStock(tx, productIds) {
-  const stockByProduct = new Map();
-  for (const productId of [...new Set(productIds)].sort((a, b) => a - b)) {
-    const rows = await tx.$queryRaw`SELECT "stock" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
-    if (rows.length > 0) stockByProduct.set(productId, Number(rows[0].stock));
-  }
-  return stockByProduct;
-}
-
-// Deducts each cart line from the locked stock (sequentially, so several weights of one product
-// add up). Returns a per-line snapshot and whether any line needed more stock than was left.
-// Stock is floored at 0, never negative.
-function deductLines(lines, stockByProduct) {
-  let shortfall = false;
-  const snapshots = lines.map((line) => {
-    const initialStock = stockByProduct.get(line.productId) ?? 0;
-    if (initialStock < line.kg) shortfall = true;
-    const finalStock = round3(Math.max(0, initialStock - line.kg));
-    stockByProduct.set(line.productId, finalStock);
-    return { productId: line.productId, weight: line.weight, kg: line.kg, initialStock, finalStock };
-  });
-  return { snapshots, shortfall };
-}
-
-async function writeStock(tx, stockByProduct) {
-  for (const [productId, stock] of stockByProduct) {
-    await tx.product.update({ where: { id: productId }, data: { stock } });
-  }
-}
 
 /**
  * Remembers who is paying, where it ships and what is in the cart, keyed by the payment
@@ -198,12 +170,10 @@ async function writeStock(tx, stockByProduct) {
  */
 async function reserveCheckout({ id, provider, req, address, priced, reservedUntil }) {
   await prisma.$transaction(async (tx) => {
-    const stockByProduct = await lockProductStock(tx, priced.lines.map((line) => line.productId));
-    const { snapshots, shortfall } = deductLines(priced.lines, stockByProduct);
+    const { snapshots, shortfall } = await takeStock(tx, priced.lines, { mustFit: true });
     if (shortfall) {
       throw new CheckoutError('Sorry, an item in your cart just sold out. Please review your cart and try again.');
     }
-    await writeStock(tx, stockByProduct);
 
     await tx.pendingCheckout.create({
       data: {
@@ -238,10 +208,7 @@ async function releaseExpiredReservations() {
         const rows = await tx.$queryRaw`SELECT "reserved", "reservation" FROM "PendingCheckout" WHERE "id" = ${id} FOR UPDATE`;
         if (rows.length === 0 || !rows[0].reserved) return; // paid or released in the meantime
 
-        const kgByProduct = new Map();
-        for (const snap of rows[0].reservation || []) {
-          kgByProduct.set(snap.productId, (kgByProduct.get(snap.productId) || 0) + snap.kg);
-        }
+        const kgByProduct = reservedKg(rows[0].reservation); // a SpiceBox gives its spices back too
         for (const productId of [...kgByProduct.keys()].sort((a, b) => a - b)) {
           await tx.product.updateMany({ where: { id: productId }, data: { stock: { increment: kgByProduct.get(productId) } } });
         }
@@ -286,11 +253,9 @@ async function recordPaidOrder({ lines, userId, address, totalAmount, paymentFie
     if (reservation) {
       snapshots = reservation; // stock was already deducted when the checkout started
     } else {
-      const stockByProduct = await lockProductStock(tx, lines.map((line) => line.productId));
-      const result = deductLines(lines, stockByProduct);
+      const result = await takeStock(tx, lines);
       snapshots = result.snapshots;
       oversold = result.shortfall;
-      await writeStock(tx, stockByProduct);
     }
     const snapshotByLine = new Map(snapshots.map((snap) => [lineKey(snap.productId, snap.weight), snap]));
 
@@ -1457,13 +1422,6 @@ router.post('/admin/orders/:id/send-message', verifyToken, async (req, res) => {
 const STOCK_RELEASED_STATUSES = ['Cancelled', 'Refunded', 'Failed'];
 const releasesStock = (status) => STOCK_RELEASED_STATUSES.includes(status);
 
-// Kilos an order line took from stock: an oversold order only took the stock that was left
-function stockTakenByItem(item) {
-  return item.initialStock !== null && item.finalStock !== null
-    ? item.initialStock - item.finalStock
-    : (PACK_KG[item.weight] ?? 0) * item.quantity;
-}
-
 // Changes one order's status inside a transaction, returning or taking its stock when needed.
 // Locks the order row first, so two quick changes cannot both move the stock.
 // Returns null if the order does not exist, else { order, stockChange: 'restored' | 'deducted' | null }.
@@ -1472,30 +1430,17 @@ async function setOrderStatus(tx, orderId, status) {
   if (rows.length === 0) return null;
 
   let stockChange = null;
-  const stockMoves = []; // { name, weight, quantity, kg, after } for the order history
+  let stockMoves = []; // { name, weight, quantity, kg, after } for the order history
+  let stockProductIds = []; // every product whose stock changed
   const restore = releasesStock(status);
   if (releasesStock(rows[0].status) !== restore) {
     const items = await tx.orderItem.findMany({ where: { orderId }, orderBy: { productId: 'asc' } });
-    for (const item of items) {
-      if (!item.productId) continue; // product was deleted since
-      const taken = stockTakenByItem(item);
-      if (!(taken > 0)) continue;
-      const updated = restore
-        ? await tx.$queryRaw`UPDATE "Product" SET "stock" = ROUND(("stock" + ${taken})::numeric, 3)::float8 WHERE "id" = ${item.productId} RETURNING "stock"`
-        : await tx.$queryRaw`UPDATE "Product" SET "stock" = GREATEST(0, ROUND(("stock" - ${taken})::numeric, 3))::float8 WHERE "id" = ${item.productId} RETURNING "stock"`;
-      if (updated.length > 0) {
-        const after = Number(updated[0].stock);
-        stockMoves.push({
-          productId: item.productId, name: item.productName || 'Product', weight: item.weight, quantity: item.quantity, kg: taken,
-          after
-        });
-      }
-    }
+    ({ moves: stockMoves, productIds: stockProductIds } = await moveItemsStock(tx, items, restore));
     stockChange = restore ? 'restored' : 'deducted';
   }
 
   const order = await tx.order.update({ where: { id: orderId }, data: { status } });
-  return { order, stockChange, oldStatus: rows[0].status, stockMoves };
+  return { order, stockChange, oldStatus: rows[0].status, stockMoves, stockProductIds };
 }
 
 // History lines for one status change made with setOrderStatus
@@ -1505,8 +1450,8 @@ function statusChangeEvents(orderId, result, actor) {
   for (const move of result.stockMoves) {
     const line = `${move.name} ${move.weight} × ${move.quantity}`;
     events.push(result.stockChange === 'restored'
-      ? { orderId, type: 'stock', actor, message: `Stock returned: ${line}, +${kgText(move.kg)} (stock is now ${kgText(move.after)}).` }
-      : { orderId, type: 'stock', actor, message: `Stock taken again: ${line}, −${kgText(move.kg)} (stock is now ${kgText(move.after)}).` });
+      ? { orderId, type: 'stock', actor, message: `Stock returned: ${line}, +${kgText(move.kg, move.weight)}${spicesNote(move.kg, move.weight)} (stock is now ${kgText(move.after, move.weight)}).` }
+      : { orderId, type: 'stock', actor, message: `Stock taken again: ${line}, −${kgText(move.kg, move.weight)}${spicesNote(move.kg, move.weight)} (stock is now ${kgText(move.after, move.weight)}).` });
   }
   return events;
 }
@@ -1543,7 +1488,7 @@ router.put('/admin/orders/:id/status', verifyToken, async (req, res) => {
     if (result.stockChange) {
       console.log(`Admin ${adminUser.email} set order #${orderId} to ${status} and ${result.stockChange} its stock`);
     }
-    if (result.stockChange) invalidateProducts(result.stockMoves.map((move) => move.productId));
+    if (result.stockChange) invalidateProducts(result.stockProductIds);
     await logOrderEvents(statusChangeEvents(orderId, result, adminUser.email));
     const packingEmail = startedProcessing(result);
     if (packingEmail) sendProcessingInBackground(orderId, adminUser.email);
@@ -1578,19 +1523,14 @@ router.delete('/admin/orders/:id', verifyToken, async (req, res) => {
     }
     const restoreStock = req.query.restoreStock === 'true';
 
+    let restoredIds = [];
     const deleted = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
       if (!order) return null;
 
       // A cancelled, refunded or failed order has already given its stock back
       if (restoreStock && !releasesStock(order.status)) {
-        for (const item of order.items) {
-          if (!item.productId) continue; // product was deleted since
-          const taken = stockTakenByItem(item);
-          if (taken > 0) {
-            await tx.$executeRaw`UPDATE "Product" SET "stock" = ROUND(("stock" + ${taken})::numeric, 3)::float8 WHERE "id" = ${item.productId}`;
-          }
-        }
+        ({ productIds: restoredIds } = await moveItemsStock(tx, order.items, true));
       }
 
       await tx.orderItem.deleteMany({ where: { orderId: id } });
@@ -1603,7 +1543,7 @@ router.delete('/admin/orders/:id', verifyToken, async (req, res) => {
     }
 
     const restoredStock = restoreStock && !releasesStock(deleted.status);
-    if (restoredStock) invalidateProducts(deleted.items.map((item) => item.productId).filter(Boolean));
+    if (restoredStock) invalidateProducts(restoredIds);
     console.log(`Admin ${adminUser.email} deleted order #${id}${restoredStock ? ' and restored its stock' : ''}`);
     res.json({ success: true, restoredStock });
   } catch (error) {
@@ -1772,7 +1712,7 @@ router.put('/admin/bulk/orders/status', verifyToken, async (req, res) => {
     const admin = await prisma.user.findUnique({ where: { id: req.user.id }, select: { email: true } });
     for (const orderId of updatedIds) {
       const result = await prisma.$transaction((tx) => setOrderStatus(tx, orderId, status), TX_OPTIONS);
-      if (result?.stockChange) invalidateProducts(result.stockMoves.map((move) => move.productId));
+      if (result?.stockChange) invalidateProducts(result.stockProductIds);
       await logOrderEvents(statusChangeEvents(orderId, result, admin?.email || null));
       if (startedProcessing(result)) sendProcessingInBackground(orderId, admin?.email || null);
       if (becameDelivered(result)) sendDeliveredInBackground(orderId, admin?.email || null);
@@ -2057,7 +1997,7 @@ router.get('/admin/orders/:id/history', verifyToken, async (req, res) => {
       // Only the amount: the stock figures at that moment can include other customers' unpaid
       // checkouts, which made the history look inconsistent
       entries.push({ id: `stock-${index}`, type: 'stock', actor: null, createdAt: placedAt,
-        message: `Stock reduced: ${line}, −${kgText(taken)}.` });
+        message: `Stock reduced: ${line}, −${kgText(taken, item.weight)}${spicesNote(taken, item.weight)}.` });
     });
 
     for (const msg of order.messages) {

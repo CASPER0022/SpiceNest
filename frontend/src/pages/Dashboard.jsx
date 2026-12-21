@@ -18,7 +18,7 @@ import AdminLiveTracking from '../components/AdminLiveTracking';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees, rupeesPaise } from '../utils/money';
-import { packsFor, packName, packKg, gramsText } from '../utils/packs';
+import { packsFor, packName, packKg, gramsText, piecesIn, piecesText } from '../utils/packs';
 
 // A product's web address part from its name, as the server makes it (backend/utils/slug.js), so the
 // add form knows which product a name will become ("Small Bee Honey" -> "small-bee-honey")
@@ -36,6 +36,17 @@ const slugOf = (name) => String(name || '')
 const priceLabel = (slug) => {
   const pack = packsFor({ slug })[0];
   return pack.netWeight ? `Price per pack (${packName(pack)} net wt.)` : 'Price (Base per 100g)';
+};
+
+// A product's stock as text: "9.75 kg", or "9 boxes" for the SpiceBox. Its `stock` is what can be sold
+// (0 when a spice in it runs short); `ownStock` is its own count (backend/utils/spiceBox.js)
+const stockText = (product) => piecesText(product.ownStock ?? product.stock, packsFor(product)[0].label)
+  || `${Number(product.stock ?? 0).toFixed(2)} kg`;
+// Why fewer boxes can be sold than there are, or ''
+const boxStockNote = (product) => {
+  if (product?.ownStock === undefined) return '';
+  if (product.shortOf?.length) return `Coming soon, not enough: ${product.shortOf.join(', ')}`;
+  return product.stock < product.ownStock - 1e-6 ? `Spices for only ${piecesText(product.stock, packsFor(product)[0].label)}` : '';
 };
 
 // Date periods shared by Sales Analytics and the Order Registry
@@ -1143,7 +1154,8 @@ export default function Dashboard() {
     setEditingProductId(product.id);
     setEditProductForm({
       price: product.price,
-      stock: product.stock !== undefined ? product.stock : 10.0,
+      // The SpiceBox stock is typed in as a number of boxes
+      stock: product.slug === 'spicebox' ? piecesIn(product.ownStock ?? product.stock, '180g') : product.stock !== undefined ? product.stock : 10.0,
       name: product.name,
       description: product.description,
       category: product.category,
@@ -1177,7 +1189,7 @@ export default function Dashboard() {
         },
         body: JSON.stringify({
           price: parseFloat(editProductForm.price),
-          stock: parseFloat(editProductForm.stock),
+          stock: editingBox ? Math.round(Number(editProductForm.stock) * packKg('180g') * 1000) / 1000 : parseFloat(editProductForm.stock),
           name: editProductForm.name,
           description: editProductForm.description,
           category: editProductForm.category,
@@ -1197,9 +1209,13 @@ export default function Dashboard() {
       );
       
       toast.success(`${editProductForm.name} updated successfully! 🌿`);
-      // The SpiceBox price follows its spices (backend/utils/boxPrice.js)
+      // The SpiceBox price follows its spices (backend/utils/spiceBox.js)
       if (data.box && data.box.id !== productId) toast.success(`SpiceBox price is now ${rupees(data.box.price)}`);
       setEditingProductId(null);
+
+      // Read the list again: saving a spice can also change what the SpiceBox has in stock
+      const prodRes = await fetch(`${API_URL}/api/products?includeOutOfStock=1`, { headers: { 'Authorization': `Bearer ${token}` } }).catch(() => null);
+      if (prodRes?.ok) setProducts(await prodRes.json());
     } catch (err) {
       console.error(err);
       toast.error(err.message || 'Error updating product');
@@ -1438,7 +1454,9 @@ export default function Dashboard() {
         name: p.name,
         category: p.category,
         price: p.price,
+        slug: p.slug,
         stock: p.stock,
+        ownStock: p.ownStock,
         image: p.images && p.images.length > 0 ? p.images[0] : '/images/placeholder.jpg',
         quantitySold: 0,
         gramsSold: 0,
@@ -2800,7 +2818,7 @@ export default function Dashboard() {
                 </div>
                 <div className="flex justify-between">
                   <span className="font-normal text-emerald-700">Live Inventory:</span>
-                  <span>{prodData.product.stock?.toFixed(2)} kg</span>
+                  <span>{stockText(prodData.product)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="font-normal text-emerald-700">Average Order Size:</span>
@@ -3255,8 +3273,8 @@ export default function Dashboard() {
                           </span>
                         </td>
                         <td className="py-4 text-right">
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded border ${item.stock < 1 ? 'bg-red-50 text-red-600 border-red-100' : 'bg-gray-50 text-gray-600 border-gray-150'}`}>
-                            {item.stock.toFixed(2)} kg
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded border ${item.stock < (item.slug === 'spicebox' ? packKg('180g') : 1) ? 'bg-red-50 text-red-600 border-red-100' : 'bg-gray-50 text-gray-600 border-gray-150'}`}>
+                            {stockText(item)}
                           </span>
                         </td>
                       </tr>
@@ -4020,17 +4038,22 @@ export default function Dashboard() {
 
                   {/* Stock */}
                   <div className="space-y-1">
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Current Stock (kg)</label>
+                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">{editingBox ? 'Current Stock (number of boxes)' : 'Current Stock (kg)'}</label>
                     <input
                       type="number"
                       required
                       min="0"
-                      step="any"
+                      step={editingBox ? 1 : 'any'}
                       placeholder="e.g. 10"
                       value={editProductForm.stock}
                       onChange={(e) => setEditProductForm(prev => ({ ...prev, stock: e.target.value }))}
                       className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                     />
+                    {editingBox && (
+                      <p className="text-[10px] font-semibold text-gray-500 leading-snug">
+                        Each box sold also takes its spices from stock (50 g cardamom, 50 g black pepper, 50 g cloves, 30 g star anise). Shows "Coming soon" to customers by itself when cardamom, black pepper or cloves are below 50 g, or star anise is below 30 g.
+                      </p>
+                    )}
                   </div>
 
                   {/* Category */}
@@ -4304,12 +4327,13 @@ export default function Dashboard() {
                             {/* Stock */}
                             <td className="py-5 pr-4 text-right">
                               <span className={`text-xs font-black px-2.5 py-1 rounded-full border ${
-                                prod.stock >= 0.1 
+                                prod.stock >= packsFor(prod)[0].kg - 1e-9 
                                   ? 'bg-emerald-50/50 text-emerald-800 border-emerald-100' 
                                   : 'bg-rose-50/50 text-rose-800 border-rose-100 animate-pulse'
                               }`}>
-                                {prod.stock !== undefined ? `${prod.stock.toFixed(2)} kg` : '10.00 kg'}
+                                {prod.stock !== undefined ? stockText(prod) : '10.00 kg'}
                               </span>
+                              {boxStockNote(prod) && <p className="mt-1 text-[10px] font-semibold text-rose-700">{boxStockNote(prod)}</p>}
                             </td>
 
                             {/* Action buttons */}
