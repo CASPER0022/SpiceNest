@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/product/spicebox",
+      "destination": "/product/spice-box-square",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/feeds/facebook.xml",
