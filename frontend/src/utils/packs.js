@@ -15,13 +15,20 @@ export const PRODUCT_PACKS = {
   'small-bee-honey': [
     { label: '350g', multiplier: 1.0, kg: 0.35, discountPercent: 0, netWeight: true, packagingGrams: 150 },
   ],
-  // SpiceBox: one box of four spices, 180 g net weight (what is in it: data/productFacts.js "contents")
-  spicebox: [
+  // Spice Box Square: one box of four spices, 180 g net weight (what is in it: data/productFacts.js "contents")
+  'spice-box-square': [
     { label: '180g', multiplier: 1.0, kg: 0.18, discountPercent: 0, netWeight: true, packagingGrams: 250, unit: 'box', units: 'boxes' },
+  ],
+  'spice-box-round': [
+    { label: '260g', multiplier: 1.0, kg: 0.26, discountPercent: 0, netWeight: true, packagingGrams: 240, unit: 'box', units: 'boxes' },
   ],
 };
 
+PRODUCT_PACKS.spicebox = PRODUCT_PACKS['spice-box-square']; // its slug until December 2026, still in saved carts
+
 export const packsFor = (product) => PRODUCT_PACKS[product?.slug] || DEFAULT_PACKS;
+// A Spice Box (backend/utils/spiceBox.js): stock counted in boxes, price and stock tied to its spices
+export const isBox = (product) => packsFor(product)[0].unit === 'box';
 
 // The shop's regular products: when sold out (not even the smallest pack left) they show "Coming
 // soon" instead of disappearing; the line under it says which harvest is coming ("Raju will
@@ -34,15 +41,14 @@ const HARVESTS = {
   'nutmeg-flower': 'the new nutmeg flower',
   'cocoa-beans': 'the new cocoa beans',
   'small-bee-honey': 'the new honey',
-  spicebox: 'new boxes', // packed, not harvested: see comingSoonNote
 };
 // Every product in this category is one too, including spices added later (same rule in pricing.js)
 const COMING_SOON_CATEGORY = 'Whole Spices';
 export const isComingSoon = (product) =>
-  (Boolean(HARVESTS[product?.slug]) || product?.category === COMING_SOON_CATEGORY) && product.stock !== undefined
+  (Boolean(HARVESTS[product?.slug]) || isBox(product) || product?.category === COMING_SOON_CATEGORY) && product.stock !== undefined
   && !packsFor(product).some((pack) => pack.kg <= Number(product.stock || 0));
 export const comingSoonNote = (product) => {
-  if (product?.slug === 'spicebox') return 'We will pack new boxes soon.';
+  if (isBox(product)) return 'We will pack new boxes soon.';
   if (product && !product.farmer) return 'New stock is coming soon.'; // sourced (star anise)
   const farmer = product?.farmer?.name || 'Our farmer';
   const harvest = HARVESTS[product?.slug];

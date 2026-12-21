@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { withBoxStock, BOX_SLUG, BOX_WEIGHT, boxGrams, boxesIn, boxesText } from './spiceBox.js';
+import { withBoxStock, BOX_SLUGS, isBox, isBoxWeight, boxWeight, boxSpices, gramsInBox, boxesIn, boxesText } from './spiceBox.js';
 
 // ==========================================
 // SERVER-SIDE PRICING (single source of truth)
@@ -21,11 +21,15 @@ export const PRODUCT_PACKS = {
   'small-bee-honey': {
     '350g': { multiplier: 1.0, kg: 0.35, discountPercent: 0, packagingGrams: 150 },
   },
-  // SpiceBox: one box of four spices, 180 g net. Its stock: utils/spiceBox.js
-  spicebox: {
+  // Spice Box Square: one box of four spices, 180 g net. Its stock: utils/spiceBox.js
+  'spice-box-square': {
     '180g': { multiplier: 1.0, kg: 0.18, discountPercent: 0, packagingGrams: 250, contents: 'Cardamom 50 g, black pepper 50 g, cloves 50 g, star anise 30 g' },
   },
+  'spice-box-round': {
+    '260g': { multiplier: 1.0, kg: 0.26, discountPercent: 0, packagingGrams: 240, contents: 'Cardamom 75 g, black pepper 75 g, cloves 75 g, star anise 35 g' },
+  },
 };
+PRODUCT_PACKS.spicebox = PRODUCT_PACKS['spice-box-square']; // its slug until December 2026
 
 // The pack sizes a product is sold in
 // packagingGrams: total packing weight of a parcel holding this pack (the glass jar, wrapping and box),
@@ -54,7 +58,7 @@ export const MIN_PACK_KG = Math.min(...Object.values(PACK_KG));
 export const isInStock = (product) => product.stock >= Math.min(...Object.values(packsFor(product)).map((option) => option.kg));
 
 // Keep in sync with COMING_SOON in frontend/src/utils/packs.js
-export const COMING_SOON = new Set(['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower', 'cocoa-beans', 'small-bee-honey', BOX_SLUG]);
+export const COMING_SOON = new Set(['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower', 'cocoa-beans', 'small-bee-honey', ...BOX_SLUGS]);
 // Every product in this category is one too, including spices added later
 const COMING_SOON_CATEGORY = 'Whole Spices';
 export const isShown = (product) => isInStock(product) || COMING_SOON.has(product?.slug) || product?.category === COMING_SOON_CATEGORY;
@@ -233,8 +237,8 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
       const product = productById.get(productId);
       // 1e-9: 9 boxes of 0.18 kg must fit in 1.62 kg despite floating point
       if (product.stock < kg - 1e-9) {
-        if (product.slug === BOX_SLUG) {
-          const left = boxesIn(product.stock);
+        if (isBox(product)) {
+          const left = boxesIn(product.stock, boxWeight(product));
           throw new CheckoutError(left > 0
             ? `Only ${boxesText(left)} of ${product.name} left. Please reduce the quantity.`
             : `${product.name} is out of stock. Please remove it from your cart.`);
@@ -246,15 +250,14 @@ export async function priceCart(prisma, rawItems, couponCode, { enforceAvailabil
     }
   }
 
-  // A SpiceBox is filled from the same stock as the spices sold on their own: a cart with both must
-  // leave enough for the boxes
-  const boxes = lines.filter((line) => line.weight === BOX_WEIGHT).reduce((sum, line) => sum + line.quantity, 0);
-  if (enforceAvailability && boxes > 0) {
-    for (const [productId, kg] of requestedKgByProduct) {
-      const product = productById.get(productId);
-      const grams = boxGrams(product.slug);
-      if (grams && product.stock < kg + (boxes * grams) / 1000 - 1e-9) {
-        throw new CheckoutError(`There is not enough ${product.name} left for this cart, as each Spice Box also needs ${grams} g of it. Please reduce the quantity.`);
+  // The boxes are filled from the same stock as the spices sold on their own, so a cart with several
+  // kinds of boxes, or boxes and their spices, must leave enough for everything in it
+  const boxLines = lines.filter((line) => isBoxWeight(line.weight));
+  if (enforceAvailability && boxLines.length > 0) {
+    for (const spice of await boxSpices(prisma)) {
+      const forBoxes = boxLines.reduce((sum, line) => sum + (line.quantity * gramsInBox(line.weight, spice.slug)) / 1000, 0);
+      if (forBoxes > 0 && spice.stock < (requestedKgByProduct.get(spice.id) || 0) + forBoxes - 1e-9) {
+        throw new CheckoutError(`There is not enough ${spice.name} left for everything in this cart, as the Spice Boxes are filled with it too. Please reduce the quantity.`);
       }
     }
   }

@@ -7,12 +7,20 @@
 // (position: its place among the photos, 1 = first). Add it to PRODUCT_VIDEOS in backend/routes/feed.js too.
 export const PRODUCT_FACTS = {
   // A box of several spices: what is inside, shown on its page in place of the farmer
-  spicebox: {
+  'spice-box-square': {
     contents: [
       { name: 'Cardamom (8 mm)', weight: '50 g', slug: 'cardamom', from: 'From our farmers' },
       { name: 'Black pepper', weight: '50 g', slug: 'black-pepper', from: 'From our farmers' },
       { name: 'Cloves', weight: '50 g', slug: 'cloves', from: 'From our farmers' },
       { name: 'Star anise', weight: '30 g', slug: 'star-anise', from: 'Sourced' }
+    ]
+  },
+  'spice-box-round': {
+    contents: [
+      { name: 'Cardamom', weight: '75 g', slug: 'cardamom', from: 'From our farmers' },
+      { name: 'Black pepper', weight: '75 g', slug: 'black-pepper', from: 'From our farmers' },
+      { name: 'Cloves', weight: '75 g', slug: 'cloves', from: 'From our farmers' },
+      { name: 'Star anise', weight: '35 g', slug: 'star-anise', from: 'Sourced' }
     ]
   },
   'black-pepper': {
@@ -75,6 +83,7 @@ export const PRODUCT_FACTS = {
     }
   }
 };
+PRODUCT_FACTS.spicebox = PRODUCT_FACTS['spice-box-square']; // its slug until December 2026
 
 // "Kali Mirch": the Hindi name, shown in brackets after the product name on shop cards and the
 // product page. Empty for products without one.

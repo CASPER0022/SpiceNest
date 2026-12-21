@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { isBox } from '../utils/packs';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Package, Calendar, CreditCard, ChevronDown, ChevronUp, MapPin, Truck, ExternalLink, ArrowRight, ShieldCheck, Box } from 'lucide-react';
@@ -315,7 +316,7 @@ export default function Orders() {
                           Qty: <span className="text-gray-800">{item.quantity}</span>
                         </span>
                         <span className="text-xs text-gray-400 font-semibold italic">
-                          {item.product?.slug === "spicebox" ? "Packed in Idukki" : item.product && !item.product.farmerId ? "Sourced" : "Farm Direct"}
+                          {isBox(item.product) ? "Packed in Idukki" : item.product && !item.product.farmerId ? "Sourced" : "Farm Direct"}
                         </span>
                       </div>
                     </div>

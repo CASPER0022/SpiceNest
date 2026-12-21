@@ -18,7 +18,8 @@ import AdminLiveTracking from '../components/AdminLiveTracking';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees, rupeesPaise } from '../utils/money';
-import { packsFor, packName, packKg, gramsText, piecesIn, piecesText } from '../utils/packs';
+import { packsFor, packName, packKg, gramsText, piecesIn, piecesText, isBox } from '../utils/packs';
+import { PRODUCT_FACTS } from '../data/productFacts';
 
 // A product's web address part from its name, as the server makes it (backend/utils/slug.js), so the
 // add form knows which product a name will become ("Small Bee Honey" -> "small-bee-honey")
@@ -1155,7 +1156,7 @@ export default function Dashboard() {
     setEditProductForm({
       price: product.price,
       // The SpiceBox stock is typed in as a number of boxes
-      stock: product.slug === 'spicebox' ? piecesIn(product.ownStock ?? product.stock, '180g') : product.stock !== undefined ? product.stock : 10.0,
+      stock: isBox(product) ? piecesIn(product.ownStock ?? product.stock, packsFor(product)[0].label) : product.stock !== undefined ? product.stock : 10.0,
       name: product.name,
       description: product.description,
       category: product.category,
@@ -1164,8 +1165,9 @@ export default function Dashboard() {
     });
   };
 
-  // The SpiceBox price is worked out by the server from its spices, so its price box can't be typed in
-  const editingBox = products.find((p) => p.id === editingProductId)?.slug === 'spicebox';
+  // A Spice Box price is worked out by the server from its spices, so its price box can't be typed in
+  const editingProduct = products.find((p) => p.id === editingProductId);
+  const editingBox = isBox(editingProduct);
 
   const handleProductSave = async (productId) => {
     if (editProductForm.price <= 0) {
@@ -1189,7 +1191,7 @@ export default function Dashboard() {
         },
         body: JSON.stringify({
           price: parseFloat(editProductForm.price),
-          stock: editingBox ? Math.round(Number(editProductForm.stock) * packKg('180g') * 1000) / 1000 : parseFloat(editProductForm.stock),
+          stock: editingBox ? Math.round(Number(editProductForm.stock) * packsFor(editingProduct)[0].kg * 1000) / 1000 : parseFloat(editProductForm.stock),
           name: editProductForm.name,
           description: editProductForm.description,
           category: editProductForm.category,
@@ -1205,12 +1207,12 @@ export default function Dashboard() {
 
       setProducts(prevProducts => 
         prevProducts.map(p => p.id === productId ? { ...p, ...data.product }
-          : p.id === data.box?.id ? { ...p, price: data.box.price } : p)
+          : { ...p, price: data.boxes?.find((box) => box.id === p.id)?.price ?? p.price })
       );
       
       toast.success(`${editProductForm.name} updated successfully! 🌿`);
       // The SpiceBox price follows its spices (backend/utils/spiceBox.js)
-      if (data.box && data.box.id !== productId) toast.success(`Spice Box Square price is now ${rupees(data.box.price)}`);
+      (data.boxes || []).filter((box) => box.id !== productId).forEach((box) => toast.success(`${box.name} price is now ${rupees(box.price)}`));
       setEditingProductId(null);
 
       // Read the list again: saving a spice can also change what the SpiceBox has in stock
@@ -3273,7 +3275,7 @@ export default function Dashboard() {
                           </span>
                         </td>
                         <td className="py-4 text-right">
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded border ${item.stock < (item.slug === 'spicebox' ? packKg('180g') : 1) ? 'bg-red-50 text-red-600 border-red-100' : 'bg-gray-50 text-gray-600 border-gray-150'}`}>
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded border ${item.stock < (isBox(item) ? packsFor(item)[0].kg : 1) ? 'bg-red-50 text-red-600 border-red-100' : 'bg-gray-50 text-gray-600 border-gray-150'}`}>
                             {stockText(item)}
                           </span>
                         </td>
@@ -4051,7 +4053,7 @@ export default function Dashboard() {
                     />
                     {editingBox && (
                       <p className="text-[10px] font-semibold text-gray-500 leading-snug">
-                        Each box sold also takes its spices from stock (50 g cardamom, 50 g black pepper, 50 g cloves, 30 g star anise). Shows "Coming soon" to customers by itself when cardamom, black pepper or cloves are below 50 g, or star anise is below 30 g.
+                        Each box sold also takes its spices from stock: {PRODUCT_FACTS[editingProduct.slug]?.contents?.map((s) => `${s.name} ${s.weight}`).join(', ')}. Shows "Coming soon" to customers by itself when any of them is below that.
                       </p>
                     )}
                   </div>

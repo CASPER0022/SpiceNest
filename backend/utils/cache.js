@@ -1,6 +1,8 @@
 // In-memory caches shared by server.js and the routes. productCache holds the product list
 // ('all_products') and single products ('product_<id>'); clear it whenever stock changes.
 
+import { isBox } from './spiceBox.js';
+
 // In-Memory Cache Helper (bounded: the oldest entry is evicted once maxEntries is reached)
 export class MemoryCache {
   constructor(ttl = 5 * 60 * 1000, maxEntries = 500) { // Default TTL: 5 minutes
@@ -48,9 +50,9 @@ class ProductCache extends MemoryCache {
   delete(key) {
     if (key === 'all_products') {
       productsVersion++;
-      // The SpiceBox page depends on the stock and price of its spices, so it is dropped with the list
+      // The Spice Box pages depend on the stock and prices of their spices, so they are dropped with the list
       for (const [cachedKey, item] of this.cache) {
-        if (item.value?.slug === 'spicebox') super.delete(cachedKey);
+        if (isBox(item.value)) super.delete(cachedKey);
       }
     }
     super.delete(key);

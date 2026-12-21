@@ -18,7 +18,7 @@ import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './a
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
 import { readMetaBrowser, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
 import { delhiveryTransitDays, delhiveryCity, delhiveryOrdersEnabled, delhiveryShipment, createDelhiveryShipment, delhiveryPrice, orderGrams, boxForGrams, volumetricGrams, delhiveryTracking } from '../utils/delhivery.js';
-import { BOX_WEIGHT, boxesIn, boxesText, boxSpicesText } from '../utils/spiceBox.js';
+import { isBoxWeight, boxesIn, boxesText, boxSpicesText } from '../utils/spiceBox.js';
 import { takeStock, reservedKg, stockTakenByItem, moveItemsStock } from '../utils/orderStock.js';
 import { priceCart, withShipping, storedShipping, CheckoutError, PACK_KG, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
 import { shippingQuote } from '../utils/shippingRate.js';
@@ -158,9 +158,9 @@ async function logOrderEvents(events) {
     console.error('Could not write order history:', err.message);
   }
 }
-// Stock amounts in the order history: kg, or boxes for the SpiceBox
-const spicesNote = (kg, weight) => (weight === BOX_WEIGHT ? `, with its spices (${boxSpicesText(boxesIn(kg))})` : '');
-const kgText = (kg, weight) => (weight === BOX_WEIGHT ? boxesText(boxesIn(kg)) : `${round3(Number(kg) || 0)} kg`);
+// Stock amounts in the order history: kg, or boxes for the Spice Boxes
+const spicesNote = (kg, weight) => (isBoxWeight(weight) ? `, with its spices (${boxSpicesText(boxesIn(kg, weight), weight)})` : '');
+const kgText = (kg, weight) => (isBoxWeight(weight) ? boxesText(boxesIn(kg, weight)) : `${round3(Number(kg) || 0)} kg`);
 const lineKey = (productId, weight) => `${productId}:${weight}`;
 
 /**
