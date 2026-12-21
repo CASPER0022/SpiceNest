@@ -5,11 +5,14 @@ import { useEffect, useState } from 'react';
 
 const SOURCE_NAMES = { google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', yahoo: 'Yahoo', ecosia: 'Ecosia' };
 const DEVICE_NAMES = { mobile: 'phone', desktop: 'computer', tablet: 'tablet' };
+// Pages nobody reaches from a search: the buyer found us earlier and came back to finish
+const RETURN_PAGES = { '/cart': 'Returned to their cart', '/checkout': 'Returned to checkout' };
 const rupees = (value) => `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 const sourceName = (source) => SOURCE_NAMES[String(source).toLowerCase()] || source;
 
 function Searches({ order }) {
+  if (RETURN_PAGES[order.page]) return <span className="text-gray-500">Search was on an earlier visit</span>;
   if (!order.searches.length) {
     return <span className="text-gray-500">{/google/i.test(order.source) ? 'Not shared by Google' : 'Only known for Google'}</span>;
   }
@@ -85,7 +88,9 @@ export default function OrganicOrders({ apiUrl, start, end }) {
                   {DEVICE_NAMES[order.device] && <span className="block text-xs text-gray-500">on a {DEVICE_NAMES[order.device]}</span>}
                 </td>
                 <td className="py-3 px-3">
-                  {order.page ? (
+                  {RETURN_PAGES[order.page] ? (
+                    <span className="text-gray-800">{RETURN_PAGES[order.page]}</span>
+                  ) : order.page ? (
                     <a href={order.page} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline break-words">
                       {order.page === '/' ? 'Home' : order.page}
                     </a>
