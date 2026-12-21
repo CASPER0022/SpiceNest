@@ -174,6 +174,29 @@ export async function getWebsiteReport(start, end) {
   return data;
 }
 
+// Purchases of visitors who came from organic search, with their order number (sent as GA's
+// transaction ID) and landing page. null when Google Analytics isn't connected.
+const purchaseCache = new Map();
+export async function getOrganicPurchases(start, end) {
+  const creds = credentials();
+  if (!creds) return null;
+  const key = `${start}_${end}`;
+  const cached = purchaseCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.rows;
+  const rows = await runReport(creds, {
+    dimensions: ['transactionId', 'sessionSource', 'landingPage', 'deviceCategory'],
+    metrics: ['ecommercePurchases'],
+    dateRanges: [{ startDate: start, endDate: end }],
+    orderBy: 'ecommercePurchases',
+    limit: 500,
+    filter: { filter: { fieldName: 'sessionDefaultChannelGroup', stringFilter: { value: 'Organic Search' } } }
+  });
+  const purchases = rows.filter((row) => row.ecommercePurchases > 0);
+  if (purchaseCache.size >= MAX_CACHED_RANGES) purchaseCache.delete(purchaseCache.keys().next().value);
+  purchaseCache.set(key, { rows: purchases, expires: Date.now() + (end === todayIst() ? TODAY_CACHE_MS : REPORT_CACHE_MS) });
+  return purchases;
+}
+
 // Pages that have no title of their own (GA records just "Idukki Origins") are named by their address
 const PAGE_NAMES = {
   '/cart': 'Cart',

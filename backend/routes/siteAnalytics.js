@@ -2,6 +2,7 @@
 // WEBSITE ANALYTICS (ADMIN ONLY): Google Analytics figures for the dashboard's Google Analytics tab
 //   GET /api/site-analytics?days=1|7|28|90          today, or the last N days including today
 //   GET /api/site-analytics?start=YYYY-MM-DD&end=YYYY-MM-DD   a custom range (both days included)
+//   GET /api/site-analytics/organic-orders   (same dates) orders that came from organic search
 //   GET /api/site-analytics/search?days=7|28|90|180|365&type=web|image|video|news   Search Console tab
 //   GET /api/site-analytics/search?start=...&end=...&type=...                        (custom range)
 // ==========================================
@@ -9,6 +10,7 @@ import express from 'express';
 import prisma from '../db.js';
 import { verifyToken } from './auth.js';
 import { getWebsiteReport, todayIst, daysBetween } from '../utils/googleAnalytics.js';
+import { getOrganicOrders } from '../utils/organicOrders.js';
 import { getSearchConsoleReport, SEARCH_TYPES } from '../utils/searchConsole.js';
 
 const router = express.Router();
@@ -53,6 +55,18 @@ router.get('/', verifyToken, async (req, res) => {
   } catch (error) {
     console.error('Website analytics error:', error.message);
     res.status(502).json({ error: error.message || 'Failed to load Google Analytics data' });
+  }
+});
+
+router.get('/organic-orders', verifyToken, async (req, res) => {
+  try {
+    if (!(await isAdmin(req))) return res.status(403).json({ error: 'Access denied: Admins only' });
+    const range = requestedRange(req.query);
+    if (range.error) return res.status(400).json({ error: range.error });
+    res.json(await getOrganicOrders(range.start, range.end));
+  } catch (error) {
+    console.error('Organic orders error:', error.message);
+    res.status(502).json({ error: 'Could not load the orders from organic search' });
   }
 });
 

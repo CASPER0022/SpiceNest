@@ -1,5 +1,6 @@
 // Admin dashboard "Google Analytics" tab: Google Analytics (GA4) figures, fetched by the backend.
 // Google search figures have their own tab (SearchConsole.jsx), which reuses Card, Kpi and BarList.
+import OrganicOrders from './OrganicOrders';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Users, UserPlus, Eye, ShoppingBag, Percent, Clock, Radio, RefreshCw, AlertTriangle, Repeat, Layers } from 'lucide-react';
 
@@ -399,10 +400,14 @@ export default function WebsiteAnalytics({ apiUrl }) {
                 rows={data.channels}
                 valueKey="sessions"
                 labelOf={(r) => r.sessionDefaultChannelGroup}
-                extra={(r) => (r.ecommercePurchases ? `· ${num(r.ecommercePurchases)} orders` : '')}
+                extra={(r) => (r.ecommercePurchases ? `· ${num(r.ecommercePurchases)} ${r.ecommercePurchases === 1 ? 'order' : 'orders'}` : '')}
               />
             </Card>
           </div>
+
+          <Card title="Orders from organic search" subtitle="What people who found you on Google and other search engines bought, and how they got there">
+            <OrganicOrders apiUrl={apiUrl} start={data.start} end={data.end} />
+          </Card>
 
           <Card title="Products" subtitle="Which spices people look at, add to cart and buy">
             <div className="overflow-x-auto">

@@ -63,6 +63,24 @@ async function query(creds, site, { startDate, endDate, dimensions = [], rowLimi
   }));
 }
 
+// Clicked Google searches per day (Pacific time), page and device: [{ date, page, device, query, clicks }].
+// From a day early, as an Indian morning is still the day before in Pacific time.
+const clicksCache = new Map();
+export async function getSearchClicks(start, end) {
+  const creds = credentials();
+  if (!creds) return [];
+  const key = `${start}_${end}`;
+  const cached = clicksCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.rows;
+  const site = await findSite(creds);
+  const rows = (await query(creds, site, { startDate: addDays(start, -1), endDate: end, dimensions: ['date', 'page', 'device', 'query'], rowLimit: 5000 }))
+    .filter((row) => row.clicks > 0) // Google lists the most clicked first
+    .map(({ keys: [date, page, device, text], clicks }) => ({ date, page: pathOf(page), device: device.toLowerCase(), query: text, clicks }));
+  if (clicksCache.size >= 40) clicksCache.delete(clicksCache.keys().next().value);
+  clicksCache.set(key, { rows, expires: Date.now() + CACHE_MS });
+  return rows;
+}
+
 const EMPTY_TOTALS = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
 const CACHE_MS = 15 * 60 * 1000; // Search Console updates a few times a day
 
