@@ -53,6 +53,7 @@ import taxRoutes from './routes/tax.js';
 import siteAnalyticsRoutes from './routes/siteAnalytics.js';
 import { verifyToken, getRequestUser } from './routes/auth.js';
 import { isShown, SHOWN_WHERE } from './utils/pricing.js';
+import { syncBoxPrice } from './utils/boxPrice.js';
 import { scheduleSiteRebuild } from './utils/rebuildSite.js';
 
 // ==========================================
@@ -351,13 +352,22 @@ app.put('/api/products/:id', verifyToken, async (req, res) => {
       include: { farmer: true }
     });
 
+    // The SpiceBox price follows its spices. The product itself is saved by now, so a problem here
+    // is logged and put right at the next save or server start.
+    const box = await syncBoxPrice(prisma).catch((err) => {
+      console.error('SpiceBox price update failed:', err.message);
+      return null;
+    });
+    if (box?.id === id) updatedProduct.price = box.price;
+
     // Invalidate product caches
     productCache.delete('all_products');
     farmerCache.clear(); // farmer cards list their product names
     productCache.delete(`product_${id}`);
+    if (box) productCache.delete(`product_${box.id}`);
     scheduleSiteRebuild(`product ${id} updated`); // ready-made product pages show the change
 
-    res.json({ success: true, product: updatedProduct });
+    res.json({ success: true, product: updatedProduct, box });
   } catch (error) {
     console.error('Update product error:', error);
     res.status(500).json({ error: 'Failed to update product' });
@@ -553,6 +563,7 @@ app.listen(PORT, () => {
   prisma.$connect()
     // Products created before slugs existed get one (no-op once every product has a slug)
     .then(() => backfillProductSlugs(prisma))
+    .then(() => syncBoxPrice(prisma))
     .then(() => Promise.all([loadAllProducts(), loadAllFarmers(), loadAllProductDetails()]))
     .then(() => console.log('✅ Database connected and caches warmed'))
     .catch((err) => console.error('Startup warm-up failed (requests will load on demand):', err.message));

@@ -1152,6 +1152,9 @@ export default function Dashboard() {
     });
   };
 
+  // The SpiceBox price is worked out by the server from its spices, so its price box can't be typed in
+  const editingBox = products.find((p) => p.id === editingProductId)?.slug === 'spicebox';
+
   const handleProductSave = async (productId) => {
     if (editProductForm.price <= 0) {
       toast.error('Price must be greater than zero.');
@@ -1189,10 +1192,13 @@ export default function Dashboard() {
       }
 
       setProducts(prevProducts => 
-        prevProducts.map(p => p.id === productId ? { ...p, ...data.product } : p)
+        prevProducts.map(p => p.id === productId ? { ...p, ...data.product }
+          : p.id === data.box?.id ? { ...p, price: data.box.price } : p)
       );
       
       toast.success(`${editProductForm.name} updated successfully! 🌿`);
+      // The SpiceBox price follows its spices (backend/utils/boxPrice.js)
+      if (data.box && data.box.id !== productId) toast.success(`SpiceBox price is now ${rupees(data.box.price)}`);
       setEditingProductId(null);
     } catch (err) {
       console.error(err);
@@ -4001,9 +4007,15 @@ export default function Dashboard() {
                       step="any"
                       placeholder="e.g. 180"
                       value={editProductForm.price}
+                      readOnly={editingBox}
                       onChange={(e) => setEditProductForm(prev => ({ ...prev, price: e.target.value }))}
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                      className="w-full bg-white read-only:bg-gray-100 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                     />
+                    {editingBox && (
+                      <p className="text-[10px] font-semibold text-gray-500 leading-snug">
+                        Set automatically: its spices at their base prices + ₹100 for the box, + 10%, rounded up to the next ₹10.
+                      </p>
+                    )}
                   </div>
 
                   {/* Stock */}
