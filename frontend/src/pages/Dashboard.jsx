@@ -1556,32 +1556,32 @@ export default function Dashboard() {
     }).sort((a, b) => b.revenue - a.revenue);
   };
 
+  // Who placed an order, for Customer Analytics: one customer per email (a member's account email),
+  // or per mobile number for manual orders entered without an email
+  const customerOf = (order) => {
+    const address = parseAddress(order.address) || {};
+    const member = Boolean(order.userId && order.user?.email);
+    const email = String((member ? order.user.email : address.email) || '').toLowerCase().trim();
+    const phone = normalizeIndianMobile(address.mobileNumber) || '';
+    const name = String((member ? order.user.name : address.fullName) || '').trim();
+    return { key: email || (phone ? `phone:${phone}` : ''), email, phone, name };
+  };
+  // Cancelled, refunded, failed and unpaid orders are not purchases
+  const customerOrdersOf = () => orders.filter(order => !NON_SALE_STATUSES.includes(order.status));
+
   const calculateCustomerAnalytics = () => {
     const customers = {};
 
-    orders.forEach(order => {
-      let email = '';
-      let name = '';
-      
-      if (order.userId && order.user && order.user.email) {
-        // Registered customer: STRICTLY use account email
-        email = order.user.email.toLowerCase().trim();
-        name = order.user.name ? order.user.name.trim() : '';
-      } else {
-        // Guest checkout: Validate based on shipping address email
-        try {
-          const address = parseAddress(order.address);
-          email = address.email ? address.email.toLowerCase().trim() : '';
-          name = address.fullName ? address.fullName.trim() : '';
-        } catch (e) {}
-      }
+    customerOrdersOf().forEach(order => {
+      const { key, email, phone, name } = customerOf(order);
+      if (!key) return;
 
-      if (!email) return;
-
-      if (!customers[email]) {
-        customers[email] = {
+      if (!customers[key]) {
+        customers[key] = {
+          key,
           name: name || 'Anonymous Guest',
           email,
+          phone,
           ordersCount: 0,
           totalSpent: 0,
           lastOrderDate: order.createdAt,
@@ -1589,12 +1589,14 @@ export default function Dashboard() {
         };
       }
 
-      const cust = customers[email];
+      const cust = customers[key];
       cust.ordersCount += 1;
       cust.totalSpent += order.totalAmount;
-      if (new Date(order.createdAt) > new Date(cust.lastOrderDate)) {
+      if (new Date(order.createdAt) >= new Date(cust.lastOrderDate)) {
         cust.lastOrderDate = order.createdAt;
+        if (phone) cust.phone = phone; // the number on their latest order
       }
+      if (!cust.phone) cust.phone = phone;
       if (order.userId) {
         cust.isRegistered = true;
       }
@@ -1623,19 +1625,10 @@ export default function Dashboard() {
     }).sort((a, b) => b.totalSpent - a.totalSpent);
   };
 
-  const getCustomerDetailData = (customerEmail) => {
-    const customerOrders = orders.filter(order => {
-      let email = '';
-      if (order.userId && order.user && order.user.email) {
-        email = order.user.email.toLowerCase().trim();
-      } else {
-        try {
-          const address = parseAddress(order.address);
-          email = address.email ? address.email.toLowerCase().trim() : '';
-        } catch (e) {}
-      }
-      return email === customerEmail.toLowerCase().trim();
-    });
+  const getCustomerDetailData = (customerKey) => {
+    const customerOrders = customerOrdersOf().filter(order => customerOf(order).key === customerKey);
+    const latest = [...customerOrders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .map(customerOf).find(c => c.phone) || {};
 
     const totalSpent = customerOrders.reduce((sum, o) => sum + o.totalAmount, 0);
     const ordersCount = customerOrders.length;
@@ -1656,7 +1649,8 @@ export default function Dashboard() {
 
     return {
       name,
-      email: customerEmail,
+      email: customerOrders.map(customerOf).find(c => c.email)?.email || '',
+      phone: latest.phone || '',
       totalSpent,
       ordersCount,
       orders: customerOrders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
@@ -2493,9 +2487,13 @@ export default function Dashboard() {
                 {isRegistered ? 'Member Account' : 'Guest Checkout'}
               </span>
             </div>
-            <p className="text-xs text-gray-505 font-bold mt-2 flex items-center gap-1.5">
-              <Mail size={14} className="text-gray-400" />
-              <span>{custData.email}</span>
+            <p className="text-xs text-gray-505 font-bold mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              {custData.email && (
+                <span className="flex items-center gap-1.5"><Mail size={14} className="text-gray-400" />{custData.email}</span>
+              )}
+              {custData.phone && (
+                <a href={`tel:+91${custData.phone}`} className="flex items-center gap-1.5 hover:text-emerald-600"><Phone size={14} className="text-gray-400" />{custData.phone}</a>
+              )}
             </p>
           </div>
           <div className="text-left md:text-right">
@@ -3371,7 +3369,7 @@ export default function Dashboard() {
                       );
                     }
                     return custAnalytics.map((cust) => (
-                      <tr key={cust.email} onClick={() => setSelectedCustomerEmail(cust.email)} className="hover:bg-gray-50/50 transition-colors cursor-pointer">
+                      <tr key={cust.key} onClick={() => setSelectedCustomerEmail(cust.key)} className="hover:bg-gray-50/50 transition-colors cursor-pointer">
                         <td className="py-4 pr-4">
                           <div className="flex items-center gap-3">
                             <div className="w-9 h-9 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-700 font-black text-xs uppercase shadow-inner">
@@ -3379,7 +3377,8 @@ export default function Dashboard() {
                             </div>
                             <div className="flex flex-col">
                               <span className="text-sm font-bold text-gray-800">{cust.name}</span>
-                              <span className="text-[10px] text-gray-400 font-semibold">{cust.email}</span>
+                              {cust.email && <span className="text-[10px] text-gray-400 font-semibold">{cust.email}</span>}
+                              {cust.phone && <span className="text-[10px] text-gray-500 font-semibold">{cust.phone}</span>}
                             </div>
                           </div>
                         </td>
@@ -3389,7 +3388,7 @@ export default function Dashboard() {
                           </span>
                         </td>
                         <td className="py-4 pr-4 text-right text-sm font-black text-gray-800">
-                          {cust.ordersCount} orders
+                          {cust.ordersCount} {cust.ordersCount === 1 ? 'order' : 'orders'}
                         </td>
                         <td className="py-4 pr-4 text-right text-sm font-black text-emerald-600">
                           {rupeesPaise(cust.totalSpent)}
