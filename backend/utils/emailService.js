@@ -334,7 +334,7 @@ function accountEmailHtml({ title, preheader, name, heading, intro, buttonText, 
         <!-- Logo -->
         <tr><td align="center" style="padding:24px 24px 16px;">
           <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
-          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Whole spices packed in Idukki, Kerala</div>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct spices from the hills of Idukki, Kerala</div>
         </td></tr>
 
         <!-- Heading -->

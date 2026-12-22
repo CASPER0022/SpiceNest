@@ -266,7 +266,7 @@ const processingWhatsappMessage = (order, name) => {
     'Your parcel usually leaves Idukki within 1 to 2 working days. We will send you the tracking number as soon as it ships.',
     ...(trackingUrl ? ['', `Check your order status anytime: ${trackingUrl}`] : []),
     '',
-    'Thank you for choosing spices from Idukki, Kerala.'
+    'Thank you for choosing farm-direct spices from Idukki, Kerala.'
   ].join('\n');
 };
 
@@ -302,7 +302,7 @@ const shippedWhatsappMessage = (order, name) => {
     'It usually arrives in 1 to 10 days, depending on your PIN code.',
     ...(orderUrl ? ['', `Your order details: ${orderUrl}`] : []),
     '',
-    'Thank you for choosing spices from Idukki, Kerala.'
+    'Thank you for choosing farm-direct spices from Idukki, Kerala.'
   ].join('\n');
 };
 
@@ -322,7 +322,7 @@ const deliveredWhatsappMessage = (order, name) => {
   } catch { /* no email */ }
   const reviewLines = slugs.length > 0 && (order.userId || orderEmail)
     ? [
-        'How did you like them? A short review on our website helps other families find good spices:',
+        'How did you like them? A short review on our website helps other families find farm-direct spices:',
         ...slugs.map(slug => `https://www.idukkiorigins.com/product/${slug}`),
         ...(order.userId ? [] : ['', `To write a review, sign up or log in at idukkiorigins.com with ${orderEmail} (the email you ordered with). Your order will be added to your account.`])
       ]
