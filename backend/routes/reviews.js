@@ -136,8 +136,11 @@ function shortName(name) {
 // ==========================================
 router.get('/', async (req, res) => {
   try {
+    // Product reviews only: the farmer pages are gone, so farmer reviews are kept but not shown
+    const where = { productId: { not: null } };
     const [reviews, stats, groups] = await Promise.all([
       prisma.review.findMany({
+        where,
         orderBy: { createdAt: 'desc' },
         take: 200,
         select: {
@@ -150,8 +153,8 @@ router.get('/', async (req, res) => {
           farmer: { select: { id: true, name: true, image: true } }
         }
       }),
-      prisma.review.aggregate({ _avg: { rating: true }, _count: { _all: true } }),
-      prisma.review.groupBy({ by: ['rating'], _count: { _all: true } })
+      prisma.review.aggregate({ where, _avg: { rating: true }, _count: { _all: true } }),
+      prisma.review.groupBy({ by: ['rating'], where, _count: { _all: true } })
     ]);
 
     const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };

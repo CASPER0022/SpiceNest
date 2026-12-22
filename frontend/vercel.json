@@ -4,6 +4,16 @@
       "source": "/product/spicebox",
       "destination": "/product/spice-box-square",
       "permanent": true
+    },
+    {
+      "source": "/farmers",
+      "destination": "/shop",
+      "permanent": true
+    },
+    {
+      "source": "/farmer/:path*",
+      "destination": "/shop",
+      "permanent": true
     }
   ],
   "rewrites": [

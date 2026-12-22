@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, BadgeCheck, Bug, CloudRain, Droplets, FlaskConical, Handshake, Layers, Leaf, MapPin, Mountain,
-  Scissors, ShieldCheck, Sprout, Star, Sun, Tractor, Trees
+  Scissors, ShieldCheck, Sprout, Sun, Tractor, Trees
 } from 'lucide-react';
 import usePageMeta from '../utils/usePageMeta';
 import { pageMeta } from '../data/pageMeta';
@@ -10,7 +10,6 @@ import Reveal from '../components/Reveal';
 import useReveal from '../utils/useReveal';
 import SiteImg from '../components/SiteImg';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 
 // Counts up to `to` once visible
@@ -33,7 +32,7 @@ function CountUp({ to }) {
   return <span ref={ref}>{value}</span>;
 }
 
-const SPICE_WORDS = ['black pepper', 'cardamom', 'nutmeg', 'cloves'];
+const SPICE_WORDS = ['black pepper', 'cardamom', 'nutmeg', 'cloves', 'coffee', 'cocoa beans'];
 
 function RotatingWord() {
   const [i, setI] = useState(0);
@@ -55,17 +54,17 @@ const SOURCES = {
     image: '/images/farmers/raju/farm1.jpg',
     alt: 'Pepper vines climbing support trees on an Idukki farm',
     title: 'Grown by us, under the Idukki Origins name',
-    text: 'We manage our own farms in Idukki, where we grow black pepper, cardamom, nutmeg and cloves together in one integrated system. Because we farm the land ourselves, we control every step: the planting material, how the soil is fed, when each crop is picked and how it is dried.',
-    points: ['Pepper, cardamom, nutmeg and cloves grown side by side', 'Scientific, research-backed farming methods', 'Harvested, cured and dried under our own eye']
+    text: 'We manage our own farms in Idukki, where we grow black pepper, cardamom, nutmeg, cloves, coffee and cocoa together in one integrated system. Because we farm the land ourselves, we control every step: the planting material, how the soil is fed, when each crop is picked and how it is dried.',
+    points: ['Spices, coffee and cocoa grown side by side', 'Scientific, research-backed farming methods', 'Harvested, cured and dried under our own eye']
   },
   partners: {
-    label: 'Partner farmers',
+    label: 'Trusted suppliers',
     icon: Handshake,
     image: '/images/farmers/bibin/farm2.jpg',
-    alt: 'Cardamom plants under shade trees on a partner farm',
-    title: 'Bought directly from Idukki farmers we know',
-    text: 'We also buy from neighbouring family farmers in Idukki. There are no middlemen in between: we pay the farmer directly and fairly, and every lot is checked for colour, size, aroma, cleanliness and dryness before it is accepted.',
-    points: ['Direct trade and fair prices for farmers', 'Every lot quality-checked before we buy it', 'Farmers you can meet on our website']
+    alt: 'Cardamom plants under shade trees in Idukki',
+    title: 'Bought from suppliers we trust',
+    text: 'For spices we do not grow ourselves, and when our own harvest runs short, we buy from trusted suppliers. Every lot is checked for colour, size, aroma, cleanliness and dryness before we accept it, and then packed by hand in Idukki.',
+    points: ['Chosen for quality, not just price', 'Every lot checked before we buy it', 'Cleaned and packed by hand in Idukki']
   }
 };
 
@@ -94,21 +93,21 @@ const LAYERS = [
   {
     id: 'nutmeg',
     icon: Sprout,
-    name: 'Nutmeg and clove trees',
+    name: 'Nutmeg, clove and cocoa trees',
     height: 'Middle layer',
     image: '/images/homepage/homepage-bg6.jpg',
     alt: 'Nutmeg fruits on the tree, one split open to show the red mace',
-    text: 'Nutmeg and clove trees form the middle storey. They give partial shade, add leaf litter to the soil and give us two more harvests: nutmeg with its mace, and clove buds picked just before they open.',
+    text: 'Nutmeg, clove and cocoa trees form the middle storey. They give partial shade, add leaf litter to the soil and give us three more harvests: nutmeg with its mace, clove buds picked just before they open, and cocoa pods that grow straight from the trunk.',
     color: 'from-emerald-700 to-emerald-600'
   },
   {
     id: 'cardamom',
     icon: Mountain,
-    name: 'Cardamom',
+    name: 'Cardamom and coffee',
     height: 'Understorey',
     image: '/images/homepage/homepage-bg3.jpg',
     alt: 'Cardamom flowering stalks near the ground',
-    text: 'Cardamom loves filtered shade and cool, moist ground: exactly what the layers above create. Its flowering stalks creep along the forest floor and are pollinated by the bees that live in the farm.',
+    text: 'Cardamom and coffee both love filtered shade and cool, moist ground: exactly what the layers above create. Cardamom’s flowering stalks creep along the forest floor, coffee bushes fill the spaces between, and both are pollinated by the bees that live in the farm.',
     color: 'from-lime-700 to-lime-600'
   },
   {
@@ -130,13 +129,13 @@ const PRACTICES = [
   { icon: Bug, title: 'Integrated pest management', text: 'We prevent problems first: clean fields, regular checks, natural enemies and biological controls such as beneficial fungi and bacteria.' },
   { icon: Droplets, title: 'Smart water use', text: 'Rainwater is held on the slopes during the monsoon, and plants are watered carefully through the dry months.' },
   { icon: CloudRain, title: 'Soil and water conservation', text: 'Mulch, ground cover and contour work on the hillsides stop erosion and keep the topsoil where it belongs.' },
-  { icon: Scissors, title: 'Picked at the right moment', text: 'Every crop is harvested by hand at the right ripeness: pepper spikes, cardamom pods, nutmeg fruits and clove buds.' },
+  { icon: Scissors, title: 'Picked at the right moment', text: 'Every crop is harvested by hand at the right ripeness: pepper spikes, cardamom pods, nutmeg fruits, clove buds, coffee cherries and cocoa pods.' },
   { icon: ShieldCheck, title: 'Careful curing and clean handling', text: 'Controlled drying and curing, cleaning and moisture checks before anything is packed, in line with our FSSAI registration.' }
 ];
 
 const JOURNEY = [
-  { icon: Tractor, title: 'Grown', text: 'On our own integrated farms and by partner farmers in Idukki.' },
-  { icon: Scissors, title: 'Harvested', text: 'By hand, at peak ripeness, in rounds through the season.' },
+  { icon: Tractor, title: 'Grown', text: 'On our own farms in Idukki, or bought from trusted suppliers.' },
+  { icon: Scissors, title: 'Harvested', text: 'At the right ripeness, in rounds through the season.' },
   { icon: Sun, title: 'Cured and dried', text: 'Slowly and carefully, to keep colour, oils and aroma.' },
   { icon: BadgeCheck, title: 'Checked and packed', text: 'Cleaned, quality-checked and packed by hand in Idukki.' },
   { icon: MapPin, title: 'Delivered', text: 'Shipped straight to your door, anywhere in India.' }
@@ -194,59 +193,6 @@ function FarmLayers() {
   );
 }
 
-function PartnerFarmers() {
-  const [farmers, setFarmers] = useState([]);
-  useEffect(() => {
-    let alive = true;
-    fetch(`${API_URL}/api/farmers`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => alive && setFarmers(Array.isArray(data) ? data : []))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  if (!farmers.length) return null;
-  return (
-    <section className="max-w-6xl mx-auto px-4 pt-16">
-      <Reveal>
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-          <div>
-            <p className="text-xs font-black text-emerald-600 uppercase tracking-widest mb-1.5">The people behind the spices</p>
-            <h2 className="text-3xl font-black text-gray-900 tracking-tight">Meet our partner farmers</h2>
-          </div>
-          <Link to="/farmers" className="inline-flex items-center gap-2 text-sm font-extrabold text-emerald-700 hover:text-emerald-800">
-            All farmers <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      </Reveal>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {farmers.map((farmer, i) => (
-          <Reveal key={farmer.id} delay={i * 100}>
-            <Link to={`/farmer/${farmer.id}`} className="group block rounded-3xl bg-white border border-gray-100 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all">
-              <div className="aspect-square overflow-hidden bg-stone-100">
-                <SiteImg size="thumb" src={farmer.image} alt={farmer.name} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-              </div>
-              <div className="p-4">
-                <p className="font-extrabold text-gray-900">{farmer.name}</p>
-                {farmer.rating > 0 && (
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-amber-600">
-                    <Star className="w-3.5 h-3.5 fill-current" /> {Number(farmer.rating).toFixed(1)}
-                  </p>
-                )}
-                {farmer.products?.length > 0 && (
-                  <p className="mt-1 text-xs text-gray-500 line-clamp-2">{farmer.products.map((p) => p.name).join(', ')}</p>
-                )}
-              </div>
-            </Link>
-          </Reveal>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export default function About() {
   usePageMeta(...pageMeta('/about'));
   const [source, setSource] = useState('farms');
@@ -263,11 +209,11 @@ export default function About() {
             <MapPin className="w-3.5 h-3.5" /> Kanjikuzhy, Idukki, Kerala
           </p>
           <h1 className="mt-5 max-w-3xl text-4xl sm:text-6xl font-black tracking-tight leading-[1.05] animate-[fadeIn_.8s_ease]">
-            We don’t just sell spices. We grow them.
+            Spices from the Cardamom Hills, grown and chosen with care.
           </h1>
           <p className="mt-5 max-w-2xl text-lg sm:text-xl text-emerald-50/90 animate-[fadeIn_1s_ease]">
-            Idukki Origins farms its own land in the Cardamom Hills and works directly with local farmers, to bring you <RotatingWord /> as fresh as it
-            leaves the farm.
+            Idukki Origins grows spices, coffee and cocoa on its own land in the Cardamom Hills and buys the rest from suppliers we trust, to bring you <RotatingWord /> that is
+            whole, fresh and packed by hand.
           </p>
           <div className="mt-8 flex flex-wrap gap-3 animate-[fadeIn_1.2s_ease]">
             <Link to="/shop" className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-extrabold text-emerald-800 hover:bg-emerald-50 transition-colors">
@@ -281,13 +227,11 @@ export default function About() {
       </section>
 
       {/* Numbers */}
-      <section className="relative -mt-10 max-w-5xl mx-auto px-4">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 rounded-3xl bg-white shadow-xl border border-gray-100 p-4 sm:p-6">
+      <section className="relative -mt-10 max-w-2xl mx-auto px-4">
+        <div className="grid grid-cols-2 gap-3 rounded-3xl bg-white shadow-xl border border-gray-100 p-4 sm:p-6">
           {[
-            { value: 4, label: 'spices grown on our own farms' },
-            { value: 2, label: 'ways we source: our farms and partner farmers' },
-            { value: 0, label: 'middlemen between the farm and you' },
-            { value: 100, suffix: '%', label: 'hand-picked and packed in Idukki' }
+            { value: 100, suffix: '%', label: 'whole spices, nothing blended in' },
+            { value: 100, suffix: '%', label: 'checked and packed by hand in Idukki' }
           ].map((stat) => (
             <div key={stat.label} className="rounded-2xl bg-emerald-50/60 p-4 text-center">
               <p className="text-3xl sm:text-4xl font-black text-emerald-800">
@@ -307,12 +251,12 @@ export default function About() {
           <h2 className="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">Rooted in the Cardamom Hills</h2>
           <div className="mt-5 space-y-4 text-gray-600 text-lg leading-relaxed">
             <p>
-              Idukki has grown some of the world’s finest spices for centuries. Yet most of the pepper and cardamom grown here passes through many traders
-              before it reaches a kitchen: it loses freshness on the way, and the grower gets the smallest share.
+              Idukki has grown some of the world’s finest spices for centuries. Yet many spices sit in warehouses and pass through many hands before they
+              reach a kitchen, and they lose their freshness on the way.
             </p>
             <p>
-              We started Idukki Origins to change that. We grow spices on our own farms, buy the rest directly from farmers we know, and send them
-              straight to your home. Fresher spices for you, and a fair deal for the people who grow them.
+              We started Idukki Origins to change that. We grow spices on our own farms, buy the rest from suppliers we trust, check every lot, and pack it
+              by hand in Idukki before it goes to your home.
             </p>
           </div>
         </Reveal>
@@ -322,7 +266,7 @@ export default function About() {
             <SiteImg size="thumb" src="/images/farmers/John/farm2.jpg" alt="Clove buds on the tree" loading="lazy" className="rounded-3xl h-56 sm:h-72 w-full object-cover mt-10" />
           </div>
           <div className="absolute -bottom-4 left-6 rounded-2xl bg-amber-400 px-5 py-3 shadow-lg">
-            <p className="text-sm font-black text-amber-950">Farm-direct since day one</p>
+            <p className="text-sm font-black text-amber-950">Packed by hand in Idukki</p>
           </div>
         </Reveal>
       </section>
@@ -370,11 +314,6 @@ export default function About() {
                 </li>
               ))}
             </ul>
-            {source === 'partners' && (
-              <Link to="/farmers" className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-emerald-700 hover:text-emerald-800">
-                Meet our farmers <ArrowRight className="w-4 h-4" />
-              </Link>
-            )}
           </div>
         </div>
       </section>
@@ -385,9 +324,9 @@ export default function About() {
           <Reveal>
             <div className="max-w-3xl">
               <p className="text-xs font-black text-emerald-600 uppercase tracking-widest mb-2">Integrated farming</p>
-              <h2 className="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">Four spices, one living farm</h2>
+              <h2 className="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">Spices, coffee and cocoa on one living farm</h2>
               <p className="mt-4 text-lg text-gray-600 leading-relaxed">
-                On our farms, pepper, cardamom, nutmeg and cloves are not grown in separate blocks. They grow together in layers, like a forest, where each
+                On our farms, pepper, cardamom, nutmeg, cloves, coffee and cocoa are not grown in separate blocks. They grow together in layers, like a forest, where each
                 crop helps the others. The result is healthier plants, richer soil and more harvests from the same land. Tap a layer to explore it.
               </p>
             </div>
@@ -405,7 +344,7 @@ export default function About() {
             <p className="text-xs font-black text-emerald-600 uppercase tracking-widest mb-2">Traditional land, modern science</p>
             <h2 className="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">Farmed with scientifically proven methods</h2>
             <p className="mt-4 text-lg text-gray-600 leading-relaxed">
-              Generations of farming wisdom, backed by research-based practices for spice crops. Here is what that means on our farms, every day.
+              Generations of farming wisdom, backed by research-based practices for our crops. Here is what that means on our farms, every day.
             </p>
           </div>
         </Reveal>
@@ -455,7 +394,6 @@ export default function About() {
         </div>
       </section>
 
-      <PartnerFarmers />
 
       {/* Promise */}
       <section className="max-w-6xl mx-auto px-4 pt-16 pb-20">
@@ -466,7 +404,7 @@ export default function About() {
             <div className="relative p-8 sm:p-12 text-white max-w-xl">
               <h2 className="text-3xl font-black tracking-tight">Our promise</h2>
               <p className="mt-3 text-emerald-50/90 leading-relaxed">
-                Whole, honest spices: grown or bought by us in Idukki, never blended with anything else, and packed fresh for you. We are registered with FSSAI
+                Whole, honest spices: grown on our farms or bought from suppliers we trust, never blended with anything else, and packed fresh in Idukki. We are registered with FSSAI
                 and as an MSME, and we stand behind every pack.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">

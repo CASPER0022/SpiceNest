@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { Analytics } from '@vercel/analytics/react';
 import { CartProvider } from './context/CartContext';
@@ -45,8 +45,6 @@ const Signup = lazyPage(() => import('./pages/Signup'));
 const Success = lazyPage(() => import('./pages/Success'));
 const Profile = lazyPage(() => import('./pages/Profile'));
 const Wishlist = lazyPage(() => import('./pages/Wishlist'));
-const FarmerProfile = lazyPage(() => import('./pages/FarmerProfile'));
-const Farmers = lazyPage(() => import('./pages/Farmers'));
 const ForgotPassword = lazyPage(() => import('./pages/ForgotPassword'));
 const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
 const VerifyEmail = lazyPage(() => import('./pages/VerifyEmail'));
@@ -133,8 +131,9 @@ function AppLayout() {
           <Route path="/success" element={<Success />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/wishlist" element={<Wishlist />} />
-          <Route path="/farmer/:id" element={<FarmerProfile />} />
-          <Route path="/farmers" element={<Farmers />} />
+          {/* The farmer pages were removed in December 2026: their old links open the shop */}
+          <Route path="/farmer/:id" element={<Navigate to="/shop" replace />} />
+          <Route path="/farmers" element={<Navigate to="/shop" replace />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<VerifyEmail />} />

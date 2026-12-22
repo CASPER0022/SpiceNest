@@ -242,7 +242,7 @@ const abandonedWhatsappMessage = (checkout) => {
     'Was there a problem with the payment or anything we can help with? Just reply here.',
     '',
     'You can complete your order anytime at https://www.idukkiorigins.com/shop',
-    'Fresh from our farmers in Idukki, Kerala.'
+    'Whole spices, packed in Idukki, Kerala.'
   ].join('\n');
 };
 
@@ -258,7 +258,7 @@ const processingWhatsappMessage = (order, name) => {
   return [
     `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
     '',
-    `Good news: your order #${order.id} is being packed by hand at our farm in Idukki.`,
+    `Good news: your order #${order.id} is being packed by hand in Idukki.`,
     '',
     items,
     `Total paid: ₹${total}`,
@@ -266,7 +266,7 @@ const processingWhatsappMessage = (order, name) => {
     'Your parcel usually leaves Idukki within 1 to 2 working days. We will send you the tracking number as soon as it ships.',
     ...(trackingUrl ? ['', `Check your order status anytime: ${trackingUrl}`] : []),
     '',
-    'Thank you for choosing farm-direct spices from Idukki, Kerala.'
+    'Thank you for choosing spices from Idukki, Kerala.'
   ].join('\n');
 };
 
@@ -302,7 +302,7 @@ const shippedWhatsappMessage = (order, name) => {
     'It usually arrives in 1 to 10 days, depending on your PIN code.',
     ...(orderUrl ? ['', `Your order details: ${orderUrl}`] : []),
     '',
-    'Thank you for choosing farm-direct spices from Idukki, Kerala.'
+    'Thank you for choosing spices from Idukki, Kerala.'
   ].join('\n');
 };
 
@@ -322,15 +322,15 @@ const deliveredWhatsappMessage = (order, name) => {
   } catch { /* no email */ }
   const reviewLines = slugs.length > 0 && (order.userId || orderEmail)
     ? [
-        'How did you like them? A short review on our website helps other families find farm-direct spices and tells our farmers how their harvest is enjoyed:',
+        'How did you like them? A short review on our website helps other families find good spices:',
         ...slugs.map(slug => `https://www.idukkiorigins.com/product/${slug}`),
         ...(order.userId ? [] : ['', `To write a review, sign up or log in at idukkiorigins.com with ${orderEmail} (the email you ordered with). Your order will be added to your account.`])
       ]
-    : ['How did you like them? Just reply here and tell us. Our farmers love hearing how their harvest is enjoyed.'];
+    : ['How did you like them? Just reply here and tell us. We love hearing how you enjoyed them.'];
   return [
     `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
     '',
-    `Your order #${order.id} has been delivered. Thank you for buying straight from our farmers in Idukki.`,
+    `Your order #${order.id} has been delivered. Thank you for buying from Idukki Origins.`,
     '',
     items,
     '',

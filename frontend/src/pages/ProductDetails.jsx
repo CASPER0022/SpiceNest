@@ -33,7 +33,7 @@ const BUY_BAR_HEIGHT = 64;
 // Delivery, quality and FSSAI promises: one compact row of three under the description
 const TRUST_BADGES = [
   { icon: Truck, title: 'All India delivery', text: 'Shipped with Delhivery' },
-  { icon: ShieldCheck, title: 'Quality guarantee', text: '100% farm fresh' },
+  { icon: ShieldCheck, title: 'Quality guarantee', text: 'Checked before packing' },
   { icon: Leaf, title: 'FSSAI registered', text: 'Licensed food seller' }
 ];
 
@@ -74,11 +74,11 @@ function SpiceFacts({ facts }) {
   );
 }
 
-// sourced: products without a farmer make no "farm fresh" claim
-function TrustBadges({ sourced = false }) {
+// The products are sourced, so no "farm fresh" claim
+function TrustBadges() {
   return (
     <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {TRUST_BADGES.map(({ icon: Icon, title, text }) => ({ icon: Icon, title, text: sourced && text === '100% farm fresh' ? 'Checked before packing' : text })).map(({ icon: Icon, title, text }) => (
+      {TRUST_BADGES.map(({ icon: Icon, title, text }) => (
         <div key={title} className="flex flex-col items-center text-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-3 rounded-2xl bg-emerald-50/60 border border-emerald-100/70">
           <Icon size={20} className="text-emerald-600" />
           <span className="text-[11px] sm:text-xs font-bold text-gray-800 leading-tight">{title}</span>
@@ -254,7 +254,7 @@ export default function ProductDetails() {
     : 'Whole Spices';
   const productMissing = error === 'Product not found';
   usePageMeta(
-    productMissing ? 'Product not found' : `Buy ${product?.name || nameFromUrl} Online – ${product && !product.farmer ? "Packed in Idukki" : "Farm-Direct from Idukki"}`,
+    productMissing ? 'Product not found' : `Buy ${product?.name || nameFromUrl} Online – Packed in Idukki`,
     product?.description ? shortDescription(product.description) : undefined,
     // Shared links show the product photo; an unknown product is kept out of search results
     { image: product?.images?.[0], type: 'product', noindex: productMissing }
@@ -582,7 +582,7 @@ export default function ProductDetails() {
 
           {/* Computers: the delivery, quality and FSSAI badges sit under the photos, balancing the columns */}
           <div className="hidden lg:block">
-            <TrustBadges sourced={!product.farmer} />
+            <TrustBadges />
           </div>
         </div>
 
@@ -593,9 +593,11 @@ export default function ProductDetails() {
             <span className="px-3 py-1 bg-gray-100 text-gray-600 text-[10px] font-bold rounded-full uppercase tracking-wider">
               {product.category}
             </span>
-            <span className="px-3 py-1 text-emerald-600 text-[10px] font-bold rounded-full uppercase tracking-wider bg-emerald-50/50">
-              {product.farmer ? 'Farm Fresh' : boxContents ? 'Spice Box' : 'Sourced'}
-            </span>
+            {boxContents && (
+              <span className="px-3 py-1 text-emerald-600 text-[10px] font-bold rounded-full uppercase tracking-wider bg-emerald-50/50">
+                Spice Box
+              </span>
+            )}
             {product.stock !== undefined && (
               comingSoon ? (
                 <span className="inline-flex items-center px-3 py-1 bg-amber-100 text-amber-900 text-[10px] font-extrabold rounded-full border border-amber-300 uppercase tracking-wider">
@@ -749,7 +751,7 @@ export default function ProductDetails() {
           ) : isSoldOut ? (
             <div className="mb-6 p-4 bg-rose-50 border border-rose-150 text-rose-800 rounded-2xl text-center font-bold text-sm flex items-center justify-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-              <span>{product.farmer ? `Currently Out of Stock. ${product.farmer.name} is preparing the next fresh harvest! 🌿` : 'Currently Out of Stock. We are restocking it soon.'}</span>
+              <span>Currently Out of Stock. We are restocking it soon.</span>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 mb-6">
@@ -806,28 +808,6 @@ export default function ProductDetails() {
             {product.description}
           </p>
 
-          {/* Sourced By: under the description, so price and weights come first */}
-          {product.farmer && (
-            <div className="mb-6 md:mb-8 lg:mb-0 p-5 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center justify-between transition-all hover:shadow-md">
-              <div className="flex items-center space-x-4">
-                <SiteImg
-                  size="thumb"
-                  loading="lazy"
-                  src={product.farmer.image || 'https://ui-avatars.com/api/?name=Farmer&background=10b981&color=fff&size=128'}
-                  alt={product.farmer.name}
-                  className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"
-                  onError={(e) => { e.target.src = 'https://ui-avatars.com/api/?name=Farmer&background=10b981&color=fff&size=128' }}
-                />
-                <div>
-                  <p className="text-xs text-emerald-600 font-bold uppercase tracking-wider mb-0.5">from farmer</p>
-                  <p className="text-gray-900 font-bold">{product.farmer.name}</p>
-                </div>
-              </div>
-              <Link to={`/farmer/${product.farmer.id}`} className="text-sm bg-white border border-emerald-200 text-emerald-700 font-bold py-2 px-4 rounded-xl hover:bg-emerald-600 hover:text-white transition-colors">
-                View Profile
-              </Link>
-            </div>
-          )}
           {boxContents && (
             <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4 mb-6">
               <h2 className="text-xs text-amber-700 font-bold uppercase tracking-wider mb-2">What’s inside</h2>
@@ -836,7 +816,6 @@ export default function ProductDetails() {
                   <li key={spice.slug} className="flex items-center justify-between gap-4 py-2">
                     <span>
                       <Link to={`/product/${spice.slug}`} className="font-bold text-gray-900 hover:underline">{spice.name}</Link>
-                      <span className="block text-xs text-gray-600">{spice.from}</span>
                     </span>
                     <span className="font-bold text-gray-900 whitespace-nowrap">{spice.weight}</span>
                   </li>
@@ -845,21 +824,8 @@ export default function ProductDetails() {
             </div>
           )}
 
-          {/* Products without a farmer are sourced, not grown on our farms */}
-          {!product.farmer && !boxContents && (
-            <div className="mb-6 md:mb-8 lg:mb-0 p-5 bg-amber-50 rounded-2xl border border-amber-100 flex items-center space-x-4">
-              <span className="w-12 h-12 shrink-0 rounded-full bg-white border-2 border-amber-100 flex items-center justify-center text-amber-700">
-                <Leaf size={20} aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-xs text-amber-700 font-bold uppercase tracking-wider mb-0.5">Origin</p>
-                <p className="text-gray-900 font-bold">Sourced</p>
-              </div>
-            </div>
-          )}
-
           <div className="lg:hidden">
-            <TrustBadges sourced={!product.farmer} />
+            <TrustBadges />
           </div>
         </div>
       </div>

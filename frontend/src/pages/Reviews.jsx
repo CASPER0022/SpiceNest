@@ -373,7 +373,7 @@ export default function Reviews() {
           <div className="text-center max-w-2xl mx-auto mb-10">
             <p className="text-xs font-black text-emerald-600 uppercase tracking-widest mb-2">Share your experience</p>
             <h2 className="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">How to leave a review</h2>
-            <p className="mt-4 text-lg text-gray-600">Your review helps other families choose, and tells our farmers how their harvest tasted in your kitchen.</p>
+            <p className="mt-4 text-lg text-gray-600">Your review helps other families choose, and tells us how our spices tasted in your kitchen.</p>
           </div>
         </Reveal>
         <div className="grid md:grid-cols-3 gap-5">

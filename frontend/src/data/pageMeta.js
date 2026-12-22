@@ -13,7 +13,7 @@ export const PAGE_META = {
   },
   '/about': {
     title: 'About Us',
-    description: 'Idukki Origins grows black pepper, cardamom, nutmeg and cloves on its own farms in Idukki, Kerala, and buys directly from local farmers.'
+    description: 'Idukki Origins grows black pepper, cardamom, nutmeg, cloves, coffee and cocoa on its own farms in Idukki, Kerala, buys the rest from trusted suppliers, and packs every spice by hand in Idukki.'
   },
   '/gallery': {
     title: 'Gallery',

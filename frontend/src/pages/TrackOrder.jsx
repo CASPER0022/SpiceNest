@@ -326,7 +326,7 @@ export default function TrackOrder() {
       {loading && (
         <div className="text-center py-20 animate-fadeIn">
           <Loader2 className="text-emerald-600 animate-spin mx-auto mb-4" size={48} />
-          <h3 className="text-lg font-bold text-gray-900">Locating order in farmers registry...</h3>
+          <h3 className="text-lg font-bold text-gray-900">Looking up your order...</h3>
           <p className="text-gray-500 text-sm mt-1">Verifying secure database transaction.</p>
         </div>
       )}

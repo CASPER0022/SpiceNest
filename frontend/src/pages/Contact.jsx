@@ -103,12 +103,7 @@ const FAQS = [
   },
   {
     q: 'I am a farmer in Idukki. Can I sell to you?',
-    a: (
-      <>
-        We buy directly from local farmers. Choose “Partner with us” in the form, or meet some of our{' '}
-        <Link to="/farmers" className="font-bold text-emerald-700 hover:underline">partner farmers</Link> first.
-      </>
-    )
+    a: 'We would be glad to hear from you. Choose “Partner with us” in the form above and tell us what you grow.'
   }
 ];
 
@@ -388,7 +383,7 @@ export default function Contact() {
             {[
               { icon: Truck, title: 'Track an order', text: 'Follow your parcel with its tracking number.', to: '/track-order' },
               { icon: Package, title: 'Returns and replacements', text: 'Damaged or wrong item? Report it within 7 days.', to: '/cancellation-return' },
-              { icon: Tractor, title: 'Meet our farmers', text: 'The people behind your spices.', to: '/farmers' }
+              { icon: Tractor, title: 'Shop our spices', text: 'Whole spices, packed in Idukki.', to: '/shop' }
             ].map((item) => {
               const Icon = item.icon;
               return (

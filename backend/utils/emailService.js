@@ -59,20 +59,19 @@ const orderSummaryRow = (order, dateLabel) => {
           </tr></table>`;
 };
 
-// One item row: photo, name, weight, "Grown by <farmer>" when known, quantity and line total
+// One item row: photo, name, weight, what a Spice Box holds, quantity and line total
 const confirmationItemRow = (item) => {
   const url = absoluteImageUrl(item.productImage || item.product?.images?.[0]);
   const photo = url
     ? `<img src="${escapeHtml(url)}" width="64" height="64" alt="" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid ${BRAND.line};">`
     : `<div style="width:64px;height:64px;border-radius:10px;background:${BRAND.greenSoft};"></div>`;
-  const farmer = item.product?.farmer?.name;
   return `
               <tr>
                 <td style="padding:14px 0;border-bottom:1px solid ${BRAND.line};width:76px;vertical-align:top;">${photo}</td>
                 <td style="padding:14px 10px;border-bottom:1px solid ${BRAND.line};vertical-align:top;font-family:${SANS};">
                   <div style="font-family:${SERIF};font-size:17px;color:${BRAND.ink};font-weight:bold;">${escapeHtml(item.productName || item.product?.name || 'Product')}</div>
                   <div style="margin-top:4px;font-size:12px;color:${BRAND.muted};">${escapeHtml(item.weight)} &middot; Qty ${escapeHtml(item.quantity)}</div>
-                  ${farmer ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">Grown by ${escapeHtml(farmer)}, Idukki</div>` : isSourced(item) ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">${escapeHtml(boxContents(item) || 'Sourced')}</div>` : ''}
+                  ${boxContents(item) ? `<div style="margin-top:6px;font-size:12px;color:${BRAND.earth};">${escapeHtml(boxContents(item))}</div>` : ''}
                 </td>
                 <td style="padding:14px 0;border-bottom:1px solid ${BRAND.line};vertical-align:top;text-align:right;font-family:${SANS};font-size:15px;color:${BRAND.ink};white-space:nowrap;">${rupeesText(item.price * item.quantity)}</td>
               </tr>`;
@@ -132,35 +131,17 @@ const GOODS = {
   }
 };
 const isHoney = (item) => /honey/i.test(item?.productName || item?.product?.name || '');
-// Products without a farmer (e.g. star anise) are sourced, not grown by our farmers: orders with
-// one get wording that makes no farm claim for them (sourced: some items, allSourced: every item).
-const isSourced = (item) => Boolean(item?.product) && !item.product.farmerId && !item.product.farmer;
-// What a box of several spices holds (SpiceBox: farm spices and a sourced one), or ''
+// What a box of several spices holds, or ''
 const boxContents = (item) => (item?.product && packsFor(item.product)[item.weight]?.contents) || '';
 export function orderGoods(order) {
   const items = order?.items || [];
   const honey = items.filter(isHoney).length;
   const base = honey === 0 ? GOODS.spices : honey === items.length ? GOODS.honey : GOODS.mixed;
-  const sourced = items.filter(isSourced).length;
-  if (sourced === 0) {
-    return {
-      ...base,
-      sourced: false,
-      tagline: `Farm-direct ${base.what} from the hills of Idukki, Kerala`,
-      confirmedLine: `The ${base.what} you chose ${base.cameFrom} our farmers in the hills of Idukki, and ${base.they} now being hand-packed for you, straight from the farm. No warehouses, no middlemen.`,
-      fresh: `farm-fresh ${base.what}`,
-      thanksLine: 'Thank you for buying straight from our farmers in Idukki. We hope you enjoy them.',
-      reviewLine: `A short review helps other families find real farm-direct ${base.what}, and tells our farmers how their harvest is enjoyed.`,
-      replyLine: 'Just reply to this email and tell us. Our farmers love hearing how their harvest is enjoyed.'
-    };
-  }
-  const allSourced = items.every((item) => isSourced(item) && !boxContents(item));
   return {
     ...base,
+    // The products are sourced, so the emails make no farm claim
     sourced: true,
-    step1: allSourced
-      ? ['Chosen with care', 'Sourced for quality and checked before packing.']
-      : ['From the farm', `Your ${base.what} come from our farmers in Idukki, with sourced spices chosen for quality.`],
+    step1: ['Chosen with care', 'Sourced for quality and checked before packing.'],
     tagline: `${base.what.charAt(0).toUpperCase()}${base.what.slice(1)} packed by hand in Idukki, Kerala`,
     confirmedLine: `The ${base.what} you chose ${base.are} now being hand-packed for you in Idukki.`,
     fresh: base.what,
@@ -214,7 +195,7 @@ ${trackingUrl ? `
 
         <!-- Items -->
         <tr><td style="padding:24px 32px 8px;">
-          <div style="font-family:${SERIF};font-size:20px;color:${BRAND.ink};">From our farms to your kitchen</div>
+          <div style="font-family:${SERIF};font-size:20px;color:${BRAND.ink};">From Idukki to your kitchen</div>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
             ${order.items.map(confirmationItemRow).join('')}
             <tr>
@@ -241,7 +222,7 @@ ${trackingUrl ? `
         <tr><td style="padding:20px 32px 4px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
             <td style="border-left:3px solid ${BRAND.earth};padding:4px 0 4px 14px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.ink};">
-              <strong style="font-family:${SERIF};font-size:14px;">A tip from the farm:</strong>
+              <strong style="font-family:${SERIF};font-size:14px;">A tip from us:</strong>
               ${g.tipOrdered}
             </td>
           </tr></table>
@@ -353,7 +334,7 @@ function accountEmailHtml({ title, preheader, name, heading, intro, buttonText, 
         <!-- Logo -->
         <tr><td align="center" style="padding:24px 24px 16px;">
           <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
-          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Farm-direct spices from the hills of Idukki, Kerala</div>
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">Whole spices packed in Idukki, Kerala</div>
         </td></tr>
 
         <!-- Heading -->
@@ -510,7 +491,7 @@ export function customMessageHtml(order, { name = '', message = '', address = {}
         <tr><td style="padding:28px 32px 8px;background:${BRAND.green};">
           <div style="font-family:${SERIF};font-size:26px;line-height:1.25;color:#ffffff;">A message about your order</div>
           <div style="margin-top:8px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
-            Hi${firstName ? ` ${firstName}` : ''}, we have an update for you from the farm in Idukki.
+            Hi${firstName ? ` ${firstName}` : ''}, we have an update for you from Idukki.
           </div>
         </td></tr>
         <tr><td style="padding:16px 32px 24px;background:${BRAND.green};">
@@ -798,7 +779,7 @@ export function orderProcessingHtml(order, { name = '', trackingUrl = '' } = {})
           <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">We are packing your order</div>
           <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
             Hi${firstName ? ` ${firstName}` : ''}, good news: your ${g.what} ${g.are} ${g.packing}
-            at our farm in Idukki.
+            in Idukki.
           </div>
           <div style="margin-top:18px;">${orderSummaryRow(order, 'ORDERED')}</div>
         </td></tr>

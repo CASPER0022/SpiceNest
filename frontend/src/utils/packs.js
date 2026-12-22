@@ -31,8 +31,7 @@ export const packsFor = (product) => PRODUCT_PACKS[product?.slug] || DEFAULT_PAC
 export const isBox = (product) => packsFor(product)[0].unit === 'box';
 
 // The shop's regular products: when sold out (not even the smallest pack left) they show "Coming
-// soon" instead of disappearing; the line under it says which harvest is coming ("Raju will
-// harvest the new pepper soon."). Keep the slugs in sync with COMING_SOON in backend/utils/pricing.js
+// soon" instead of disappearing, with "New stock is coming soon." under it. Keep the slugs in sync with COMING_SOON in backend/utils/pricing.js
 const HARVESTS = {
   'black-pepper': 'the new pepper',
   cardamom: 'the new cardamom',
@@ -49,10 +48,7 @@ export const isComingSoon = (product) =>
   && !packsFor(product).some((pack) => pack.kg <= Number(product.stock || 0));
 export const comingSoonNote = (product) => {
   if (isBox(product)) return 'We will pack new boxes soon.';
-  if (product && !product.farmer) return 'New stock is coming soon.'; // sourced (star anise)
-  const farmer = product?.farmer?.name || 'Our farmer';
-  const harvest = HARVESTS[product?.slug];
-  return harvest ? `${farmer} will harvest ${harvest} soon.` : `${farmer} will bring in the new harvest soon.`;
+  return 'New stock is coming soon.';
 };
 
 // Price of one pack of `product`

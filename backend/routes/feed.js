@@ -245,13 +245,12 @@ router.get('/facebook.csv', serveFeed('facebook-csv', 'text/csv; charset=utf-8',
 
 // ==========================================
 // SITEMAP for search engines, served at idukkiorigins.com/sitemap.xml (vercel.json rewrite).
-// Only public pages: the home page first, then the shop, products and farmers, then info pages.
+// Only public pages: the home page first, then the shop and products, then info pages.
 // Account, cart, checkout and admin pages are left out (and send noindex, see vercel.json).
 // ==========================================
 const STATIC_PAGES = [
   ['/', '1.0', 'daily'],
   ['/shop', '0.9', 'daily'],
-  ['/farmers', '0.7', 'weekly'],
   ['/about', '0.6', 'monthly'],
   ['/certifications', '0.5', 'monthly'],
   ['/reviews', '0.5', 'weekly'],
@@ -269,14 +268,11 @@ const STATIC_PAGES = [
 ];
 
 async function buildSitemap() {
-  const [products, farmers] = await Promise.all([
-    prisma.product.findMany({
-      where: { isArchived: false, slug: { not: null }, ...SHOWN_WHERE }, // coming soon pages stay listed
-      select: { slug: true, updatedAt: true },
-      orderBy: { id: 'asc' }
-    }),
-    prisma.farmer.findMany({ select: { id: true, updatedAt: true }, orderBy: { id: 'asc' } })
-  ]);
+  const products = await prisma.product.findMany({
+    where: { isArchived: false, slug: { not: null }, ...SHOWN_WHERE }, // coming soon pages stay listed
+    select: { slug: true, updatedAt: true },
+    orderBy: { id: 'asc' }
+  });
 
   const url = (path, priority, changefreq, lastmod) =>
     `  <url>\n    <loc>${xml(encodeURI(`${SITE_URL}${path}`))}</loc>\n` +
@@ -288,7 +284,6 @@ async function buildSitemap() {
   out += url(...home);
   out += url(...shop);
   for (const p of products) out += url(`/product/${p.slug}`, '0.8', 'weekly', p.updatedAt);
-  for (const f of farmers) out += url(`/farmer/${f.id}`, '0.6', 'monthly', f.updatedAt);
   for (const page of rest) out += url(...page);
   return out + '</urlset>\n';
 }

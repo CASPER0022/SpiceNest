@@ -24,7 +24,7 @@ const FEATURES = [
   "Direct from Idukki Farms",
   "No Middlemen",
   "Shipped Across India",
-  "Know Your Farmer"
+  "Packed in Idukki"
 ];
 
 export default function Home() {

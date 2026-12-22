@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Search, RotateCcw, SlidersHorizontal, Star, X } from 'lucide-react';
+import { Search, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import usePageMeta from '../utils/usePageMeta';
 import { pageMeta } from '../data/pageMeta';
@@ -26,9 +26,7 @@ export default function Shop() {
     setShownParam(categoryParam);
     setSelectedCategory(categoryParam);
   }
-  const [selectedFarmer, setSelectedFarmer] = useState('All');
   const [priceRange, setPriceRange] = useState(500); // Max price limit
-  const [minRating, setMinRating] = useState(0);
   const [sortBy, setSortBy] = useState('default');
   
   // Mobile drawer state
@@ -52,14 +50,9 @@ export default function Shop() {
       });
   }, []);
 
-  // Dynamically extract unique categories and farmers from products for filters
+  // Categories for the filter, from the products
   const categories = useMemo(() => {
     const list = products.map(p => p.category);
-    return ['All', ...new Set(list)];
-  }, [products]);
-
-  const farmers = useMemo(() => {
-    const list = products.map(p => p.farmer?.name).filter(Boolean);
     return ['All', ...new Set(list)];
   }, [products]);
 
@@ -79,9 +72,7 @@ export default function Shop() {
   const handleResetFilters = () => {
     setSearchQuery('');
     setSelectedCategory('All');
-    setSelectedFarmer('All');
     setPriceRange(maxProductPrice);
-    setMinRating(0);
     setSortBy('default');
   };
 
@@ -107,32 +98,20 @@ export default function Shop() {
       result = result.filter(p => wanted.includes(p.category));
     }
 
-    // Farmer
-    if (selectedFarmer !== 'All') {
-      result = result.filter(p => p.farmer?.name === selectedFarmer);
-    }
-
     // Price Limit
     result = result.filter(p => p.price <= priceRange);
-
-    // Rating
-    if (minRating > 0) {
-      result = result.filter(p => (p.farmer?.rating || 0) >= minRating);
-    }
 
     // Sorting
     if (sortBy === 'price-low') {
       result.sort((a, b) => a.price - b.price);
     } else if (sortBy === 'price-high') {
       result.sort((a, b) => b.price - a.price);
-    } else if (sortBy === 'rating') {
-      result.sort((a, b) => (b.farmer?.rating || 0) - (a.farmer?.rating || 0));
     } else if (sortBy === 'name') {
       result.sort((a, b) => a.name.localeCompare(b.name));
     }
 
     return result;
-  }, [products, searchQuery, selectedCategory, selectedFarmer, priceRange, minRating, sortBy]);
+  }, [products, searchQuery, selectedCategory, priceRange, sortBy]);
 
   if (loading) {
     return (
@@ -168,25 +147,6 @@ export default function Shop() {
         </div>
       </div>
 
-      {/* Farmer Filter Section */}
-      <div>
-        <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Sourced From</h3>
-        <div className="space-y-2">
-          {farmers.map((farmer) => (
-            <label key={farmer} className="flex items-center space-x-3 cursor-pointer text-gray-650 hover:text-gray-900 font-medium text-sm">
-              <input
-                type="radio"
-                name="farmer"
-                checked={selectedFarmer === farmer}
-                onChange={() => setSelectedFarmer(farmer)}
-                className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 border-gray-300 rounded"
-              />
-              <span>{farmer === 'All' ? 'All Farmers' : `Farmer ${farmer}`}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-
       {/* Price Slider Section */}
       <div>
         <div className="flex justify-between items-center mb-2">
@@ -204,29 +164,6 @@ export default function Shop() {
         <div className="flex justify-between text-xs text-gray-400 font-bold mt-1">
           <span>₹50</span>
           <span>{rupees(maxProductPrice)}</span>
-        </div>
-      </div>
-
-      {/* Farmer Rating Filter */}
-      <div>
-        <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Farmer Rating</h3>
-        <div className="space-y-2">
-          {[4, 4.5, 4.8].map((rating) => (
-            <button
-              key={rating}
-              onClick={() => setMinRating(minRating === rating ? 0 : rating)}
-              className={`w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-sm font-semibold transition-all ${
-                minRating === rating
-                  ? 'bg-amber-50 text-amber-800 border border-amber-200 shadow-sm'
-                  : 'text-gray-600 border border-transparent hover:bg-gray-50'
-              }`}
-            >
-              <div className="flex text-amber-400">
-                <Star size={14} fill="currentColor" />
-              </div>
-              <span>{rating}+ Star Rating</span>
-            </button>
-          ))}
         </div>
       </div>
 
@@ -286,7 +223,6 @@ export default function Shop() {
             <option value="default">Sort: Best selling</option>
             <option value="price-low">Price: Low to High</option>
             <option value="price-high">Price: High to Low</option>
-            <option value="rating">Farmer Rating</option>
             <option value="name">Alphabetical</option>
           </select>
 
@@ -316,7 +252,7 @@ export default function Shop() {
         {/* Right Side: Products Grid */}
         <main className="flex-1">
           {/* Active Filter Tags */}
-          {(selectedCategory !== 'All' || selectedFarmer !== 'All' || minRating > 0 || searchQuery) && (
+          {(selectedCategory !== 'All' || searchQuery) && (
             <div className="flex flex-wrap items-center gap-2 mb-6">
               <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mr-2">Active filters:</span>
               
@@ -330,18 +266,6 @@ export default function Shop() {
                 <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-full border border-emerald-150 shadow-sm">
                   <span>Category: {selectedCategory}</span>
                   <button onClick={() => setSelectedCategory('All')} className="hover:text-emerald-950"><X size={12} /></button>
-                </span>
-              )}
-              {selectedFarmer !== 'All' && (
-                <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-full border border-emerald-150 shadow-sm">
-                  <span>Farmer: {selectedFarmer}</span>
-                  <button onClick={() => setSelectedFarmer('All')} className="hover:text-emerald-950"><X size={12} /></button>
-                </span>
-              )}
-              {minRating > 0 && (
-                <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-full border border-emerald-150 shadow-sm">
-                  <span>Rating: {minRating}+</span>
-                  <button onClick={() => setMinRating(0)} className="hover:text-emerald-950"><X size={12} /></button>
                 </span>
               )}
 

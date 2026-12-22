@@ -13,7 +13,7 @@
 // dist/spa.html, which vercel.json serves for every address without a ready-made file
 // (cart, login, dashboard, unknown addresses...).
 //
-// Product and farmer data comes from the live backend (PRERENDER_API_URL or VITE_API_URL,
+// Product data comes from the live backend (PRERENDER_API_URL or VITE_API_URL,
 // default https://spicenest.onrender.com). If it cannot be reached the build fails, so a broken
 // build never replaces the live site. The backend triggers a new build when a product is saved,
 // and a GitHub Action rebuilds every night (.github/workflows/nightly-rebuild.yml).
@@ -223,7 +223,7 @@ function scriptImports(file, seen = new Set()) {
 }
 
 // Links on every page, so crawlers can find the whole site from any page
-const siteNav = `<nav><ul>${[['/', 'Home'], ['/shop', 'Shop'], ['/farmers', 'Our Farmers'], ['/blog', 'Blog'], ['/about', 'About Us'], ['/reviews', 'Reviews'], ['/contact', 'Contact Us']]
+const siteNav = `<nav><ul>${[['/', 'Home'], ['/shop', 'Shop'], ['/blog', 'Blog'], ['/about', 'About Us'], ['/reviews', 'Reviews'], ['/contact', 'Contact Us']]
   .map(([path, text]) => `<li>${link(path, text)}</li>`).join('')}</ul></nav>`;
 const siteFooter = `<footer><ul>${['/certifications', '/shipping-policy', '/cancellation-return', '/refund-policy', '/privacy-policy', '/terms-conditions', '/gallery']
   .map((path) => `<li>${link(path, PAGE_META[path].title)}</li>`).join('')}</ul>
@@ -269,23 +269,12 @@ ${packs.length
     }).join('')}</ul>
 <p>In stock. Shipped across India; shipping is shown at checkout for your PIN code.</p>`
     : `<p>${isComingSoon(product) ? 'Coming soon.' : 'Out of stock.'}</p>`}
-${product.farmer ? `<p>Grown by ${link(`/farmer/${product.farmer.id}`, product.farmer.name)} in Idukki, Kerala.</p>` : PRODUCT_FACTS[product.slug]?.contents
-    ? `<h2>What’s inside</h2>\n<ul>${PRODUCT_FACTS[product.slug].contents.map((s) => `<li>${link(`/product/${s.slug}`, s.name)}: ${escapeHtml(s.weight)}. ${escapeHtml(s.from)}.</li>`).join('')}</ul>`
-    : '<p>Sourced.</p>'}
+${PRODUCT_FACTS[product.slug]?.contents
+    ? `<h2>What’s inside</h2>\n<ul>${PRODUCT_FACTS[product.slug].contents.map((s) => `<li>${link(`/product/${s.slug}`, s.name)}: ${escapeHtml(s.weight)}.</li>`).join('')}</ul>`
+    : ''}
 ${product.story?.trim() ? `<section>\n<h2>The story</h2>\n${storyHtml(product.story)}\n</section>` : ''}
 ${relatedProducts(product, products).length ? `<section>\n<h2>You may also like</h2>\n<ul>${relatedProducts(product, products).map(productCard).join('\n')}</ul>\n</section>` : ''}
 ${postsForProduct(product.slug).length ? `<section>\n<h2>From the blog</h2>\n<ul>${postsForProduct(product.slug).map((post) => `<li>${link(`/blog/${post.slug}`, post.title)}</li>`).join('')}</ul>\n</section>` : ''}
-</article>`;
-}
-
-function farmerBody(farmer, productsById) {
-  const grows = (farmer.products || []).map((p) => productsById.get(p.id)).filter(Boolean);
-  return `<nav aria-label="Breadcrumb">${link('/', 'Home')} › ${link('/farmers', 'Our Farmers')} › ${escapeHtml(farmer.name)}</nav>
-<article>
-<h1>${escapeHtml(farmer.name)}, spice farmer in Idukki</h1>
-${img(farmer.image, farmer.name)}
-${paragraphs(farmer.about)}
-${grows.length ? `<h2>Spices from ${escapeHtml(farmer.name)}</h2>\n<ul>${grows.map(productCard).join('\n')}</ul>` : ''}
 </article>`;
 }
 
@@ -371,14 +360,13 @@ const postList = (posts) => `<ul>${posts.map((post) => `<li>
 // ---------- build every page ----------
 
 const startedAt = Date.now();
-console.log(`prerender: loading products and farmers from ${API_URL}`);
-const [products, farmers] = await Promise.all([fetchJson('/api/products'), fetchJson('/api/farmers')]);
-if (!Array.isArray(products) || !Array.isArray(farmers)) throw new Error('prerender: unexpected API response');
+console.log(`prerender: loading products from ${API_URL}`);
+const products = await fetchJson('/api/products');
+if (!Array.isArray(products)) throw new Error('prerender: unexpected API response');
 // An empty shop almost certainly means a backend problem: better no new build than empty pages
 if (products.length === 0) throw new Error('prerender: the backend returned no products');
 
 const listed = products.filter((p) => p.slug).sort((a, b) => a.id - b.id);
-const productsById = new Map(listed.map((p) => [p.id, p]));
 
 // The empty app shell, served for every address without a ready-made page (see vercel.json)
 writeFileSync(join(DIST, 'spa.html'), TEMPLATE);
@@ -408,8 +396,7 @@ add({
 for (const product of listed) {
   add({
     path: `/product/${product.slug}`,
-    // A sourced product (no farmer) is not called farm-direct
-    title: `Buy ${product.name} Online – ${product.farmer || product.farmerId ? "Farm-Direct from Idukki" : "Packed in Idukki"}`,
+    title: `Buy ${product.name} Online – Packed in Idukki`,
     description: product.description ? shortDescription(product.description) : undefined,
     image: product.images?.[0],
     // The main photo, the product data and the product page's script start downloading straight away
@@ -422,30 +409,6 @@ for (const product of listed) {
       ['breadcrumb-jsonld', breadcrumbJsonLd([['Shop', '/shop'], [product.name, `/product/${product.slug}`]])]
     ],
     body: productBody(product)
-  });
-}
-
-add({
-  path: '/farmers',
-  ...PAGE_META['/farmers'],
-  body: `<h1>${escapeHtml(PAGE_META['/farmers'].title)}</h1>
-<p>${escapeHtml(PAGE_META['/farmers'].description)}</p>
-<ul>${farmers.map((farmer) => `<li>
-${img(farmer.image, farmer.name)}
-<h2>${link(`/farmer/${farmer.id}`, farmer.name)}</h2>
-<p>${escapeHtml(shortDescription(farmer.about, 200))}</p>
-</li>`).join('\n')}</ul>`
-});
-
-for (const farmer of farmers) {
-  add({
-    path: `/farmer/${farmer.id}`,
-    title: `${farmer.name}, Spice Farmer in Idukki`,
-    description: farmer.about ? shortDescription(farmer.about) : undefined,
-    image: farmer.image,
-    type: 'profile',
-    jsonLd: [['breadcrumb-jsonld', breadcrumbJsonLd([['Our Farmers', '/farmers'], [farmer.name, `/farmer/${farmer.id}`]])]],
-    body: farmerBody(farmer, productsById)
   });
 }
 
@@ -483,4 +446,4 @@ for (const path of ['/about', '/gallery', '/contact', '/reviews', '/certificatio
 
 for (const page of pages) renderPage(page);
 
-console.log(`prerender: wrote ${pages.length} pages (${listed.length} products, ${farmers.length} farmers, ${BLOG_POSTS.length} blog posts) in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+console.log(`prerender: wrote ${pages.length} pages (${listed.length} products, ${BLOG_POSTS.length} blog posts) in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);

@@ -23,7 +23,7 @@ const TASTE = [
 ];
 
 const STEPS = [
-  { title: 'Colonies in Idukki', text: 'Reji looks after colonies of stingless bees in the green hills of Idukki, where they forage on wild and garden flowers.' },
+  { title: 'Colonies in Idukki', text: 'Colonies of stingless bees live in the green hills of Idukki, where they forage on wild and garden flowers.' },
   { title: 'Drop by drop', text: 'The bees store their honey in tiny pots of wax and plant resin, filling them a few drops at a time.' },
   { title: 'Collected by hand', text: 'When the pots are full, the honey is gently drained from them by hand, leaving the bees enough to live on.' },
   { title: 'Strained and bottled', text: 'The honey is strained and filled into jars as it is. Nothing is added to it.' }
@@ -104,7 +104,7 @@ export default function SmallBeeHoney() {
 
       {/* From the bees to the jar */}
       <div className="rounded-[2rem] bg-[#fff8eb] p-6 sm:p-10 border border-amber-100">
-        <h2 className="text-2xl md:text-3xl font-black tracking-tight text-[#3a1d05]">From Reji’s bees to your jar</h2>
+        <h2 className="text-2xl md:text-3xl font-black tracking-tight text-[#3a1d05]">From the bees to your jar</h2>
         <ol className="relative mt-8 grid gap-6 md:grid-cols-4 md:gap-5">
           {/* the line joining the steps (computers) */}
           <div className="absolute left-7 right-7 top-7 hidden h-0.5 bg-gradient-to-r from-amber-300 via-amber-400 to-amber-300 md:block" aria-hidden="true" />

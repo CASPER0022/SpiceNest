@@ -229,13 +229,13 @@ export default function Gallery() {
       <section className="max-w-6xl mx-auto px-4 pb-20">
         <Reveal>
           <div className="grid md:grid-cols-2 gap-4">
-            <Link to="/farmers" className="group relative overflow-hidden rounded-3xl min-h-[220px] flex items-end p-6 sm:p-8 text-white">
+            <Link to="/shop" className="group relative overflow-hidden rounded-3xl min-h-[220px] flex items-end p-6 sm:p-8 text-white">
               <SiteImg size="web" loading="lazy" src="/images/farmers/bibin/farm2.jpg" alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
               <span className="absolute inset-0 bg-gradient-to-t from-emerald-950/90 to-emerald-950/20" />
               <span className="relative">
-                <span className="block text-2xl sm:text-3xl font-black">Meet our farmers</span>
+                <span className="block text-2xl sm:text-3xl font-black">Shop our spices</span>
                 <span className="mt-1 inline-flex items-center gap-2 font-bold text-emerald-100">
-                  The people behind these harvests <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  Whole spices, packed in Idukki <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                 </span>
               </span>
             </Link>
