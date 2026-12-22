@@ -417,6 +417,7 @@ const orderSource = (address) => {
   const medium = String(source.medium || '').trim().toLowerCase();
   const campaign = String(source.campaign || '').trim();
   if (!raw && !campaign) return { label: 'Direct', campaign: '' };
+  if (medium === 'manual') return { label: 'Manual', campaign: '' }; // entered by hand in the dashboard
   const key = raw.replace(/^(www\.|m\.|l\.|lm\.)/, '').replace(/\.(com|in|co\.in)$/, '');
   const name = SOURCE_NAMES[key] || source.source || 'Campaign';
   const paid = ['cpc', 'ppc', 'paid', 'paid_social', 'paidsocial', 'ads', 'ad'].includes(medium);

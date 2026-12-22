@@ -57,7 +57,8 @@ export function orderReportRow(order) {
     city: address.city || '',
     state: address.state || '',
     pincode: address.pincode || '',
-    utmSource: recorded ? (source.source || '(direct)') : 'Not recorded',
+    // Manual orders (entered by hand in the dashboard) were first saved with the source "whatsapp"
+    utmSource: recorded ? (source.medium === 'manual' ? 'manual' : (source.source || '(direct)')) : 'Not recorded',
     utmMedium: recorded ? source.medium || '' : '',
     utmCampaign: recorded ? source.campaign || '' : ''
   };

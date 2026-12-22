@@ -1391,7 +1391,7 @@ router.post('/admin/orders/manual', verifyToken, async (req, res) => {
 
     const address = sanitizeAddress(req.body.address, '', { emailOptional: true });
     const { priced } = await priceManualOrder(req.body.items, address);
-    addReportDetails(address, { source: 'whatsapp', medium: 'manual' }, priced);
+    addReportDetails(address, { source: 'manual', medium: 'manual' }, priced);
     address.payment = { method, ...(reference && { reference }), enteredBy: admin.email };
 
     const order = await recordPaidOrder({

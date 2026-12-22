@@ -1188,6 +1188,7 @@ function sourceText(address) {
   const medium = String(source.medium || '').trim().toLowerCase();
   const campaign = String(source.campaign || '').trim();
   if (!raw && !campaign) return 'Direct';
+  if (medium === 'manual') return 'Manual'; // entered by hand in the dashboard
   const key = raw.replace(/^(www\.|m\.|l\.|lm\.)/, '').replace(/\.(com|in|co\.in)$/, '');
   const name = SOURCE_LABELS[key] || source.source || 'Campaign';
   const paid = ['cpc', 'ppc', 'paid', 'paid_social', 'paidsocial', 'ads', 'ad'].includes(medium);
