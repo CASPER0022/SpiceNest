@@ -7,13 +7,13 @@ const blank = (value) => !String(value || '').trim();
 export const ADDRESS_FIELD_ORDER = ['fullName', 'mobileNumber', 'email', 'pincode', 'city', 'state', 'houseNo', 'area'];
 
 // What is still wrong with each field, in plain words: { field: message }. Empty when it can be saved.
-// Same rules as checkout on the server.
-export function addressProblems(address) {
+// Same rules as checkout on the server. emailOptional: orders an admin enters by hand.
+export function addressProblems(address, { emailOptional = false } = {}) {
   const problems = {};
   if (blank(address.fullName)) problems.fullName = 'Please type your full name.';
   if (blank(address.mobileNumber)) problems.mobileNumber = 'Please type your 10-digit mobile number.';
   else if (!normalizeIndianMobile(address.mobileNumber)) problems.mobileNumber = 'This mobile number is not complete. It needs 10 digits, starting with 6, 7, 8 or 9.';
-  if (blank(address.email)) problems.email = 'Please type your email address.';
+  if (blank(address.email)) { if (!emailOptional) problems.email = 'Please type your email address.'; }
   else if (!EMAIL_REGEX.test(String(address.email).trim())) problems.email = 'This email doesn’t look right. It should look like name@gmail.com';
   if (blank(address.pincode)) problems.pincode = 'Please type your 6-digit PIN code.';
   else if (!/^\d{6}$/.test(String(address.pincode).trim())) problems.pincode = 'The PIN code needs 6 digits.';

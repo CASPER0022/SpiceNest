@@ -53,6 +53,12 @@ function financialYear(date) {
 }
 
 // One invoice per order; order IDs are consecutive, so invoice numbers are too
+// Orders entered by hand (WhatsApp): how they were paid, e.g. "UPI, ref 412345"
+const MANUAL_PAYMENTS = { upi: 'UPI', bank: 'Bank transfer', cash: 'Cash' };
+const manualPayment = (address) => (address?.payment
+  ? [MANUAL_PAYMENTS[address.payment.method] || '', address.payment.reference && `ref ${address.payment.reference}`].filter(Boolean).join(', ')
+  : '');
+
 export const invoiceNumber = (order) => `IO/${financialYear(order.createdAt)}/${order.id}`;
 export const invoiceFileName = (order) => `Invoice-${invoiceNumber(order).replace(/\//g, '-')}.pdf`;
 
@@ -131,7 +137,7 @@ export function invoiceData(order) {
     number: invoiceNumber(order),
     date: istDate(order.createdAt),
     orderId: order.id,
-    paymentId: order.razorpayPaymentId || order.stripeSessionId || '',
+    paymentId: order.razorpayPaymentId || order.stripeSessionId || manualPayment(address),
     buyer: address,
     state,
     stateCode: state ? STATE_CODES[state] : '',
@@ -209,7 +215,7 @@ function drawInvoice(doc, order, { includeBuyerDetails }) {
     ['Invoice No', data.number],
     ['Invoice Date', data.date],
     ['Order No', `#${data.orderId}`],
-    ...(data.paymentId ? [['Payment ID', data.paymentId]] : [])
+    ...(data.paymentId ? [[order.razorpayPaymentId || order.stripeSessionId ? 'Payment ID' : 'Paid by', data.paymentId]] : [])
   ];
   let y = 64;
   for (const [label, value] of meta) {

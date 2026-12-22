@@ -58,7 +58,8 @@ function getClientIp(req) {
 }
 
 // Validates the client's address and returns a clean object containing only known fields.
-function sanitizeAddress(raw, clientIp) {
+// emailOptional: orders an admin enters by hand (WhatsApp) may have no email
+function sanitizeAddress(raw, clientIp, { emailOptional = false } = {}) {
   let parsed = raw;
   if (typeof raw === 'string') {
     try {
@@ -88,10 +89,10 @@ function sanitizeAddress(raw, clientIp) {
     clean[field] = text;
   }
 
-  if (REQUIRED_ADDRESS_FIELDS.some((field) => !clean[field])) {
+  if (REQUIRED_ADDRESS_FIELDS.some((field) => !clean[field] && !(field === 'email' && emailOptional))) {
     throw new CheckoutError('Please complete all required shipping address fields.');
   }
-  if (!EMAIL_REGEX.test(clean.email)) {
+  if ((clean.email || !emailOptional) && !EMAIL_REGEX.test(clean.email)) {
     throw new CheckoutError('Please enter a valid email address.');
   }
   // Couriers need a reachable Indian mobile number: stored as exactly 10 digits
@@ -120,7 +121,7 @@ function addReportDetails(address, rawSource, priced) {
 }
 
 // Hidden details kept when an admin edits the delivery address (the form only has the visible fields)
-const HIDDEN_ADDRESS_FIELDS = ['clientIp', 'browser', 'coupon', 'source', 'shipping'];
+const HIDDEN_ADDRESS_FIELDS = ['clientIp', 'browser', 'coupon', 'source', 'shipping', 'payment'];
 
 function parseAddress(address) {
   try {
@@ -1336,6 +1337,91 @@ router.post('/admin/abandoned-checkouts/delete', verifyToken, async (req, res) =
 });
 
 // ==========================================
+// ORDERS ENTERED BY HAND (ADMIN ONLY): orders taken on WhatsApp and already paid (UPI, bank
+// transfer or cash). Priced exactly like the website (shop prices, Delhivery's charge for the PIN
+// code, no coupons); stock is taken as for a website order. The customer's email is optional: with
+// one they get the usual confirmation and invoice. The shop gets the new order alert either way.
+//   POST /admin/orders/manual/quote  { items, pincode, state }  -> the price, before saving
+//   POST /admin/orders/manual        { items, address, payment: { method, reference } }
+// ==========================================
+const MANUAL_PAYMENT_METHODS = { upi: 'UPI', bank: 'Bank transfer', cash: 'Cash' };
+const manualPaymentText = (payment) => [MANUAL_PAYMENT_METHODS[payment?.method] || 'hand', payment?.reference && `(ref ${payment.reference})`].filter(Boolean).join(' ');
+const MANUAL_REFERENCE = /^[\p{L}\p{N} ._\-/#:]{0,60}$/u;
+
+// The order as the website would charge it: { priced (with shipping), lines for the form }
+async function priceManualOrder(items, address) {
+  const priced = await addShipping(address, await priceCart(prisma, items, ''));
+  return {
+    priced,
+    view: {
+      lines: priced.lines.map((line) => ({
+        productId: line.productId, name: line.product.name, weight: line.weight, quantity: line.quantity,
+        unitPrice: line.unitPrice, amount: Math.round(line.unitPrice * line.quantity * 100) / 100
+      })),
+      itemsTotal: Math.round(priced.subtotal * 100) / 100,
+      shipping: priced.shipping,
+      total: priced.total,
+      courier: address.shipping?.carrier || null
+    }
+  };
+}
+
+router.post('/admin/orders/manual/quote', verifyToken, async (req, res) => {
+  try {
+    if (!(await requireAdminUser(req, res))) return;
+    const pincode = String(req.body?.pincode ?? '').trim();
+    if (!PINCODE_REGEX.test(pincode)) return res.status(400).json({ error: 'A PIN code has 6 digits.' });
+    const { view } = await priceManualOrder(req.body.items, { pincode, state: String(req.body.state ?? '').slice(0, 100) });
+    res.json(view);
+  } catch (error) {
+    if (error instanceof CheckoutError) return res.status(error.status).json({ error: error.message });
+    console.error('Manual order quote error:', error);
+    res.status(500).json({ error: 'Could not work out the price' });
+  }
+});
+
+router.post('/admin/orders/manual', verifyToken, async (req, res) => {
+  try {
+    const admin = await requireAdminUser(req, res);
+    if (!admin) return;
+    const method = String(req.body?.payment?.method || '');
+    const reference = String(req.body?.payment?.reference ?? '').trim();
+    if (!MANUAL_PAYMENT_METHODS[method]) return res.status(400).json({ error: 'Choose how the customer paid.' });
+    if (!MANUAL_REFERENCE.test(reference)) return res.status(400).json({ error: 'The payment reference can have up to 60 letters and numbers.' });
+
+    const address = sanitizeAddress(req.body.address, '', { emailOptional: true });
+    const { priced } = await priceManualOrder(req.body.items, address);
+    addReportDetails(address, { source: 'whatsapp', medium: 'manual' }, priced);
+    address.payment = { method, ...(reference && { reference }), enteredBy: admin.email };
+
+    const order = await recordPaidOrder({
+      lines: priced.lines,
+      userId: null, // joins the customer's account if they sign up with this email (claimGuestOrders)
+      address: JSON.stringify(address),
+      totalAmount: priced.total,
+      paymentFields: {},
+      pendingCheckoutId: null
+    });
+    await logOrderEvents([{ orderId: order.id, type: 'order', actor: admin.email, message: `Manual order entered by hand, paid by ${manualPaymentText(address.payment)}.` }]);
+    // The confirmation email (only when there is an email) and the shop's alert; no Meta Purchase
+    // event, as the customer did not buy on the website
+    sendConfirmationInBackground(order);
+    sendShopAlert(order).catch((e) => console.error('New order alert failed:', e));
+    console.log(`📝 Order ${order.id} entered by hand by ${admin.email}`);
+
+    const full = await prisma.order.findUnique({
+      where: { id: order.id },
+      include: { user: { select: { name: true, email: true } }, items: { include: { product: true } }, messages: { orderBy: { createdAt: 'desc' } } }
+    });
+    res.status(201).json(full);
+  } catch (error) {
+    if (error instanceof CheckoutError) return res.status(error.status).json({ error: error.message });
+    console.error('Manual order error:', error);
+    res.status(500).json({ error: 'Could not save the order' });
+  }
+});
+
+// ==========================================
 // SEND CUSTOM MESSAGE TO ORDER RECIPIENT
 // ==========================================
 router.post('/admin/orders/:id/send-message', verifyToken, async (req, res) => {
@@ -2061,6 +2147,9 @@ router.get('/admin/orders/:id/history', verifyToken, async (req, res) => {
     } else if (order.stripeSessionId) {
       entries.push({ id: 'payment', type: 'payment', actor: null, createdAt: placedAt,
         message: `Payment received via Stripe (session ${order.stripeSessionId}).` });
+    } else if (parseAddress(order.address).payment) {
+      entries.push({ id: 'payment', type: 'payment', actor: null, createdAt: placedAt,
+        message: `Payment received by ${manualPaymentText(parseAddress(order.address).payment)} (entered by hand).` });
     }
 
     order.items.forEach((item, index) => {

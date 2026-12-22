@@ -16,6 +16,7 @@ import ReviewManager from '../components/ReviewManager';
 import OrderBreakdown from '../components/OrderBreakdown';
 import OrderHistory from '../components/OrderHistory';
 import AdminLiveTracking from '../components/AdminLiveTracking';
+import ManualOrder from '../components/ManualOrder';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees, rupeesPaise } from '../utils/money';
@@ -465,6 +466,7 @@ export default function Dashboard() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState(null);
+  const [showManualOrder, setShowManualOrder] = useState(false); // "New manual order" pop-up
   // Shipped orders the courier could not deliver: { [orderId]: { attempts, reason, final } }
   const [failedDeliveries, setFailedDeliveries] = useState({});
   // Delete-order confirmation (used to clean up test orders)
@@ -3413,6 +3415,28 @@ export default function Dashboard() {
         /* Order Registry Details Tab */
         <div className="space-y-6">
           <OrdersReport apiUrl={API_URL} />
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowManualOrder(true)}
+              className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-white bg-emerald-700 hover:bg-emerald-800 px-5 py-3 rounded-full shadow-sm"
+            >
+              + New manual order
+            </button>
+          </div>
+          {showManualOrder && (
+            <ManualOrder
+              apiUrl={API_URL}
+              products={products}
+              onClose={() => setShowManualOrder(false)}
+              onCreated={(order) => {
+                setShowManualOrder(false);
+                setOrders((prev) => [order, ...prev]);
+                setSelectedOrderId(order.id);
+              }}
+            />
+          )}
 
           {/* Premium Search Bar */}
           <div className="bg-white rounded-2xl border border-gray-150/70 p-4 shadow-sm flex items-center gap-3">

@@ -36,11 +36,12 @@ function Field({ id, label, optional, help, problem, children }) {
 // set after a failed attempt to continue, to mark each box that still needs something.
 // Made for every age: a name above each box, large text, one box per line on phones, help in plain
 // words, and typing the PIN code fills in city and state (looked up on the server, from India Post).
-export default function AddressForm({ value, onChange, showProblems = false }) {
+// emailOptional: the email may be left empty (orders an admin enters by hand)
+export default function AddressForm({ value, onChange, showProblems = false, emailOptional = false }) {
   const set = (field) => (e) => onChange({ ...value, [field]: e.target.value });
   const mobile = value.mobileNumber || '';
   const pincode = value.pincode || '';
-  const problems = showProblems ? addressProblems(value) : {};
+  const problems = showProblems ? addressProblems(value, { emailOptional }) : {};
   // Help and problem lines a screen reader reads out with a box (ids of those that are shown)
   const describedBy = (...ids) => ids.filter(Boolean).join(' ') || undefined;
 
@@ -125,7 +126,7 @@ export default function AddressForm({ value, onChange, showProblems = false }) {
             )}
           </Field>
 
-          <Field id="address-email" label="Email" help="We send your order details and tracking here." problem={problems.email}>
+          <Field id="address-email" label="Email" optional={emailOptional} help={emailOptional ? 'With an email, the customer gets the order confirmation, invoice and tracking link.' : 'We send your order details and tracking here.'} problem={problems.email}>
             <input id="address-email" type="email" inputMode="email" autoCapitalize="none" placeholder="e.g. name@gmail.com" value={value.email || ''} onChange={set('email')} autoComplete="email"
               aria-invalid={Boolean(problems.email)} aria-describedby={describedBy('address-email-help', problems.email && 'address-email-problem')} className={inputClass(problems.email)} />
           </Field>
