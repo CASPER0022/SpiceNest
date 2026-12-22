@@ -142,7 +142,10 @@ export function orderGoods(order) {
     // The products are sourced, so the emails make no farm claim
     sourced: true,
     step1: ['Chosen with care', 'Sourced for quality and checked before packing.'],
-    tagline: `${base.what.charAt(0).toUpperCase()}${base.what.slice(1)} packed by hand in Idukki, Kerala`,
+    // Honey (alone or with spices) keeps its own line
+    tagline: base === GOODS.spices
+      ? 'Farm-direct spices from the hills of Idukki, Kerala'
+      : `${base.what.charAt(0).toUpperCase()}${base.what.slice(1)} packed by hand in Idukki, Kerala`,
     confirmedLine: `The ${base.what} you chose ${base.are} now being hand-packed for you in Idukki.`,
     fresh: base.what,
     thanksLine: 'Thank you for buying from Idukki Origins. We hope you enjoy them.',
