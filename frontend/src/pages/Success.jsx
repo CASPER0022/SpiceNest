@@ -1,6 +1,6 @@
 import { Link, useSearchParams, useLocation } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
-import { CheckCircle, Package, MapPin, Calendar, Loader2, AlertCircle } from 'lucide-react';
+import { CheckCircle, Package, MapPin, Calendar, Loader2, AlertCircle, Truck, MessageCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { trackPurchase } from '../utils/analytics';
 import usePageMeta from '../utils/usePageMeta';
@@ -12,6 +12,17 @@ const orderGoods = (order) => {
   const honey = items.filter((item) => /honey/i.test(item.productName || item.product?.name || '')).length;
   if (honey === 0) return 'spices are';
   return honey === items.length ? 'honey is' : 'spices and honey are';
+};
+
+// The order's own tracking page (the private link from the confirmation email), or the
+// order lookup page when the link isn't known
+const trackingLink = (order) => (order?.id && order?.trackingToken
+  ? `/track-order?id=${order.id}&token=${order.trackingToken}`
+  : '/track-order');
+
+// The email the order details were sent to, from the shipping address ('' when there is none)
+const buyerEmail = (order) => {
+  try { return String(JSON.parse(order?.address || '{}').email || '').trim(); } catch { return ''; }
 };
 
 // Product photo for the order summary, or a package icon when there is none / it fails to load
@@ -182,14 +193,30 @@ export default function Success() {
               
               <div className="mt-8 p-4 bg-emerald-50 rounded-xl border border-emerald-100">
                 <p className="text-emerald-800 text-sm leading-relaxed">
-                  <strong>Note:</strong> You will receive a tracking link via email once your {orderGoods(order)} shipped from the farm.
+                  <strong>What happens next:</strong>{' '}
+                  {buyerEmail(order) ? <>We have emailed your order details to <strong>{buyerEmail(order)}</strong>. </> : null}
+                  You will get a tracking link once your farm-fresh {orderGoods(order)} shipped from the farm.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="mt-16 text-center">
-            <Link to="/shop" className="inline-block bg-gray-900 text-white font-bold py-4 px-10 rounded-full hover:bg-black transition-all shadow-lg hover:scale-105">
+          <div className="mt-12 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3">
+            <Link
+              to={trackingLink(order)}
+              className="inline-flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold py-4 px-8 rounded-full hover:bg-emerald-700 transition-colors shadow-lg"
+            >
+              <Truck size={18} /> Track your order
+            </Link>
+            <a
+              href={`https://wa.me/918129074658?text=${encodeURIComponent(`Hi, I have a question about my order #${order?.id ?? ''} on idukkiorigins.com.`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 border-2 border-emerald-600 text-emerald-700 font-bold py-3.5 px-8 rounded-full hover:bg-emerald-50 transition-colors"
+            >
+              <MessageCircle size={18} /> Questions? WhatsApp us
+            </a>
+            <Link to="/shop" className="inline-flex items-center justify-center bg-gray-900 text-white font-bold py-4 px-8 rounded-full hover:bg-black transition-colors shadow-lg">
               Continue Shopping
             </Link>
           </div>
