@@ -57,7 +57,7 @@ function SpiceFacts({ facts }) {
     { icon: Archive, label: 'Storage', value: facts.storage }
   ];
   return (
-    <section className="mt-10 md:mt-12 border-t border-gray-200 pt-8" aria-labelledby="good-to-know-heading">
+    <section className="mt-2 border-t border-gray-200 pt-8" aria-labelledby="good-to-know-heading">
       <h2 id="good-to-know-heading" className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Good to know</h2>
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         {rows.map(({ icon: Icon, label, value }) => (
@@ -804,7 +804,7 @@ export default function ProductDetails() {
             </div>
           )}
 
-          <p className="text-gray-600 mb-6 md:mb-8 leading-relaxed">
+          <p className="text-gray-600 mb-6 leading-relaxed">
             {product.description}
           </p>
 
@@ -839,8 +839,8 @@ export default function ProductDetails() {
       {PRODUCT_FACTS[product.slug]?.names && <SpiceFacts facts={PRODUCT_FACTS[product.slug]} />}
 
       {/* Reviews Section */}
-      <div className="mt-10 md:mt-12 border-t border-gray-200 pt-8">
-        <h2 className="text-2xl font-black text-gray-900 mb-8 tracking-tight">Customer Reviews</h2>
+      <div className="mt-8 border-t border-gray-200 pt-8">
+        <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Customer Reviews</h2>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* Reviews Stats Summary */}
@@ -969,7 +969,7 @@ export default function ProductDetails() {
       {/* You may also like: up to 4 other products, same farmer or category first (utils/relatedProducts.js).
           Phones: a row that scrolls sideways and snaps to each card; tablets 2 across, computers 4. */}
       {alsoLike.length > 0 && (
-        <section className="mt-10 md:mt-12 border-t border-gray-200 pt-8" aria-labelledby="also-like-heading">
+        <section className="mt-8 border-t border-gray-200 pt-8" aria-labelledby="also-like-heading">
           <h2 id="also-like-heading" className="text-2xl font-black text-gray-900 mb-6 tracking-tight">You may also like</h2>
           <div className="-mx-4 px-4 flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-px-4 pb-2 md:mx-0 md:px-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible md:snap-none md:pb-0">
             {alsoLike.map((p) => (
@@ -983,7 +983,7 @@ export default function ProductDetails() {
 
       {/* Product Story Section: markdown from the dashboard (components/ProductStory.jsx, loaded separately) */}
       {product.story?.trim() && (
-        <div className="mt-10 md:mt-12 border-t border-gray-200 pt-8">
+        <div className="mt-8 border-t border-gray-200 pt-8">
           <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Story of {product.name}</h2>
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm">
             <Suspense fallback={<div className="min-h-48" />}>
@@ -995,7 +995,7 @@ export default function ProductDetails() {
 
       {/* Blog articles about this spice */}
       {postsForProduct(product.slug).length > 0 && (
-        <div className="mt-10 md:mt-12 border-t border-gray-200 pt-8">
+        <div className="mt-8 border-t border-gray-200 pt-8">
           <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">From the blog</h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {postsForProduct(product.slug).map((post) => (
