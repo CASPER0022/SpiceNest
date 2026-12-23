@@ -115,6 +115,24 @@ function PaymentNotice({ notice }) {
   );
 }
 
+// Checkout starts when the checkout page opens with something in the cart: that is when Meta's
+// InitiateCheckout (and GA's begin_checkout) are sent, once per visit, not again on reloads or
+// changes. The pay button reuses the same event ID, so the server's Conversions API copy is
+// matched to it instead of counted twice. Forgotten once an order is placed.
+const CHECKOUT_EVENT_KEY = 'checkout_event_id';
+function startCheckoutEvent(cartItems, value) {
+  try {
+    const saved = sessionStorage.getItem(CHECKOUT_EVENT_KEY);
+    if (saved) return saved;
+  } catch { /* storage blocked: send it anyway */ }
+  const eventId = trackBeginCheckout(cartItems, value);
+  try { sessionStorage.setItem(CHECKOUT_EVENT_KEY, eventId); } catch { /* storage blocked */ }
+  return eventId;
+}
+const forgetCheckoutEvent = () => {
+  try { sessionStorage.removeItem(CHECKOUT_EVENT_KEY); } catch { /* storage blocked */ }
+};
+
 const EMPTY_ADDRESS = { fullName: '', mobileNumber: '', pincode: '', houseNo: '', area: '', landmark: '', city: '', state: '', email: '' };
 const addressDraftKey = (user) => `checkout_address_${user?.id ?? 'guest'}`;
 function loadAddressDraft(user) {
@@ -150,6 +168,12 @@ export default function Cart() {
   const [isProcessing, setIsProcessing] = useState(false);
   // What happened in the payment window, shown above the pay button (see PaymentNotice)
   const [paymentNotice, setPaymentNotice] = useState(null);
+
+  // Checkout has started once this page shows a cart (see startCheckoutEvent)
+  const hasItems = cartItems.length > 0;
+  useEffect(() => {
+    if (hasItems) startCheckoutEvent(cartItems, cartTotal);
+  }, [hasItems]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the cart first shows
   const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
@@ -412,7 +436,7 @@ export default function Cart() {
       weight: item.weight,
       quantity: item.quantity
     }));
-    const metaEventId = trackBeginCheckout(cartItems, Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0)));
+    const metaEventId = startCheckoutEvent(cartItems, Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0)));
     setIsProcessing(true);
     try {
       const isLoaded = await loadRazorpayScript();
@@ -477,6 +501,7 @@ export default function Cart() {
               const confirmData = await confirmRes.json().catch(() => ({}));
               if (confirmRes.ok && !confirmData.error) {
                 rememberDeliveryPin(address.pincode); // product pages then show delivery dates for this PIN code
+                forgetCheckoutEvent(); // the next order is a new checkout
                 clearCart();
                 navigate('/success', { state: { order: confirmData.order } });
                 return;
