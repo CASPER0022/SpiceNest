@@ -985,7 +985,7 @@ export default function ProductDetails() {
       {product.story?.trim() && (
         <div className="mt-8 border-t border-gray-200 pt-8">
           <h2 className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Story of {product.name}</h2>
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm">
+          <div className="bg-white rounded-3xl px-4 py-5 sm:p-8 border border-gray-100 shadow-sm">
             <Suspense fallback={<div className="min-h-48" />}>
               <ProductStory story={product.story} />
             </Suspense>

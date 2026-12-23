@@ -7,7 +7,7 @@ import Markdown from 'react-markdown';
 // Headings of any level show as the same dark green subheading. Raw HTML in the text is ignored.
 
 function Heading({ children }) {
-  return <h3 className="mt-8 mb-3 first:mt-0 text-xl font-black tracking-tight text-emerald-900">{children}</h3>;
+  return <h3 className="mt-6 sm:mt-8 mb-2 sm:mb-3 first:mt-0 text-lg sm:text-xl leading-snug font-black tracking-tight text-emerald-900">{children}</h3>;
 }
 
 const components = {
@@ -17,9 +17,9 @@ const components = {
   h4: Heading,
   h5: Heading,
   h6: Heading,
-  p: ({ children }) => <p className="my-4 first:mt-0 last:mb-0">{children}</p>,
-  ul: ({ children }) => <ul className="my-5 list-disc space-y-3 pl-5 marker:text-emerald-600">{children}</ul>,
-  ol: ({ children }) => <ol className="my-5 list-decimal space-y-3 pl-5 marker:font-bold marker:text-emerald-700">{children}</ol>,
+  p: ({ children }) => <p className="my-3 sm:my-4 first:mt-0 last:mb-0">{children}</p>,
+  ul: ({ children }) => <ul className="my-4 sm:my-5 list-disc space-y-2 sm:space-y-3 pl-4 sm:pl-5 marker:text-emerald-600">{children}</ul>,
+  ol: ({ children }) => <ol className="my-4 sm:my-5 list-decimal space-y-2 sm:space-y-3 pl-4 sm:pl-5 marker:font-bold marker:text-emerald-700">{children}</ol>,
   li: ({ children }) => <li className="pl-1">{children}</li>,
   strong: ({ children }) => <strong className="font-bold text-gray-900">{children}</strong>,
   a: ({ href, children }) => (
@@ -31,7 +31,7 @@ const components = {
 
 export default function ProductStory({ story }) {
   return (
-    <div className="text-[15px] sm:text-base leading-7 sm:leading-8 text-gray-700">
+    <div className="text-[15px] sm:text-base leading-relaxed sm:leading-8 text-gray-700">
       <Markdown components={components} skipHtml>
         {story}
       </Markdown>
