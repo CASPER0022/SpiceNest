@@ -31,7 +31,7 @@ const components = {
 
 export default function ProductStory({ story }) {
   return (
-    <div className="max-w-[70ch] text-[15px] sm:text-base leading-7 sm:leading-8 text-gray-700">
+    <div className="text-[15px] sm:text-base leading-7 sm:leading-8 text-gray-700">
       <Markdown components={components} skipHtml>
         {story}
       </Markdown>

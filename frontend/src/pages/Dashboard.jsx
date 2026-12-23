@@ -520,7 +520,6 @@ export default function Dashboard() {
 
   // Product Management States
   const [products, setProducts] = useState([]);
-  const [farmers, setFarmers] = useState([]);
   const [editingProductId, setEditingProductId] = useState(null);
   const [editProductForm, setEditProductForm] = useState({
     price: 0,
@@ -573,7 +572,7 @@ export default function Dashboard() {
           price: parseFloat(addProductForm.price),
           stock: parseFloat(addProductForm.stock),
           category: addProductForm.category,
-          farmerId: addProductForm.farmerId === 'sourced' ? null : addProductForm.farmerId,
+          farmerId: null,
           description: addProductForm.description,
           // Several photos can be given, separated by commas; the first is the main photo
           images: addProductForm.image.split(',').map(path => path.trim()).filter(Boolean),
@@ -922,15 +921,6 @@ export default function Dashboard() {
           setAbandonedCheckouts(await abandonedRes.json());
         }
 
-        // Fetch farmers list for dropdown
-        const farmRes = await fetch(`${API_URL}/api/farmers`);
-        if (farmRes.ok) {
-          const farmData = await farmRes.json();
-          setFarmers(farmData);
-          if (farmData.length > 0) {
-            setAddProductForm(prev => ({ ...prev, farmerId: farmData[0].id }));
-          }
-        }
       } catch (err) {
         console.error(err);
         toast.error(err.message || 'Error fetching analytics');
@@ -1234,8 +1224,7 @@ export default function Dashboard() {
           name: editProductForm.name,
           description: editProductForm.description,
           category: editProductForm.category,
-          story: editProductForm.story,
-          farmerId: editProductForm.farmerId === 'sourced' ? null : Number(editProductForm.farmerId)
+          story: editProductForm.story
         })
       });
 
@@ -4150,21 +4139,6 @@ export default function Dashboard() {
                       <option value="Sweeteners">Sweeteners</option>
                     </select>
                   </div>
-
-                  {/* Farmer who grows it (shown on the product page) */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Farmer</label>
-                    <select
-                      value={editProductForm.farmerId}
-                      onChange={(e) => setEditProductForm(prev => ({ ...prev, farmerId: e.target.value }))}
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
-                    >
-                      <option value="sourced">Sourced (no farmer)</option>
-                      {farmers.map((farm) => (
-                        <option key={farm.id} value={farm.id}>{farm.name}</option>
-                      ))}
-                    </select>
-                  </div>
                 </div>
 
                 {/* Description */}
@@ -4278,31 +4252,6 @@ export default function Dashboard() {
                           <option value="Powders">Powders</option>
                           <option value="Beverages">Beverages</option>
                           <option value="Sweeteners">Sweeteners</option>
-                        </select>
-                      </div>
-
-                      {/* Sourced From (Farmer) */}
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Farmer (Source)</label>
-                        <select
-                          value={addProductForm.farmerId}
-                          onChange={(e) => setAddProductForm(prev => ({ ...prev, farmerId: e.target.value === 'sourced' ? 'sourced' : Number(e.target.value) }))}
-                          className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
-                        >
-                          <option value="sourced">Sourced (no farmer)</option>
-                          {farmers.length > 0 ? (
-                            farmers.map((farm) => (
-                              <option key={farm.id} value={farm.id}>
-                                {farm.name}
-                              </option>
-                            ))
-                          ) : (
-                            <>
-                              <option value={1}>Raju</option>
-                              <option value={2}>John</option>
-                              <option value={3}>Bibin</option>
-                            </>
-                          )}
                         </select>
                       </div>
 
