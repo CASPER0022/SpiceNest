@@ -32,6 +32,28 @@ export function addressError(address) {
   return count === 1 ? Object.values(problems)[0] : `Please fill in the ${count} boxes marked in red.`;
 }
 
+// Short names of the boxes, for the checkout message ("Please add your name and email.")
+const FIELD_NAMES = {
+  fullName: 'your name', mobileNumber: 'mobile number', email: 'email', pincode: 'PIN code',
+  city: 'town or city', state: 'state', houseNo: 'house name or number', area: 'road or area'
+};
+const joinNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+// The checkout message for an address that isn't ready: { title, lines }, or null when it is.
+// Empty boxes are listed together; boxes filled in wrongly are named separately.
+export function addressCheckMessage(address) {
+  const problems = addressProblems(address);
+  const fields = ADDRESS_FIELD_ORDER.filter((name) => problems[name]);
+  if (fields.length === 0) return null;
+  if (fields.length === 1) return { title: 'One more thing', lines: [problems[fields[0]]] };
+  const empty = fields.filter((name) => /^Please (type|choose)/.test(problems[name]));
+  const wrong = fields.filter((name) => !empty.includes(name));
+  const lines = [];
+  if (empty.length) lines.push(`Please add ${joinNames(empty.map((name) => FIELD_NAMES[name]))}.`);
+  if (wrong.length) lines.push(`Please check ${joinNames(wrong.map((name) => FIELD_NAMES[name]))}.`);
+  return { title: 'Almost there! A few details are missing', lines };
+}
+
 // Scrolls to the first box with a problem and puts the cursor in it
 export function focusFirstAddressProblem(problems) {
   const field = ADDRESS_FIELD_ORDER.find((name) => problems[name]);

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash2, Plus, Minus, ArrowRight, MapPin, Check, Edit2, Info } from 'lucide-react';
+import { Trash2, Plus, Minus, ArrowRight, MapPin, Check, Edit2, Info, AlertCircle } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -9,8 +9,8 @@ import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
 import { matchIndianState } from '../utils/indianStates';
 import AddressForm from '../components/AddressForm';
 import DeliveryNote from '../components/DeliveryNote';
-import { rememberDeliveryPin } from '../utils/deliveryPin';
-import { addressProblems, addressError, focusFirstAddressProblem } from '../utils/address';
+import { rememberDeliveryPin, startingDeliveryPin } from '../utils/deliveryPin';
+import { addressProblems, addressCheckMessage, focusFirstAddressProblem } from '../utils/address';
 import { normalizeIndianMobile } from '../utils/phone';
 import { thumbSrc, onThumbError } from '../utils/images';
 import usePageMeta from '../utils/usePageMeta';
@@ -73,6 +73,48 @@ function savedAddressState(user) {
 // The address being typed at checkout is kept in this browser, so going back (to the shop, or out of
 // the payment window) and returning doesn't lose it. Guests: kept until changed, so it is there for
 // the next order too. Logged-in customers: only while editing; their saved address covers the rest.
+// What happened in the payment window, above the pay button:
+//   cancelled: closed without paying; failed: the bank or UPI app declined;
+//   paid: the money was taken but this page couldn't confirm the order (the webhook still records it)
+const WHATSAPP_NUMBER = '918129074658';
+function PaymentNotice({ notice }) {
+  const paid = notice.kind === 'paid';
+  const title = paid
+    ? 'We have received your payment'
+    : notice.kind === 'failed' ? 'The payment did not go through' : 'Payment not completed';
+  const lines = paid
+    ? [
+        `Your payment went through (payment ID ${notice.paymentId}). We are confirming your order and will email you shortly.`,
+        'Please don’t pay again.'
+      ]
+    : notice.kind === 'failed'
+      ? [
+          [notice.reason, 'Please try again, or use another UPI app or card.'].filter(Boolean).join(' '),
+          'If any money left your account, your bank returns it automatically, usually within 5 to 7 working days.'
+        ]
+      : ['No money was taken. Your cart and address are saved, so you can try again when you are ready.'];
+  const whatsappText = paid
+    ? `Hi, I paid for an order on idukkiorigins.com but did not see the confirmation. Payment ID: ${notice.paymentId}`
+    : 'Hi, I am having trouble paying for my order on idukkiorigins.com.';
+  return (
+    <div
+      role="status"
+      className={`mb-4 rounded-xl border p-4 text-sm ${paid ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+    >
+      <p className="font-bold">{title}</p>
+      {lines.map((line) => <p key={line} className="mt-1 leading-relaxed">{line}</p>)}
+      <a
+        href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappText)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-2 inline-block font-bold underline underline-offset-2"
+      >
+        {paid ? 'Questions? WhatsApp us' : 'Trouble paying? WhatsApp us'}
+      </a>
+    </div>
+  );
+}
+
 const EMPTY_ADDRESS = { fullName: '', mobileNumber: '', pincode: '', houseNo: '', area: '', landmark: '', city: '', state: '', email: '' };
 const addressDraftKey = (user) => `checkout_address_${user?.id ?? 'guest'}`;
 function loadAddressDraft(user) {
@@ -106,6 +148,8 @@ export default function Cart() {
   const isDesktop = useIsDesktop();
   
   const [isProcessing, setIsProcessing] = useState(false);
+  // What happened in the payment window, shown above the pay button (see PaymentNotice)
+  const [paymentNotice, setPaymentNotice] = useState(null);
   const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
@@ -256,7 +300,10 @@ export default function Cart() {
     const draft = loadAddressDraft(user);
     // Logging in part-way: what was typed as a guest fills the gaps of an incomplete saved address
     const guestDraft = user && saved.editing ? loadAddressDraft(null) : null;
-    setAddress({ ...EMPTY_ADDRESS, ...guestDraft?.fields, ...saved.fields, ...draft?.fields });
+    const startAddress = { ...EMPTY_ADDRESS, ...guestDraft?.fields, ...saved.fields, ...draft?.fields };
+    // No PIN code yet: start with the one checked on a product page (the form then finds the city and state)
+    if (!startAddress.pincode) startAddress.pincode = startingDeliveryPin();
+    setAddress(startAddress);
     setIsEditingAddress(draft ? Boolean(draft.editing) : saved.editing);
   }
 
@@ -278,7 +325,21 @@ export default function Cart() {
     if (Object.keys(problems).length === 0) return true;
     setShowAddressProblems(true);
     setIsEditingAddress(true);
-    toast.error(addressError(address), { style: { borderRadius: '10px', background: '#333', color: '#fff' } });
+    const message = addressCheckMessage(address);
+    toast(
+      <div className="text-left">
+        <p className="font-bold text-gray-900">{message.title}</p>
+        {message.lines.map((line) => <p key={line} className="mt-0.5 text-sm text-gray-600">{line}</p>)}
+        <p className="mt-1 text-xs text-gray-400">The boxes are marked in red.</p>
+      </div>,
+      {
+        id: 'address-check', // pressing the button again replaces it instead of stacking a second one
+        icon: <AlertCircle className="h-5 w-5 shrink-0 text-red-500" />,
+        position: 'top-center',
+        duration: 5000,
+        style: { marginTop: '72px', maxWidth: '420px', padding: '12px 14px', borderRadius: '14px', background: '#fff', borderLeft: '4px solid #ef4444', boxShadow: '0 10px 30px rgba(0,0,0,0.12)' }
+      }
+    );
     focusFirstAddressProblem(problems);
     return false;
   };
@@ -382,6 +443,8 @@ export default function Cart() {
       if (data.error) throw new Error(data.error);
       
       // Open Razorpay Checkout modal
+      let paid = false;
+      let failure = null;
       const options = {
         key: data.keyId,
         amount: data.amount,
@@ -395,34 +458,42 @@ export default function Cart() {
         // Stock is reserved for 30 minutes; close the payment window before the reservation ends
         timeout: 25 * 60,
         handler: async function (response) {
+          paid = true;
           setIsProcessing(true);
-          try {
-            const confirmRes = await fetch(`${API_URL}/api/payment/confirm-razorpay-order`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              // Only the payment proof: the server already stored the cart, address and buyer
-              body: JSON.stringify({
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
-              })
-            });
-
-            const confirmData = await confirmRes.json();
-            if (!confirmRes.ok || confirmData.error) {
-              throw new Error(confirmData.error || 'Payment verification failed.');
-            }
-
-            rememberDeliveryPin(address.pincode); // product pages then show delivery dates for this PIN code
-            clearCart();
-            navigate('/success', { state: { order: confirmData.order } });
-          } catch (err) {
-            toast.error('Payment Verification Failed: ' + err.message, {
-              duration: 6000,
-              style: { borderRadius: '10px', background: '#333', color: '#fff' }
-            });
-          } finally {
-            setIsProcessing(false);
+          // Only the payment proof: the server already stored the cart, address and buyer.
+          // A dropped connection is tried again; the payment webhook records the order in any case.
+          const proof = JSON.stringify({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature
+          });
+          for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+              const confirmRes = await fetch(`${API_URL}/api/payment/confirm-razorpay-order`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: proof
+              });
+              const confirmData = await confirmRes.json().catch(() => ({}));
+              if (confirmRes.ok && !confirmData.error) {
+                rememberDeliveryPin(address.pincode); // product pages then show delivery dates for this PIN code
+                clearCart();
+                navigate('/success', { state: { order: confirmData.order } });
+                return;
+              }
+              if (confirmRes.status < 500) break; // the server answered: trying again won't change it
+            } catch { /* no connection: try again */ }
+            if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 2000));
+          }
+          // The money has been taken but the order couldn't be confirmed here: reassure, don't alarm
+          setIsProcessing(false);
+          setPaymentNotice({ kind: 'paid', paymentId: response.razorpay_payment_id });
+        },
+        modal: {
+          // Closed without paying (or after a failed try): say what happened and that the cart is kept
+          ondismiss: () => {
+            if (paid) return;
+            setPaymentNotice(failure !== null ? { kind: 'failed', reason: failure } : { kind: 'cancelled' });
           }
         },
         prefill: {
@@ -436,6 +507,10 @@ export default function Cart() {
       };
 
       const rzp = new window.Razorpay(options);
+      // Razorpay shows the failure itself and lets the customer try again in the same window;
+      // the reason is kept for the note shown if they then close it
+      rzp.on('payment.failed', (event) => { failure = event?.error?.description || ''; });
+      setPaymentNotice(null);
       rzp.open();
       
     } catch (error) {
@@ -495,17 +570,16 @@ export default function Cart() {
           )}
           <AddressForm value={address} onChange={setAddress} showProblems={showAddressProblems} />
           
-          <button 
-            onClick={async () => {
-              // Closing the form also moves the page to the summary (see closeAddressForm)
-              if (user) await handleSaveAddress(); // closes the form itself once saved
-              else if (checkAddress()) closeAddressForm();
-            }}
-            disabled={isSavingAddress}
-            className="w-full !mt-6 bg-emerald-600 text-white font-bold py-4 px-4 rounded-xl text-lg hover:bg-emerald-700 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
-          >
-            {isSavingAddress ? 'Saving...' : <><Check size={20} className="mr-2" /> {user ? 'Save & Deliver Here' : 'Use this Address'}</>}
-          </button>
+          {/* Guests go straight to the pay button: their address is checked there, nothing to save */}
+          {user && (
+            <button
+              onClick={handleSaveAddress} // closes the form itself once saved, and moves the page to the summary
+              disabled={isSavingAddress}
+              className="w-full !mt-6 bg-emerald-600 text-white font-bold py-4 px-4 rounded-xl text-lg hover:bg-emerald-700 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
+            >
+              {isSavingAddress ? 'Saving...' : <><Check size={20} className="mr-2" /> Save & Deliver Here</>}
+            </button>
+          )}
         </div>
       ) : (
         <div className="bg-white p-4 rounded-xl border border-emerald-100 text-sm text-gray-700 shadow-sm">
@@ -771,10 +845,12 @@ export default function Cart() {
 
             <DeliveryNote className="mb-4" pincode={address.pincode} city={address.city} />
 
+            {paymentNotice && <PaymentNotice notice={paymentNotice} />}
+
             <button 
               id="pay-button"
               onClick={handleCheckout} 
-              disabled={isProcessing || isSavingAddress || Boolean(shownCouponProblem) || shippingStatus === 'loading'}
+              disabled={isProcessing || isSavingAddress || Boolean(shownCouponProblem) || shippingStatus === 'loading' || paymentNotice?.kind === 'paid'}
               className={`w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-transform duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${isProcessing ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               {isProcessing ? 'Connecting...' : (

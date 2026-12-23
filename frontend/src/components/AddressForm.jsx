@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Loader2, AlertCircle } from 'lucide-react';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../utils/indianStates';
 import { normalizeIndianMobile } from '../utils/phone';
@@ -71,6 +71,14 @@ export default function AddressForm({ value, onChange, showProblems = false, ema
       if (lastPin.current === pin) setLookup({ pin, status: 'failed', places: [] });
     }
   };
+
+  // A PIN code the form starts with but no city or state (carried over from a product page's
+  // delivery check): look it up once, as if it had been typed
+  const startPin = useRef(pincode);
+  useEffect(() => {
+    const pin = startPin.current;
+    if (PINCODE_REGEX.test(pin) && !value.city && !value.state) lookUpPincode(pin);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changePincode = (e) => {
     const pin = e.target.value.replace(/\D/g, '').slice(0, 6);
