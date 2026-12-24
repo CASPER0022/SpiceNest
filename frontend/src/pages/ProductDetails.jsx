@@ -495,7 +495,7 @@ export default function ProductDetails() {
             />
             )}
             {/* The chosen pack size (and its discount) on the photo, so 100g vs 500g is clear */}
-            <div className="absolute top-3 right-3 flex items-center gap-1.5 pointer-events-none" aria-live="polite">
+            <div className="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none" aria-live="polite">
               <span className="px-3 py-1.5 rounded-full bg-white/95 text-gray-900 text-sm font-black shadow-md border border-gray-100">
                 {selectedWeight.netWeight ? `Net wt. ${packName(selectedWeight)}` : `${selectedWeight.label} pack`}
               </span>
