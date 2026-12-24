@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* short: laptops with little height (a 14 inch screen shows about 585 px), used by the home page hero */
+@custom-variant short (@media (width >= 48rem) and (height <= 700px));
+
 /* Satoshi, hosted with the site instead of loaded from Fontshare's servers, so the page no longer
    waits on two extra connections before it can draw. Official Fontshare files, unchanged; the ITF
    Free Font License (assets/fonts/satoshi/FFL.txt) allows self-hosting on our own website.

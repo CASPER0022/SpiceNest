@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, Play, ShoppingCart, Star, Heart, Share2, Truck, ShieldCheck, Leaf, Plus, Minus, Info, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Play, ShoppingCart, Star, Heart, Share2, Plus, Minus, Info, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useViewed } from '../context/ViewedContext';
 import { useAuth } from '../context/AuthContext';
@@ -31,13 +31,6 @@ import { packsFor, packPrice, packName, isComingSoon, comingSoonNote } from '../
 // Height of the phone buy bar, in px (the WhatsApp button moves up by this much while it shows)
 const BUY_BAR_HEIGHT = 64;
 
-// Delivery, quality and FSSAI promises: one compact row of three under the description
-const TRUST_BADGES = [
-  { icon: Truck, title: 'All India delivery', text: 'Shipped with Delhivery' },
-  { icon: ShieldCheck, title: 'Quality guarantee', text: 'Checked before packing' },
-  { icon: Leaf, title: 'FSSAI registered', text: 'Licensed food seller' }
-];
-
 // Local names, origin, harvest season and storage (data/productFacts.js): a full-width section under
 // the product details (side by side on computers, stacked on phones), so the details column stays short
 function SpiceFacts({ facts }) {
@@ -58,7 +51,7 @@ function SpiceFacts({ facts }) {
     { icon: Archive, label: 'Storage', value: facts.storage }
   ];
   return (
-    <section className="mt-2 border-t border-gray-200 pt-8" aria-labelledby="good-to-know-heading">
+    <section className="mt-2 lg:mt-8 border-t border-gray-200 pt-8" aria-labelledby="good-to-know-heading">
       <h2 id="good-to-know-heading" className="text-2xl font-black text-gray-900 mb-6 tracking-tight">Good to know</h2>
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         {rows.map(({ icon: Icon, label, value }) => (
@@ -72,21 +65,6 @@ function SpiceFacts({ facts }) {
         ))}
       </dl>
     </section>
-  );
-}
-
-// The products are sourced, so no "farm fresh" claim
-function TrustBadges() {
-  return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {TRUST_BADGES.map(({ icon: Icon, title, text }) => (
-        <div key={title} className="flex flex-col items-center text-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-3 rounded-2xl bg-emerald-50/60 border border-emerald-100/70">
-          <Icon size={20} className="text-emerald-600" />
-          <span className="text-[11px] sm:text-xs font-bold text-gray-800 leading-tight">{title}</span>
-          <span className="text-[10px] sm:text-[11px] text-gray-500 leading-tight whitespace-nowrap">{text}</span>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -580,11 +558,6 @@ export default function ProductDetails() {
             ))}
           </div>
           )}
-
-          {/* Computers: the delivery, quality and FSSAI badges sit under the photos, balancing the columns */}
-          <div className="hidden lg:block">
-            <TrustBadges />
-          </div>
         </div>
 
         {/* Right Column: Details */}
@@ -824,10 +797,6 @@ export default function ProductDetails() {
               </ul>
             </div>
           )}
-
-          <div className="lg:hidden">
-            <TrustBadges />
-          </div>
         </div>
       </div>
 

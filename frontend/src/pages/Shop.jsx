@@ -199,7 +199,7 @@ export default function Shop() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
               type="text"
-              placeholder="Search spices, powders..."
+              placeholder="Search spices, honey..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-11 pr-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-gray-250 focus:border-emerald-500 focus:outline-none transition-colors text-sm shadow-sm"

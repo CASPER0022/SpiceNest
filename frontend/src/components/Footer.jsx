@@ -54,7 +54,7 @@ export default function Footer() {
               <li><Link to="/" className="hover:text-emerald-500 transition-colors">Home</Link></li>
               <li><Link to="/shop" className="hover:text-emerald-500 transition-colors">All Products</Link></li>
               <li><Link to="/shop?category=Whole%20Spices" className="hover:text-emerald-500 transition-colors">Whole Spices</Link></li>
-              <li><Link to="/shop?category=Powders" className="hover:text-emerald-500 transition-colors">Ground Spices</Link></li>
+              <li><Link to="/shop?category=Spice%20Boxes" className="hover:text-emerald-500 transition-colors">Spice Boxes</Link></li>
               <li><Link to="/certifications" className="hover:text-emerald-500 transition-colors">Certifications</Link></li>
             </ul>
           </div>
@@ -111,11 +111,7 @@ export default function Footer() {
 
         {/* Centered and Enlarged Bottom Bar */}
         <div className="mt-20 pt-8 border-t border-white/5 flex flex-col items-center justify-center space-y-4 text-center text-gray-500">
-          <div className="flex flex-col sm:flex-row items-center justify-center space-y-2 sm:space-y-0 sm:space-x-4 text-[13px]">
-            <span>© {new Date().getFullYear()} Idukki Origins. All rights reserved.</span>
-            <span className="hidden sm:inline text-gray-700">|</span>
-            <span>FSSAI Reg. No. 21326177000702</span>
-          </div>
+          <p className="text-[13px]">© {new Date().getFullYear()} Idukki Origins. All rights reserved.</p>
           <div className="flex items-center justify-center space-x-1.5 pt-2 text-[14px]">
             <span className="text-gray-400">Designed & Developed by</span>
             <a 

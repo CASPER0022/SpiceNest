@@ -7,7 +7,7 @@ const HOME_TITLE = `${SITE} | Farm-Direct Spices from Idukki, Kerala`;
 export const DEFAULT_DESCRIPTION =
   'Farm-direct whole spices from Idukki, Kerala: black pepper, cardamom, cloves, nutmeg and mace, bought straight from our farmers and shipped across India.';
 // Picture shown when a page is shared on WhatsApp, Facebook, Instagram or X
-export const DEFAULT_SHARE_IMAGE = '/images/share/idukki-origins.jpg';
+export const DEFAULT_SHARE_IMAGE = '/images/share/idukki-origins-spices.jpg';
 
 // Text cut to fit a search-result description (~155 characters), at a word boundary
 export function shortDescription(text, max = 155) {

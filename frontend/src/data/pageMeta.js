@@ -33,7 +33,7 @@ export const PAGE_META = {
   },
   '/certifications': {
     title: 'Certifications',
-    description: 'Idukki Origins is FSSAI registered (21326177000702), GST registered (32AGFPJ8946D1ZH) and an MSME Udyam registered business (UDYAM-KL-03-0041531).'
+    description: 'Idukki Origins is FSSAI registered (21326177000702), GST registered and an MSME Udyam registered business.'
   },
   '/shipping-policy': {
     title: 'Shipping Policy',

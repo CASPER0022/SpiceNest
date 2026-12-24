@@ -107,7 +107,7 @@ export default function Home() {
 
       {/* The Hero Container that uses high-performance clip-path to shrink horizontally on scroll */}
       <div
-        className="relative h-[290px] md:min-h-screen bg-gray-900 overflow-hidden font-sans"
+        className="relative h-[290px] md:min-h-screen short:min-h-[max(100vh,30rem)] bg-gray-900 overflow-hidden font-sans"
         style={{
           clipPath: `inset(0% ${insetX}% 0% ${insetX}% round ${borderRadius}px)`
         }}
@@ -141,13 +141,14 @@ export default function Home() {
         {/* Top Vignette: Elegant shadow from top down to make floating navbar pop (softer and shallower on web) */}
         <div className="absolute top-0 inset-x-0 h-20 md:h-44 bg-gradient-to-b from-black/65 to-transparent pointer-events-none z-10" />
 
-        {/* Main Content Area */}
-        <div className="relative z-10 flex flex-col items-center justify-center h-full px-4 text-center pt-12 md:pt-16 pb-0">
+        {/* Main Content Area. On short laptop screens (short:) it sits between the navbar and the slide
+            bars, with a smaller heading, so the bars never run across the buttons */}
+        <div className="relative z-10 flex flex-col items-center justify-center h-full px-4 text-center pt-12 md:pt-16 pb-0 short:pt-[4.75rem] short:pb-[4.5rem]">
 
           {/* Soft, organic dark radial glow behind the text for superior contrast without shifting the text alignment */}
           <div className="absolute top-[35%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl h-80 bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.45)_0%,transparent_75%)] pointer-events-none -z-10 blur-3xl scale-125 hidden md:block" />
 
-          <h1 className="text-2xl md:text-6xl lg:text-7xl font-bold text-white tracking-tight mb-4 max-w-7xl mx-auto leading-tight drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]">
+          <h1 className="text-2xl md:text-6xl lg:text-7xl short:text-[clamp(2.25rem,10.5vh,4.5rem)] short:leading-tight font-bold text-white tracking-tight mb-4 max-w-7xl mx-auto leading-tight drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]">
             Experience True <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-green-300 relative inline-block">
               Natural Flavors
               {/* The signature Ather-style rounded highlight around the text */}
@@ -156,7 +157,7 @@ export default function Home() {
           </h1>
 
           {/* Subtext (Reduced Size - Hidden on Mobile/Tablet for Pristine Layout) */}
-          <p className="hidden md:block text-xs md:text-xl text-gray-200 mb-6 max-w-2xl font-medium tracking-wide drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] leading-relaxed">
+          <p className="hidden md:block text-xs md:text-xl text-gray-200 mb-6 short:mb-5 max-w-2xl font-medium tracking-wide drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] leading-relaxed">
             Sustainably grown and carefully harvested from our lush estates in Idukki. Elevate your cooking with rich, unadulterated ingredients.
           </p>
 
@@ -178,7 +179,7 @@ export default function Home() {
         </div>
 
         {/* Carousel Indicators (Zomato/Tesla/Ather style progress-bar indicators) */}
-        <div className="absolute bottom-4 md:bottom-24 left-1/2 -translate-x-1/2 z-30 hidden md:flex items-center gap-2 md:gap-3">
+        <div className="absolute bottom-4 md:bottom-24 short:bottom-[4.5rem] left-1/2 -translate-x-1/2 z-30 hidden md:flex items-center gap-2 md:gap-3">
           {IMAGES.map((_, index) => (
             <button
               key={index}
@@ -201,7 +202,8 @@ export default function Home() {
 
         {/* Ather-Style Bottom Feature Ticker */}
         <div className="absolute bottom-0 w-full bg-black/40 backdrop-blur-md border-t border-white/10 hidden md:block z-20">
-          <div className="max-w-7xl mx-auto px-4">
+          {/* The extra space on the right keeps the last words clear of the round WhatsApp button */}
+          <div className="max-w-7xl mx-auto px-4 md:max-[1450px]:pr-24">
             <div className="flex justify-between items-center py-4">
               {FEATURES.map((feature, i) => (
                 <div key={i} className="flex items-center text-gray-300 text-xs md:text-sm font-bold tracking-wide">
