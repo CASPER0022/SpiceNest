@@ -17,7 +17,7 @@ export const PRODUCT_FACTS = {
   },
   'spice-box-round': {
     contents: [
-      { name: 'Cardamom', weight: '75 g', slug: 'cardamom' },
+      { name: 'Cardamom (8 mm)', weight: '75 g', slug: 'cardamom-8mm' },
       { name: 'Black pepper', weight: '75 g', slug: 'black-pepper' },
       { name: 'Cloves', weight: '75 g', slug: 'cloves' },
       { name: 'Star anise', weight: '35 g', slug: 'star-anise' }
