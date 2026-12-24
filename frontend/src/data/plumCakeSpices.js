@@ -13,7 +13,7 @@ export const PLUM_CAKE_SPICES = [
     name: 'Cardamom',
     local: 'Elakka',
     malayalam: 'ഏലയ്ക്ക',
-    slug: 'cardamom',
+    slug: 'cardamom-medium-size',
     role: 'The Kerala touch',
     notes: ['Floral', 'Fresh', 'Sweet'],
     image: '/images/blog/plum-cardamom.jpg',
@@ -295,4 +295,4 @@ export const BAKING_PLANS = [
 
 // The Christmas Spice Kit: the products it adds to the cart, and the pack size (the smallest pack,
 // whose price is the product's listed price)
-export const SPICE_KIT = { slugs: ['cardamom', 'cloves', 'nutmeg', 'nutmeg-flower'], weight: '100g' };
+export const SPICE_KIT = { slugs: ['cardamom-medium-size', 'cloves', 'nutmeg', 'nutmeg-flower'], weight: '100g' };

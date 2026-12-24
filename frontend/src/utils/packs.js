@@ -34,7 +34,7 @@ export const isBox = (product) => packsFor(product)[0].unit === 'box';
 // soon" instead of disappearing, with "New stock is coming soon." under it. Keep the slugs in sync with COMING_SOON in backend/utils/pricing.js
 const HARVESTS = {
   'black-pepper': 'the new pepper',
-  cardamom: 'the new cardamom',
+  'cardamom-medium-size': 'the new cardamom',
   cloves: 'the new cloves',
   nutmeg: 'the new nutmeg',
   'nutmeg-flower': 'the new nutmeg flower',

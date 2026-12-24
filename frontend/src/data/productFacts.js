@@ -32,7 +32,7 @@ export const PRODUCT_FACTS = {
     harvest: 'December to March. Each spike is picked when a few berries turn red, and the berries are sun-dried for about a week until black and wrinkled.',
     storage: 'Keep the peppercorns whole in an airtight jar, away from heat and light, and grind only what you need. Whole pepper keeps its bite for a year or more.'
   },
-  cardamom: {
+  'cardamom-medium-size': {
     names: [
       { language: 'Malayalam', name: 'Elakka', script: 'ഏലയ്ക്ക' },
       { language: 'Hindi', name: 'Elaichi', script: 'इलायची' }
@@ -84,7 +84,7 @@ export const PRODUCT_FACTS = {
   }
 };
 // The same spice in a bigger pod size. sizeLabel: shown on its shop card on phones, where the badge in the photo is cropped off
-PRODUCT_FACTS['cardamom-8mm'] = { ...PRODUCT_FACTS.cardamom, sizeLabel: '8 mm BOLD' };
+PRODUCT_FACTS['cardamom-8mm'] = { ...PRODUCT_FACTS['cardamom-medium-size'], sizeLabel: '8 mm BOLD' };
 PRODUCT_FACTS.spicebox = PRODUCT_FACTS['spice-box-square']; // its slug until December 2026
 
 // "Kali Mirch": the Hindi name, shown in brackets after the product name on shop cards and the

@@ -25,7 +25,7 @@ function Rich({ text }) {
 
 const SPICES = [
   { name: 'Black Pepper', slug: 'black-pepper', image: '/images/pepper/pepper-pouch.jpg', note: 'The spice that started it all. Native to the Western Ghats.' },
-  { name: 'Cardamom', slug: 'cardamom', image: '/images/cardamom/cardamom-pouch.jpg', note: 'The “queen of spices”, from the Cardamom Hills of Idukki.' },
+  { name: 'Cardamom', slug: 'cardamom-medium-size', image: '/images/cardamom/cardamom-pouch.jpg', note: 'The “queen of spices”, from the Cardamom Hills of Idukki.' },
   { name: 'Cloves', slug: 'cloves', image: '/images/cloves/cloves-pouch.jpg', note: 'Once only from the Maluku Islands, now grown in Kerala too.' },
   { name: 'Nutmeg', slug: 'nutmeg', image: '/images/nutmeg/nutmeg-pouch.jpg', note: 'From the Banda Islands to Idukki farms.' },
   { name: 'Mace', slug: 'nutmeg-flower', image: '/images/nutmegflower/nutmegflower-pouch.jpg', note: 'The red lace around the nutmeg seed, sold as nutmeg flower.' }

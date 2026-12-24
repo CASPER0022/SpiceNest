@@ -288,7 +288,7 @@ export const POST_BLOCKS = {
         }
       ]
     },
-    { type: 'spices', only: ['cardamom', 'black-pepper'], title: 'From our farms in Idukki' },
+    { type: 'spices', only: ['cardamom-medium-size', 'black-pepper'], title: 'From our farms in Idukki' },
     { type: 'cta', title: 'Fresh green cardamom, straight from Idukki', image: '/images/cardamom/cardamom1.jpg' }
   ],
   'the-spice-route-from-idukki': [

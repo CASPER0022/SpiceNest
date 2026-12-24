@@ -312,7 +312,7 @@ function blogBlock(block) {
 <ol>${(block.questions || []).map((item) => `<li>${escapeHtml(item.q)} Answer: ${escapeHtml(item.options[item.answer])}. ${escapeHtml(item.why)}</li>`).join('')}</ol>`;
     case 'spices': {
       // Without `only`, the cards show all five spices of the Spice Route (as in BlogPost.jsx)
-      const list = (block.only || ['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower']).map(productBySlug).filter(Boolean);
+      const list = (block.only || ['black-pepper', 'cardamom-medium-size', 'cloves', 'nutmeg', 'nutmeg-flower']).map(productBySlug).filter(Boolean);
       return list.length
         ? `<h3>${escapeHtml(block.title || 'Spices from Idukki')}</h3>
 <ul>${list.map((p) => `<li>${link(`/product/${p.slug}`, p.name)}${block.notes?.[p.slug] ? `: ${escapeHtml(block.notes[p.slug])}` : ''}</li>`).join('')}</ul>`

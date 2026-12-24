@@ -6,6 +6,11 @@
       "permanent": true
     },
     {
+      "source": "/product/cardamom",
+      "destination": "/product/cardamom-medium-size",
+      "permanent": true
+    },
+    {
       "source": "/farmers",
       "destination": "/shop",
       "permanent": true
