@@ -6,11 +6,12 @@ import toast from 'react-hot-toast';
 import ProductToastIcon from './ProductToastIcon';
 import { thumbSrc, onThumbError } from '../utils/images';
 import { rupees } from '../utils/money';
-import { localNames } from '../data/productFacts';
+import { PRODUCT_FACTS, localNames } from '../data/productFacts';
 import { packsFor, packPrice, isComingSoon } from '../utils/packs';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
+  const sizeLabel = PRODUCT_FACTS[product.slug]?.sizeLabel;
   const [showWeightOverlay, setShowWeightOverlay] = useState(false);
   const WEIGHT_OPTIONS = packsFor(product); // this product's pack sizes (utils/packs.js)
   const [selectedWeightLabel, setSelectedWeightLabel] = useState(WEIGHT_OPTIONS[0].label);
@@ -118,11 +119,18 @@ export default function ProductCard({ product }) {
           decoding="async"
           className={`w-full h-full object-cover md:object-contain group-hover:scale-105 transition-transform duration-300 ${isOutOfStock && !comingSoon ? 'filter grayscale brightness-75' : ''}`} 
         />
-        {!isOutOfStock && bestDiscount > 0 && (
-          <span className="absolute top-2 left-2 px-2 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-black shadow-md">
-            Up to {bestDiscount}% OFF
-          </span>
-        )}
+        <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5">
+          {!isOutOfStock && bestDiscount > 0 && (
+            <span className="px-2 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-black shadow-md">
+              Up to {bestDiscount}% OFF
+            </span>
+          )}
+          {sizeLabel && (
+            <span className="md:hidden px-2 py-1 rounded-full bg-[#183a2b] text-[#f7f0de] text-[11px] font-black shadow-md">
+              {sizeLabel}
+            </span>
+          )}
+        </div>
         {comingSoon ? (
           <div className="absolute inset-0 bg-black/15 flex items-end justify-center pb-4 z-10">
             <span className="bg-amber-400 text-amber-950 text-[11px] font-black tracking-widest px-4 py-2 rounded-xl shadow-lg uppercase">

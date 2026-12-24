@@ -83,7 +83,8 @@ export const PRODUCT_FACTS = {
     }
   }
 };
-PRODUCT_FACTS['cardamom-8mm'] = PRODUCT_FACTS.cardamom; // the same spice in a bigger pod size
+// The same spice in a bigger pod size. sizeLabel: shown on its shop card on phones, where the badge in the photo is cropped off
+PRODUCT_FACTS['cardamom-8mm'] = { ...PRODUCT_FACTS.cardamom, sizeLabel: '8 mm BOLD' };
 PRODUCT_FACTS.spicebox = PRODUCT_FACTS['spice-box-square']; // its slug until December 2026
 
 // "Kali Mirch": the Hindi name, shown in brackets after the product name on shop cards and the
