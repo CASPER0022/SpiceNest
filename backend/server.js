@@ -263,7 +263,7 @@ app.get('/api/products', async (req, res) => {
 });
 
 // Products whose link name was changed: old name -> new name
-const OLD_SLUGS = { spicebox: 'spice-box-square' };
+const OLD_SLUGS = { spicebox: 'spice-box-square', cardamom: 'cardamom-medium-size' };
 
 // Product ID for a route param that is either a numeric ID (old /product/1 links) or a slug
 async function resolveProductId(raw) {

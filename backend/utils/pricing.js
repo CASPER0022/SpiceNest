@@ -58,7 +58,7 @@ export const MIN_PACK_KG = Math.min(...Object.values(PACK_KG));
 export const isInStock = (product) => product.stock >= Math.min(...Object.values(packsFor(product)).map((option) => option.kg));
 
 // Keep in sync with COMING_SOON in frontend/src/utils/packs.js
-export const COMING_SOON = new Set(['black-pepper', 'cardamom', 'cloves', 'nutmeg', 'nutmeg-flower', 'cocoa-beans', 'small-bee-honey', ...BOX_SLUGS]);
+export const COMING_SOON = new Set(['black-pepper', 'cardamom-medium-size', 'cloves', 'nutmeg', 'nutmeg-flower', 'cocoa-beans', 'small-bee-honey', ...BOX_SLUGS]);
 // Every product in this category is one too, including spices added later
 const COMING_SOON_CATEGORY = 'Whole Spices';
 export const isShown = (product) => isInStock(product) || COMING_SOON.has(product?.slug) || product?.category === COMING_SOON_CATEGORY;
