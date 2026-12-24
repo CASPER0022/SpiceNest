@@ -9,7 +9,7 @@ export const PRODUCT_FACTS = {
   // A box of several spices: what is inside, shown on its page
   'spice-box-square': {
     contents: [
-      { name: 'Cardamom (8 mm)', weight: '50 g', slug: 'cardamom' },
+      { name: 'Cardamom (8 mm)', weight: '50 g', slug: 'cardamom-8mm' },
       { name: 'Black pepper', weight: '50 g', slug: 'black-pepper' },
       { name: 'Cloves', weight: '50 g', slug: 'cloves' },
       { name: 'Star anise', weight: '30 g', slug: 'star-anise' }
