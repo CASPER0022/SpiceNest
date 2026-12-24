@@ -39,6 +39,13 @@ const PRODUCT_VIDEOS = {
   // none at the moment
 };
 
+// Photos sent to Google in place of a product's own (by slug): Google rejects photos with a badge or text
+// added on top. Meta still gets the product's own photos.
+const GOOGLE_PHOTOS = {
+  // the same pouch without the "8 mm" badge
+  'cardamom-8mm': ['/images/cardamom/cardamom-pouch.jpg']
+};
+
 const formatPrice = (amount) => `${amount.toFixed(2)} ${CURRENCY}`;
 
 // Image paths are stored relative to the website (e.g. "/images/coriander powder/x.jpg")
@@ -89,6 +96,7 @@ async function loadFeedItems() {
   const videoUrl = (product) => (PRODUCT_VIDEOS[product.slug] ? absoluteUrl(PRODUCT_VIDEOS[product.slug]) : null);
   const imageUrls = await versionImages([
     ...products.flatMap((p) => (p.images || []).filter(Boolean).map(absoluteUrl)),
+    ...products.flatMap((p) => (GOOGLE_PHOTOS[p.slug] || []).map(absoluteUrl)),
     ...products.map(videoUrl).filter(Boolean)
   ]);
 
@@ -96,6 +104,7 @@ async function loadFeedItems() {
   for (const product of products) {
     const images = (product.images || []).filter(Boolean).map(absoluteUrl).map((url) => imageUrls.get(url));
     if (images.length === 0) continue; // image_link is required
+    const googleImages = GOOGLE_PHOTOS[product.slug]?.map(absoluteUrl).map((url) => imageUrls.get(url)) || images;
 
     for (const [weight, option] of Object.entries(packsFor(product))) {
       // A parcel holding just this pack: the pack plus its packing (100 g, honey 150 g)
@@ -111,6 +120,7 @@ async function loadFeedItems() {
         link: `${SITE_URL}/product/${product.slug}?weight=${encodeURIComponent(weight)}`,
         image: images[0],
         additionalImages: images.slice(1, 11),
+        googleImages,
         video: videoUrl(product) ? imageUrls.get(videoUrl(product)) : null,
         inStock: product.stock >= option.kg,
         price,
@@ -146,8 +156,9 @@ function buildXml(items, { forMeta = false } = {}) {
     out += tag('g:title', item.title);
     out += tag('g:description', item.description);
     out += tag('g:link', item.link);
-    out += tag('g:image_link', item.image);
-    for (const image of item.additionalImages) out += tag('g:additional_image_link', image);
+    const [mainImage, ...moreImages] = forMeta ? [item.image, ...item.additionalImages] : item.googleImages.slice(0, 11);
+    out += tag('g:image_link', mainImage);
+    for (const image of moreImages) out += tag('g:additional_image_link', image);
     if (item.video) {
       out += forMeta ? `      <video>\n        <url>${xml(item.video)}</url>\n      </video>\n` : tag('g:video_link', item.video);
     }
