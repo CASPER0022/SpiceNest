@@ -42,8 +42,8 @@ const PRODUCT_VIDEOS = {
 // Photos sent to Google in place of a product's own (by slug): Google rejects photos with a badge or text
 // added on top. Meta still gets the product's own photos.
 const GOOGLE_PHOTOS = {
-  // the same pouch without the "8 mm" badge
-  'cardamom-8mm': ['/images/cardamom/cardamom-pouch.jpg']
+  // the same photos without the "8 mm" badge
+  'cardamom-8mm': ['pouch', 'pods', 'tray', 'plant'].map((photo) => `/images/cardamom8mm/google/cardamom-8mm-${photo}.jpg`)
 };
 
 const formatPrice = (amount) => `${amount.toFixed(2)} ${CURRENCY}`;
