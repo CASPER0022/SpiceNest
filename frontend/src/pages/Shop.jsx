@@ -6,7 +6,7 @@ import { pageMeta } from '../data/pageMeta';
 import { rupees } from '../utils/money';
 import { localNames } from '../data/productFacts';
 import { useSearchParams } from 'react-router-dom';
-import { categoriesFor } from '../data/collections';
+import { categoriesFor, shopCategory } from '../data/collections';
 
 export default function Shop() {
   usePageMeta(...pageMeta('/shop'));
@@ -16,7 +16,7 @@ export default function Shop() {
 
   // Filter & Search States
   const [searchQuery, setSearchQuery] = useState('');
-  // ?category= from a link (e.g. the home page's "Others" card: /shop?category=Others)
+  // ?category= from a link (e.g. the home page's Spice Boxes card: /shop?category=Spice%20Boxes)
   const [searchParams] = useSearchParams();
   const categoryParam = searchParams.get('category') || 'All';
   const [selectedCategory, setSelectedCategory] = useState(categoryParam);
@@ -52,7 +52,7 @@ export default function Shop() {
 
   // Categories for the filter, from the products
   const categories = useMemo(() => {
-    const list = products.map(p => p.category);
+    const list = products.map(shopCategory);
     return ['All', ...new Set(list)];
   }, [products]);
 
@@ -95,7 +95,7 @@ export default function Shop() {
     // Category
     if (selectedCategory !== 'All') {
       const wanted = categoriesFor(selectedCategory);
-      result = result.filter(p => wanted.includes(p.category));
+      result = result.filter(p => wanted.includes(shopCategory(p)));
     }
 
     // Price Limit
@@ -287,7 +287,7 @@ export default function Shop() {
 
           {/* Products Grid */}
           {filteredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 wide:grid-cols-4 gap-3 md:gap-6">
               {filteredProducts.map((spice) => (
                 <ProductCard key={spice.id} product={spice} />
               ))}

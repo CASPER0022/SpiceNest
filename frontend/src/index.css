@@ -36,6 +36,15 @@
 
 @theme {
   --font-sans: 'Satoshi', sans-serif;
+  --breakpoint-wide: 100rem; /* wide: large monitors, where the site gets wider (below) */
+}
+
+/* Large monitors: the site's common width (max-w-7xl: menu, home page, shop, product pages, footer) grows with the
+   screen, up to 1680px, instead of stopping at 1280px with wide empty sides */
+@media (width >= theme(--breakpoint-wide)) {
+  :root {
+    --container-7xl: min(88vw, 105rem);
+  }
 }
 
 @layer base {

@@ -1,13 +1,12 @@
 import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import MeetOurSpices from '../components/MeetOurSpices';
+import ShopCollection from '../components/ShopCollection';
 import usePageMeta from '../utils/usePageMeta';
 import { webSrc, thumbSrc, phoneSrc, hasPhoneVersion, onThumbError } from '../utils/images';
 import { formatPostDate, sortedPosts } from '../data/blogPosts';
-import { CATEGORY_GROUPS } from '../data/collections';
-import { packsFor, packPrice, packName } from '../utils/packs';
 
 // Newest blog article, plus up to two more, for the "From the Blog" section
 const [latestPost, ...otherPosts] = sortedPosts().slice(0, 3);
@@ -45,98 +44,6 @@ export default function Home() {
   const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mobileExpanded, setMobileExpanded] = useState(false);
-
-  const collections = [
-    {
-      title: "Premium Whole Spices",
-      subtitle: "Handpicked & Sun-dried",
-      categories: ['Whole Spices'],
-      img: "/images/homepage/premium_whole_spices.jpg",
-      shopUrl: "/shop",
-      exploreUrl: "/shop",
-      shopText: "Shop Spices",
-    },
-    {
-      title: "Spice Powders",
-      subtitle: "Freshly Ground",
-      categories: ['Powders'],
-      img: "/images/chilli powder/chilli powder.jpg",
-      shopUrl: "/shop",
-      exploreUrl: "/shop",
-      shopText: "Shop Powders",
-    },
-    {
-      title: "Others",
-      subtitle: "Honey, Coffee & More",
-      categories: CATEGORY_GROUPS.Others,
-      img: "/images/homepage/others.jpg",
-      // the shop showing only these products (Shop.jsx reads ?category=)
-      shopUrl: "/shop?category=Others",
-      exploreUrl: "/shop?category=Others",
-      shopText: "Shop Others",
-    }
-  ];
-
-  // "Starting at" on each collection card: the cheapest smallest pack among the products on sale in
-  // its categories ("₹90 / 100g", "₹900 / 350 g"), from the live product list (so it follows
-  // price changes). Empty until the list has loaded, and when a collection has nothing on sale, so
-  // no made-up price is ever shown.
-  const startingPrice = (item) => {
-    const offers = allProducts
-      .filter((product) => item.categories.includes(product.category) && Number(product.price) > 0)
-      .map((product) => {
-        const pack = packsFor(product)[0];
-        return { price: Math.round(packPrice(product, pack)), size: pack.netWeight ? packName(pack) : pack.label };
-      });
-    if (offers.length === 0) return '';
-    const cheapest = offers.reduce((best, offer) => (offer.price < best.price ? offer : best));
-    return `₹${cheapest.price.toLocaleString('en-IN')} / ${cheapest.size}`;
-  };
-
-  // Infinite seamless carousel state for mobile/tablet collections
-  const [carouselItems, setCarouselItems] = useState([0, 1, 2]);
-  const [isTransitioning, setIsTransitioning] = useState(true);
-  const [translateX, setTranslateX] = useState(0);
-
-  const handleNextCollection = () => {
-    if (translateX !== 0) return; // Prevent overlapping transitions
-    setIsTransitioning(true);
-    setTranslateX(-33.333); // Translate left by width of 1 card (33.333% of the 150% width track)
-    setTimeout(() => {
-      setIsTransitioning(false);
-      setCarouselItems((prev) => {
-        const next = [...prev];
-        const first = next.shift();
-        next.push(first);
-        return next;
-      });
-      setTranslateX(0);
-    }, 500);
-  };
-
-  const handlePrevCollection = () => {
-    if (translateX !== 0) return; // Prevent overlapping transitions
-    setIsTransitioning(false);
-    setCarouselItems((prev) => {
-      const next = [...prev];
-      const last = next.pop();
-      next.unshift(last);
-      return next;
-    });
-    setTranslateX(-33.333);
-    setTimeout(() => {
-      setIsTransitioning(true);
-      setTranslateX(0);
-    }, 50);
-  };
-
-  // Auto-slide loop for infinite left-to-right swapping
-  useEffect(() => {
-    const interval = setInterval(() => {
-      handleNextCollection();
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [translateX]);
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -307,141 +214,7 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Shopping Cards Section (Ather Style - Compact) */}
-      <div className="bg-gray-50 pt-5 pb-2 md:pt-16 md:pb-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-2xl md:text-3xl font-extrabold text-center text-gray-900 mb-4 md:mb-10 tracking-tight">
-            The Idukki Origins Collection
-          </h2>
-
-          {/* Mobile/Tablet view: Shows 2 cards at a time, auto-swapping from left to right with navigation arrows */}
-          <div className="relative md:hidden w-full px-0">
-            <button
-              onClick={handlePrevCollection}
-              className="absolute -left-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-white shadow-md border border-gray-100 hover:bg-gray-50 text-gray-700 active:scale-95 transition-all z-20"
-              aria-label="Previous Collection"
-            >
-              <ChevronLeft size={16} />
-            </button>
-
-            <div className="w-full overflow-hidden py-1 relative">
-              <div
-                className={`flex gap-2.5 w-[150%] ${isTransitioning ? 'transition-transform duration-500 ease-in-out' : ''}`}
-                style={{
-                  transform: `translateX(${translateX}%)`
-                }}
-              >
-                {carouselItems.map((index) => {
-                  const item = collections[index];
-                  return (
-                    <div
-                      key={item.title}
-                      className="w-[calc(33.333%-6.67px)] flex-shrink-0 relative group rounded-2xl overflow-hidden h-[220px] sm:h-[280px] shadow-md border border-gray-100/50 flex flex-col justify-between p-3.5 text-center transition-all transform hover:scale-[1.02]"
-                    >
-                      <img
-                        src={thumbSrc(item.img)}
-                        onError={onThumbError(item.img)}
-                        alt={item.title}
-                        loading="lazy"
-                        decoding="async"
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/15 to-black/85" />
-
-                      <div className="relative z-10 mt-1">
-                        <h3 className="text-sm sm:text-base font-black text-white leading-tight tracking-tight line-clamp-1">
-                          {item.title}
-                        </h3>
-                        <span className="inline-block bg-white/20 backdrop-blur-md text-white text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full border border-white/20 shadow-sm mt-1.5">
-                          {item.subtitle.split(" & ")[0]}
-                        </span>
-                      </div>
-
-                      <div className="relative z-10 mb-1">
-                        {startingPrice(item) && (
-                          <>
-                            <p className="text-[10px] sm:text-xs text-gray-300 font-bold mb-0.5">Starting at</p>
-                            <p className="text-white text-sm sm:text-base font-black mb-2.5">{startingPrice(item)}</p>
-                          </>
-                        )}
-                        <Link
-                          to={item.shopUrl}
-                          className="bg-white hover:bg-gray-100 text-gray-900 font-extrabold py-1.5 px-4 sm:py-2 sm:px-6 rounded-full transition-all text-[10px] sm:text-xs shadow-md inline-block"
-                        >
-                          Shop Now
-                        </Link>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              onClick={handleNextCollection}
-              className="absolute -right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-white shadow-md border border-gray-100 hover:bg-gray-50 text-gray-700 active:scale-95 transition-all z-20"
-              aria-label="Next Collection"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-
-          {/* Desktop/Large View: Shows all 3 cards in full glory */}
-          <div className="hidden md:grid md:grid-cols-3 gap-6">
-            {collections.map((item) => (
-              <div
-                key={item.title}
-                className="relative group rounded-3xl overflow-hidden h-[380px] md:h-[450px] shadow-lg border border-gray-100"
-              >
-                <img
-                  src={webSrc(item.img)}
-                  onError={onThumbError(item.img)}
-                  alt={item.title}
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/10 to-black/80" />
-
-                <div className="absolute inset-0 flex flex-col justify-between p-6 text-center">
-                  <div className="mt-2">
-                    <h3 className="text-2xl md:text-3xl font-extrabold text-white mb-2 tracking-tight">
-                      {item.title}
-                    </h3>
-                    <span className="inline-block bg-white/20 backdrop-blur-md text-white text-[11px] md:text-xs font-bold px-4 py-1 rounded-full border border-white/20 shadow-sm">
-                      {item.subtitle}
-                    </span>
-                  </div>
-
-                  <div className="mb-2">
-                    {startingPrice(item) && (
-                      <>
-                        <p className="text-gray-300 text-xs font-bold mb-0.5">Prices starting at</p>
-                        <p className="text-white text-lg md:text-xl font-bold mb-4">{startingPrice(item)}</p>
-                      </>
-                    )}
-
-                    <div className="flex flex-col sm:flex-row justify-center gap-2">
-                      <Link
-                        to={item.shopUrl}
-                        className="bg-gray-100 hover:bg-white text-gray-900 font-bold py-2.5 px-6 rounded-full transition-all text-xs w-full sm:w-auto shadow-md transform hover:scale-105"
-                      >
-                        {item.shopText}
-                      </Link>
-                      <Link
-                        to={item.exploreUrl}
-                        className="bg-gray-950/80 hover:bg-black text-white font-bold py-2.5 px-6 rounded-full transition-all text-xs w-full sm:w-auto border border-gray-800 shadow-md transform hover:scale-105"
-                      >
-                        Explore Range
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <ShopCollection products={allProducts} />
 
       {/* Handpicked for You Section */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-12 md:pt-8 md:pb-16">

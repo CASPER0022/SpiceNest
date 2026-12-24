@@ -7,6 +7,7 @@ import ProductToastIcon from './ProductToastIcon';
 import { thumbSrc, onThumbError } from '../utils/images';
 import { rupees } from '../utils/money';
 import { PRODUCT_FACTS, localNames } from '../data/productFacts';
+import { shopCategory } from '../data/collections';
 import { packsFor, packPrice, isComingSoon } from '../utils/packs';
 
 export default function ProductCard({ product }) {
@@ -110,7 +111,7 @@ export default function ProductCard({ product }) {
       )}
 
       {/* Product Image Area */}
-      <div className="relative h-64 overflow-hidden bg-stone-50 shrink-0">
+      <div className="relative h-64 wide:h-auto wide:aspect-square overflow-hidden bg-stone-50 shrink-0">
         <img 
           src={thumbSrc(product.images && product.images[0]) || '/images/placeholder.jpg'} 
           onError={onThumbError(product.images && product.images[0])}
@@ -148,7 +149,7 @@ export default function ProductCard({ product }) {
 
       {/* Product Details Area */}
       <div className="p-5 flex flex-col flex-grow">
-        <div className="text-xs text-emerald-600 font-semibold uppercase tracking-wider mb-1">{product.category}</div>
+        <div className="text-xs text-emerald-600 font-semibold uppercase tracking-wider mb-1">{shopCategory(product)}</div>
         <h3 className="text-lg font-bold text-gray-900 mb-2">
           {product.name}
           {localNames(product) && <span className="font-medium text-gray-500"> ({localNames(product)})</span>}

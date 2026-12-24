@@ -15,6 +15,7 @@ import SiteImg from '../components/SiteImg';
 import { productJsonLd, breadcrumbJsonLd, useJsonLd } from '../utils/structuredData';
 import { postsForProduct } from '../data/blogPosts';
 import { PRODUCT_FACTS, localNames } from '../data/productFacts';
+import { shopCategory } from '../data/collections';
 import ProductCard from '../components/ProductCard';
 import { relatedProducts } from '../utils/relatedProducts';
 
@@ -591,7 +592,7 @@ export default function ProductDetails() {
           {/* Tags */}
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <span className="px-3 py-1 bg-gray-100 text-gray-600 text-[10px] font-bold rounded-full uppercase tracking-wider">
-              {product.category}
+              {shopCategory(product)}
             </span>
             {boxContents && (
               <span className="px-3 py-1 text-emerald-600 text-[10px] font-bold rounded-full uppercase tracking-wider bg-emerald-50/50">
