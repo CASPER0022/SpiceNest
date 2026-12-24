@@ -4,7 +4,7 @@
 // frontend/src/data/productFacts.js.
 const BOXES = {
   'spice-box-square': { weight: '180g', kg: 0.18, grams: { 'cardamom-8mm': 50, 'black-pepper': 50, cloves: 50, 'star-anise': 30 } },
-  'spice-box-round': { weight: '260g', kg: 0.26, grams: { cardamom: 75, 'black-pepper': 75, cloves: 75, 'star-anise': 35 } }
+  'spice-box-round': { weight: '260g', kg: 0.26, grams: { 'cardamom-8mm': 75, 'black-pepper': 75, cloves: 75, 'star-anise': 35 } }
 };
 BOXES.spicebox = BOXES['spice-box-square']; // its slug until December 2026
 export const BOX_SLUGS = Object.keys(BOXES);
