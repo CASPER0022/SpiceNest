@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
+import MeetOurSpices from '../components/MeetOurSpices';
 import usePageMeta from '../utils/usePageMeta';
 import { webSrc, thumbSrc, phoneSrc, hasPhoneVersion, onThumbError } from '../utils/images';
 import { formatPostDate, sortedPosts } from '../data/blogPosts';
@@ -497,6 +498,9 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {/* Posters of four products, swipeable on phones */}
+      <MeetOurSpices products={allProducts} />
 
       {/* From the Blog Section */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 md:pb-20">

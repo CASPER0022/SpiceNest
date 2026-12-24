@@ -11,6 +11,11 @@
       "permanent": true
     },
     {
+      "source": "/product/nutmeg-flower",
+      "destination": "/product/mace-javitri",
+      "permanent": true
+    },
+    {
       "source": "/farmers",
       "destination": "/shop",
       "permanent": true

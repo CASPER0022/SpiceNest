@@ -67,7 +67,7 @@ export const PLUM_CAKE_SPICES = [
     name: 'Mace',
     local: 'Jathipathri',
     malayalam: 'ജാതിപത്രി',
-    slug: 'nutmeg-flower',
+    slug: 'mace-javitri',
     role: 'The secret',
     notes: ['Delicate', 'Citrusy', 'Warm'],
     image: '/images/blog/plum-mace.jpg',
@@ -78,7 +78,7 @@ export const PLUM_CAKE_SPICES = [
     tspPerCake: 0.25,
     gramsPerTsp: 1.7,
     text: 'Mace is the lacy red cover around the nutmeg seed, dried until it turns orange-gold. It tastes like a finer, more fragrant nutmeg with a hint of citrus, and it pulls the other spices together. Many home bakers leave it out; we think it is what turns a good cake into a great one.',
-    tip: 'We sell mace as nutmeg flower. Good mace is orange-gold and smells strongly when you snap a piece. Break it into small bits before grinding.'
+    tip: 'Mace is also called javitri or nutmeg flower. Good mace is orange-gold and smells strongly when you snap a piece. Break it into small bits before grinding.'
   },
   {
     id: 'cinnamon',
@@ -295,4 +295,4 @@ export const BAKING_PLANS = [
 
 // The Christmas Spice Kit: the products it adds to the cart, and the pack size (the smallest pack,
 // whose price is the product's listed price)
-export const SPICE_KIT = { slugs: ['cardamom-medium-size', 'cloves', 'nutmeg', 'nutmeg-flower'], weight: '100g' };
+export const SPICE_KIT = { slugs: ['cardamom-medium-size', 'cloves', 'nutmeg', 'mace-javitri'], weight: '100g' };

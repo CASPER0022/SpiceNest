@@ -16,7 +16,7 @@ export const BLOG_POSTS = [
     readMinutes: 9,
     author: 'Idukki Origins',
     tags: ['Christmas', 'Recipes', 'Baking', 'Cardamom', 'Cloves', 'Nutmeg'],
-    products: ['cardamom-medium-size', 'cloves', 'nutmeg', 'nutmeg-flower'],
+    products: ['cardamom-medium-size', 'cloves', 'nutmeg', 'mace-javitri'],
     cover: '/images/blog/plum-cake.jpg',
     // Show the cover photo clearly (no dark layer over it), centred on the cake
     clearCover: true,
@@ -48,7 +48,7 @@ export const BLOG_POSTS = [
     readMinutes: 8,
     author: 'Idukki Origins',
     tags: ['History', 'Spice Route', 'Black Pepper', 'Cardamom'],
-    products: ['black-pepper', 'cardamom-medium-size', 'cloves', 'nutmeg', 'nutmeg-flower'],
+    products: ['black-pepper', 'cardamom-medium-size', 'cloves', 'nutmeg', 'mace-javitri'],
     cover: '/images/blog/spice-route-cover.jpg',
     coverAlt: 'Whole black peppercorns and green cardamom pods from Idukki'
   }

@@ -76,7 +76,7 @@ const img = (src, alt) => (src ? `<img src="${escapeHtml(encodeURI(smallImage(sr
 
 const link = (path, text) => `<a href="${escapeHtml(path)}">${escapeHtml(text)}</a>`;
 // "Black Pepper (Kali Mirch)", as on the shop cards and product page
-const nameWithLocal = (product) => (localNames(product.slug) ? `${product.name} (${localNames(product.slug)})` : product.name);
+const nameWithLocal = (product) => (localNames(product) ? `${product.name} (${localNames(product)})` : product.name);
 
 const rupees = (amount) => `₹${Math.round(amount).toLocaleString('en-IN')}`;
 
@@ -312,7 +312,7 @@ function blogBlock(block) {
 <ol>${(block.questions || []).map((item) => `<li>${escapeHtml(item.q)} Answer: ${escapeHtml(item.options[item.answer])}. ${escapeHtml(item.why)}</li>`).join('')}</ol>`;
     case 'spices': {
       // Without `only`, the cards show all five spices of the Spice Route (as in BlogPost.jsx)
-      const list = (block.only || ['black-pepper', 'cardamom-medium-size', 'cloves', 'nutmeg', 'nutmeg-flower']).map(productBySlug).filter(Boolean);
+      const list = (block.only || ['black-pepper', 'cardamom-medium-size', 'cloves', 'nutmeg', 'mace-javitri']).map(productBySlug).filter(Boolean);
       return list.length
         ? `<h3>${escapeHtml(block.title || 'Spices from Idukki')}</h3>
 <ul>${list.map((p) => `<li>${link(`/product/${p.slug}`, p.name)}${block.notes?.[p.slug] ? `: ${escapeHtml(block.notes[p.slug])}` : ''}</li>`).join('')}</ul>`

@@ -86,7 +86,7 @@ export default function Shop() {
       result = result.filter(
         p => 
           p.name.toLowerCase().includes(query) || 
-          localNames(p.slug).toLowerCase().includes(query) || // e.g. "elaichi", "kali mirch"
+          localNames(p).toLowerCase().includes(query) || // e.g. "elaichi", "kali mirch"
           p.description.toLowerCase().includes(query) ||
           (p.category && p.category.toLowerCase().includes(query))
       );

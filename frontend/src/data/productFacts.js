@@ -59,12 +59,12 @@ export const PRODUCT_FACTS = {
     harvest: 'Ripe fruits are picked through much of the year, with the main season in the monsoon months, about June to August.',
     storage: 'Keep the nutmegs in their shells in an airtight jar. Crack and grate one only when you need it: whole nutmeg stays aromatic far longer than ground.'
   },
-  'nutmeg-flower': {
+  'mace-javitri': {
     names: [
       { language: 'Malayalam', name: 'Jathipathri', script: 'ജാതിപത്രി' },
       { language: 'Hindi', name: 'Javitri', script: 'जावित्री' }
     ],
-    origin: 'Kerala. Nutmeg flower, or mace, comes from the same fruit as nutmeg: it is the lacy red cover around the seed.',
+    origin: 'Kerala. Mace, also called nutmeg flower, comes from the same fruit as nutmeg: it is the lacy red cover around the seed.',
     harvest: 'With the nutmeg, mainly in the monsoon months. It is peeled from the fresh fruit by hand and dried for a few days until orange-gold.',
     storage: 'Airtight jar, away from light, which fades its colour and aroma. Break off pieces as you need them; it is best within about a year.'
   },
@@ -88,13 +88,13 @@ PRODUCT_FACTS['cardamom-8mm'] = { ...PRODUCT_FACTS['cardamom-medium-size'], size
 PRODUCT_FACTS.spicebox = PRODUCT_FACTS['spice-box-square']; // its slug until December 2026
 
 // "Kali Mirch": the Hindi name, shown in brackets after the product name on shop cards and the
-// product page. Empty for products without one.
+// product page. Empty for products without one, or with it in the name already, like "Mace (Javitri)".
 const titleCase = (text) => text.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
-export function localNames(slug) {
+export function localNames({ slug, name = '' }) {
   const names = PRODUCT_FACTS[slug]?.names || [];
   return ['Hindi']
     .map((language) => names.find((entry) => entry.language === language)?.name)
-    .filter(Boolean)
+    .filter((local) => local && !name.toLowerCase().includes(local.toLowerCase()))
     .map(titleCase)
     .join(' / ');
 }

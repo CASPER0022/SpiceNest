@@ -621,7 +621,7 @@ export default function ProductDetails() {
           <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-2 leading-tight">
             {product.name}
             {/* Hindi / Malayalam names, lighter so the English name still leads */}
-            {localNames(product.slug) && <span className="font-semibold text-gray-500"> ({localNames(product.slug)})</span>}
+            {localNames(product) && <span className="font-semibold text-gray-500"> ({localNames(product)})</span>}
           </h1>
 
           {/* Stars only once someone has reviewed; before that, "0.0" and empty stars would read as a bad rating */}

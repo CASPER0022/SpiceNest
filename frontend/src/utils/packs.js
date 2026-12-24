@@ -37,7 +37,7 @@ const HARVESTS = {
   'cardamom-medium-size': 'the new cardamom',
   cloves: 'the new cloves',
   nutmeg: 'the new nutmeg',
-  'nutmeg-flower': 'the new nutmeg flower',
+  'mace-javitri': 'the new mace',
   'cocoa-beans': 'the new cocoa beans',
   'small-bee-honey': 'the new honey',
 };

@@ -405,7 +405,7 @@ export function SpiceKit() {
           </p>
           {products && (
             <p className="mt-2 text-xs text-emerald-100/60">
-              {products.map((p) => `${spiceName(p.slug)}${p.slug === 'nutmeg-flower' ? ' (nutmeg flower)' : ''} ${rupees(p.price)}`).join(' · ')}
+              {products.map((p) => `${spiceName(p.slug)} ${rupees(p.price)}`).join(' · ')}
             </p>
           )}
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">

@@ -38,12 +38,12 @@ const PHOTOS = [
   { src: '/images/cloves/cloves-pouch.jpg', title: 'Whole cloves pack', text: 'Whole cloves, packed by hand in Idukki.', cats: ['packs', 'cloves'] },
   { src: '/images/pepper/pepper-3.jpg', title: 'A ripening pepper spike', text: 'Picked when the first berries on the spike start to turn.', cats: ['farm', 'pepper'] },
   { src: '/images/blog/spice-route-cover.jpg', title: 'Pepper and cardamom', text: 'The two spices that made Kerala famous across the world.', cats: ['pepper', 'cardamom'] },
-  { src: '/images/nutmegflower/nutmegflower.jpg', title: 'Whole dried mace', text: 'Also called nutmeg flower: warm, delicate and fragrant.', cats: ['nutmeg'] },
+  { src: '/images/nutmegflower/nutmegflower.jpg', title: 'Whole dried mace', text: 'Also called javitri or nutmeg flower: warm, delicate and fragrant.', cats: ['nutmeg'] },
   { src: '/images/cardamom/cardamom2.jpg', title: 'At the base of the plant', text: 'Cardamom capsules form on stalks close to the ground.', cats: ['farm', 'cardamom'] },
   { src: '/images/nutmeg/nutmeg-pouch.jpg', title: 'Whole nutmeg pack', text: 'Whole nutmeg, packed by hand in Idukki.', cats: ['packs', 'nutmeg'] },
   { src: '/images/pepper/pepper-1.jpg', title: 'Whole and ground pepper', text: 'Grind it fresh for the strongest flavour.', cats: ['pepper'] },
   { src: '/images/cardamom/cardamom1.jpg', title: 'Fresh green cardamom', text: 'Plump, green, aromatic pods.', cats: ['cardamom'] },
-  { src: '/images/nutmegflower/nutmegflower-pouch.jpg', title: 'Whole mace pack', text: 'Whole mace (nutmeg flower), packed by hand in Idukki.', cats: ['packs', 'nutmeg'] },
+  { src: '/images/nutmegflower/nutmegflower-pouch.jpg', title: 'Whole mace pack', text: 'Whole mace (javitri), packed by hand in Idukki.', cats: ['packs', 'nutmeg'] },
   { src: '/images/homepage/premium_whole_spices.jpg', title: 'Whole spices of the Western Ghats', text: 'Pepper, cardamom, nutmeg, mace and cloves, all from the same hills.', cats: ['pepper', 'cardamom', 'nutmeg', 'cloves'] }
 ];
 
