@@ -83,6 +83,7 @@ export const PRODUCT_FACTS = {
     }
   }
 };
+PRODUCT_FACTS['cardamom-8mm'] = PRODUCT_FACTS.cardamom; // the same spice in a bigger pod size
 PRODUCT_FACTS.spicebox = PRODUCT_FACTS['spice-box-square']; // its slug until December 2026
 
 // "Kali Mirch": the Hindi name, shown in brackets after the product name on shop cards and the
