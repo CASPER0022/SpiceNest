@@ -7,14 +7,15 @@ export default function Footer() {
   return (
     // On phones the bottom menu (53 px) and, on product pages, the buy bar (--buy-bar-height) cover the
     // bottom of the screen, so the footer gets that much extra room and its last line stays visible
-    <footer className="bg-emerald-950 text-white pt-20 pb-[calc(2rem_+_53px_+_var(--buy-bar-height,0px))] md:pb-8 px-4 sm:px-6 lg:px-8 border-t border-white/15">
+    <footer className="bg-emerald-950 text-white pt-12 md:pt-20 pb-[calc(2rem_+_53px_+_var(--buy-bar-height,0px))] md:pb-8 px-4 sm:px-6 lg:px-8 border-t border-white/15">
       <div className="max-w-7xl mx-auto">
         
-        {/* Modern 5-column layout */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 lg:gap-8">
+        {/* Five columns on a computer. On a phone the links sit in two columns, so the footer is not two screens long;
+            the logo and contact details keep the full width (the email address does not fit in half) */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-9 md:gap-12 lg:gap-8">
           
           {/* Column 1: Brand Sidebar */}
-          <div className="space-y-6">
+          <div className="col-span-2 md:col-span-1 space-y-4 md:space-y-6">
             <div className="flex items-center space-x-3">
               {/* Our logo, on a light circle so it shows on the dark footer */}
               <img
@@ -48,7 +49,7 @@ export default function Footer() {
           </div>
 
           {/* Column 2: Explore */}
-          <div className="space-y-6">
+          <div className="space-y-4 md:space-y-6">
             <h3 className="text-sm font-bold text-white uppercase tracking-widest opacity-85">Shop Spices</h3>
             <ul className="space-y-3.5 text-sm text-white/80">
               <li><Link to="/" className="hover:text-gold transition-colors">Home</Link></li>
@@ -60,7 +61,7 @@ export default function Footer() {
           </div>
 
           {/* Column 3: Company */}
-          <div className="space-y-6">
+          <div className="space-y-4 md:space-y-6">
             <h3 className="text-sm font-bold text-white uppercase tracking-widest opacity-85">Our Company</h3>
             <ul className="space-y-3.5 text-sm text-white/80">
               <li><Link to="/about" className="hover:text-gold transition-colors">About Us</Link></li>
@@ -72,9 +73,9 @@ export default function Footer() {
           </div>
 
           {/* Column 4: Customer Support */}
-          <div className="space-y-6">
+          <div className="col-span-2 md:col-span-1 space-y-4 md:space-y-6">
             <h3 className="text-sm font-bold text-white uppercase tracking-widest opacity-85">Customer Support</h3>
-            <ul className="space-y-3.5 text-sm text-white/80">
+            <ul className="grid grid-cols-2 gap-x-6 gap-y-3.5 md:block md:space-y-3.5 text-sm text-white/80">
               <li><Link to="/shipping-policy" className="hover:text-gold transition-colors">Shipping Policy</Link></li>
               <li><Link to="/cancellation-return" className="hover:text-gold transition-colors">Cancellation & Return</Link></li>
               <li><Link to="/refund-policy" className="hover:text-gold transition-colors">Refund Policy</Link></li>
@@ -85,7 +86,7 @@ export default function Footer() {
           </div>
 
           {/* Column 5: Contact Us */}
-          <div className="space-y-6">
+          <div className="col-span-2 md:col-span-1 space-y-4 md:space-y-6">
             <h3 className="text-sm font-bold text-white uppercase tracking-widest opacity-85">Contact Us</h3>
             <div className="space-y-4">
               <div className="flex items-start text-sm text-white/80">
@@ -110,7 +111,7 @@ export default function Footer() {
         </div>
 
         {/* Centered and Enlarged Bottom Bar */}
-        <div className="mt-20 pt-8 border-t border-white/15 flex flex-col items-center justify-center space-y-4 text-center text-white/70">
+        <div className="mt-9 md:mt-20 pt-6 md:pt-8 border-t border-white/15 flex flex-col items-center justify-center space-y-2 md:space-y-4 text-center text-white/70">
           <p className="text-[13px]">© {new Date().getFullYear()} Idukki Origins. All rights reserved.</p>
           <div className="flex items-center justify-center space-x-1.5 pt-2 text-[14px]">
             <span className="text-white/80">Designed & Developed by</span>
