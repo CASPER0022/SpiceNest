@@ -75,7 +75,7 @@ export default function Login() {
             <label className="block text-gray-700 text-sm font-bold mb-2">Email</label>
             <input 
               type="email" 
-              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
               value={email} onChange={(e) => setEmail(e.target.value)} required 
             />
           </div>
@@ -87,7 +87,7 @@ export default function Login() {
             <div className="relative">
               <input 
                 type={showPassword ? "text" : "password"} 
-                className="w-full pl-3 pr-10 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full pl-3 pr-10 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 value={password} onChange={(e) => setPassword(e.target.value)} required 
               />
               <button

@@ -19,14 +19,14 @@ export default function Orders() {
 
   const statusStyles = {
     PAID: 'bg-emerald-700 text-white border-emerald-700',
-    Processing: 'bg-blue-50 text-blue-800 border-blue-150',
-    Shipped: 'bg-indigo-50 text-indigo-800 border-indigo-150',
-    'On Hold': 'bg-gray-50 text-gray-700 border-gray-150',
+    Processing: 'bg-blue-50 text-blue-800 border-blue-200',
+    Shipped: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    'On Hold': 'bg-gray-50 text-gray-700 border-gray-200',
     Delivered: 'bg-emerald-700 text-white border-emerald-700',
-    Cancelled: 'bg-red-50 text-red-800 border-red-150',
-    'Pending Payment': 'bg-amber-50 text-amber-800 border-amber-150',
-    Refunded: 'bg-purple-50 text-purple-800 border-purple-150',
-    Failed: 'bg-rose-50 text-rose-700 border-rose-150'
+    Cancelled: 'bg-red-50 text-red-800 border-red-200',
+    'Pending Payment': 'bg-amber-50 text-amber-800 border-amber-200',
+    Refunded: 'bg-purple-50 text-purple-800 border-purple-200',
+    Failed: 'bg-rose-50 text-rose-700 border-rose-200'
   };
 
   const statusColors = {
@@ -251,7 +251,7 @@ export default function Orders() {
           return (
             <div 
               key={order.id} 
-              className="bg-white rounded-3xl shadow-sm border border-gray-150/70 overflow-hidden hover:border-gray-250 transition-all hover:shadow-md"
+              className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden hover:border-gray-300 transition-all hover:shadow-md"
             >
               
               {/* Order Card Header */}

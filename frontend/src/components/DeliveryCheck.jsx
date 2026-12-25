@@ -72,7 +72,7 @@ export default function DeliveryCheck({ className = '' }) {
             onChange={(e) => { setInput(e.target.value.replace(/\D/g, '').slice(0, 6)); setProblem(''); }}
             aria-invalid={Boolean(problem)}
             aria-describedby={problem ? 'delivery-pin-problem' : undefined}
-            className="min-w-0 flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-base tracking-wide text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+            className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-base tracking-wide text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
           />
           <button
             type="submit"

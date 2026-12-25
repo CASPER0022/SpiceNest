@@ -660,7 +660,7 @@ export default function ProductDetails() {
                     onClick={() => setSelectedWeight(option)}
                     className={`flex flex-col items-center justify-center w-14 sm:w-16 py-1.5 border rounded-2xl transition-all ${
                       isOptionDisabled
-                        ? 'bg-gray-50 border-gray-150 text-gray-300 cursor-not-allowed line-through opacity-50'
+                        ? 'bg-gray-50 border-gray-200 text-gray-300 cursor-not-allowed line-through opacity-50'
                         : selectedWeight.label === option.label 
                           ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm' 
                           : 'border-gray-200 text-gray-600 hover:border-emerald-300'
@@ -723,7 +723,7 @@ export default function ProductDetails() {
               <span className="mt-1 block font-semibold">{comingSoonNote(product)}</span>
             </div>
           ) : isSoldOut ? (
-            <div className="mb-6 p-4 bg-rose-50 border border-rose-150 text-rose-800 rounded-2xl text-center font-bold text-sm flex items-center justify-center space-x-2">
+            <div className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-center font-bold text-sm flex items-center justify-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
               <span>Currently Out of Stock. We are restocking it soon.</span>
             </div>
@@ -872,7 +872,7 @@ export default function ProductDetails() {
                     value={newComment}
                     onChange={(e) => setNewComment(e.target.value)}
                     placeholder="Share your experience with this premium spice..."
-                    className="w-full rounded-2xl border border-gray-250 p-4 text-sm focus:border-emerald-500 focus:outline-none transition-colors"
+                    className="w-full rounded-2xl border border-gray-300 bg-white p-4 text-sm focus:border-emerald-500 focus:outline-none transition-colors"
                   />
                 </div>
 

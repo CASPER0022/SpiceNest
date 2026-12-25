@@ -84,7 +84,7 @@ export default function ProductCard({ product }) {
               onChange={(e) => {
                 setSelectedWeightLabel(e.target.value);
               }}
-              className="bg-white border border-gray-250 rounded-xl px-4 py-2 text-sm font-bold text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-40 shadow-sm cursor-pointer"
+              className="bg-white border border-gray-300 rounded-xl px-4 py-2 text-sm font-bold text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-40 shadow-sm cursor-pointer"
             >
               {WEIGHT_OPTIONS.map(opt => {
                 const isOptionDisabled = product.stock !== undefined && opt.kg > product.stock;

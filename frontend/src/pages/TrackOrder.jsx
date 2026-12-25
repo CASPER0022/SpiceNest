@@ -250,7 +250,7 @@ export default function TrackOrder() {
       {/* Recent Orders Section for Logged-In Users */}
       {/* Placeholder while the list loads for the first time */}
       {user && !loading && recentOrders === null && (
-        <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8 max-w-2xl mx-auto mb-12" aria-busy="true" aria-label="Loading your recent purchases">
+        <div className="bg-white shadow-xl rounded-3xl border border-gray-200 p-6 md:p-8 max-w-2xl mx-auto mb-12" aria-busy="true" aria-label="Loading your recent purchases">
           <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Your Recent Purchases</h3>
           <p className="text-xs text-gray-400 font-medium mb-6">Loading your purchases…</p>
           <div className="space-y-3">
@@ -262,7 +262,7 @@ export default function TrackOrder() {
       )}
 
       {user && !loading && recentOrders?.length > 0 && (
-        <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8 max-w-2xl mx-auto mb-12 animate-fadeIn">
+        <div className="bg-white shadow-xl rounded-3xl border border-gray-200 p-6 md:p-8 max-w-2xl mx-auto mb-12 animate-fadeIn">
           <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Your Recent Purchases</h3>
           <p className="text-xs text-gray-500 font-medium mb-6">
             Click any of your recent orders below to instantly trace shipping updates.
@@ -372,7 +372,7 @@ export default function TrackOrder() {
           )}
 
           {/* Timeline Tracking Flow */}
-          <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8">
+          <div className="bg-white shadow-xl rounded-3xl border border-gray-200 p-6 md:p-8">
             <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-8">Shipping Milestones</h3>
             
             <div className="relative">
@@ -431,7 +431,7 @@ export default function TrackOrder() {
             <div className="lg:col-span-2 space-y-8">
               
               {/* Product Listing */}
-              <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8">
+              <div className="bg-white shadow-xl rounded-3xl border border-gray-200 p-6 md:p-8">
                 <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-6">Your Spice Bundle</h3>
                 <div className="divide-y divide-gray-100">
                   {order.items?.map((item) => (
@@ -466,7 +466,7 @@ export default function TrackOrder() {
 
               {/* Farmer Support Timeline Log */}
               {order.messages && order.messages.length > 0 && (
-                <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8">
+                <div className="bg-white shadow-xl rounded-3xl border border-gray-200 p-6 md:p-8">
                   <div className="flex items-center gap-2 mb-6 border-b border-gray-50 pb-4">
                     <Clock className="text-emerald-600" size={18} />
                     <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest">Farm Updates</h3>
@@ -497,7 +497,7 @@ export default function TrackOrder() {
 
             {/* Recipient Shipping card */}
             <div className="space-y-8">
-              <div className="bg-white shadow-xl rounded-3xl border border-gray-150 p-6 md:p-8">
+              <div className="bg-white shadow-xl rounded-3xl border border-gray-200 p-6 md:p-8">
                 <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-6">Delivery Target</h3>
                 
                 <div className="space-y-6 text-sm">

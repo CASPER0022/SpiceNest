@@ -662,7 +662,7 @@ export default function Cart() {
                       {stockProblem(item) && <p className="text-sm font-semibold text-red-600 mt-1" role="alert">{stockProblem(item)}</p>}
                     </div>
                     <div className="flex items-center gap-3">
-                      <div className="flex items-center border rounded-lg overflow-hidden">
+                      <div className="flex items-center border border-gray-300 rounded-lg overflow-hidden">
                         <button onClick={() => updateQuantity(itemId, item.quantity - 1)} aria-label={`Decrease ${item.name} quantity`} className="p-1.5 sm:p-2 bg-gray-50 hover:bg-gray-100 text-gray-600 transition-colors"><Minus size={16} /></button>
                         <span className="px-3 sm:px-4 font-bold text-gray-900">{item.quantity}</span>
                         <button onClick={() => updateQuantity(itemId, item.quantity + 1)} disabled={!canAddMore(item)} aria-label={canAddMore(item) ? `Increase ${item.name} quantity` : `No more ${item.name} in stock`} title={canAddMore(item) ? undefined : 'No more in stock'} className="p-1.5 sm:p-2 bg-gray-50 hover:bg-gray-100 text-gray-600 transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-gray-50"><Plus size={16} /></button>
@@ -749,7 +749,7 @@ export default function Cart() {
                 {couponError && <p className="text-xs text-red-500 font-bold">{couponError}</p>}
                 
                 {/* Available Coupons list (Zomato/Swiggy style) */}
-                <div className="pt-4 border-t border-gray-150">
+                <div className="pt-4 border-t border-gray-200">
                   <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">Available Coupons</h4>
                   <div className="space-y-3">
                     {AVAILABLE_COUPONS.filter((coupon) => !coupon.hidden).map((coupon) => (
@@ -838,7 +838,7 @@ export default function Cart() {
                   </div>
                   {/* Prices include GST; the GST amounts are on the invoice */}
                   <p className="text-gray-400 text-xs">Inclusive of all taxes.</p>
-                  <div className="border-t pt-4 flex justify-between items-end">
+                  <div className="border-t border-gray-200 pt-4 flex justify-between items-end">
                     <span className="text-lg font-bold text-gray-900">
                       Total
                       {shippingStatus !== 'ready' && <span className="block text-xs font-normal text-gray-400">plus shipping</span>}

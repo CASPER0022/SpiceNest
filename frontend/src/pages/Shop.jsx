@@ -170,7 +170,7 @@ export default function Shop() {
       {/* Reset Button */}
       <button
         onClick={handleResetFilters}
-        className="w-full flex items-center justify-center space-x-2 py-3 border-2 border-dashed border-gray-250 hover:border-emerald-500 text-gray-500 hover:text-emerald-700 font-bold rounded-2xl transition-all text-xs uppercase tracking-widest cursor-pointer"
+        className="w-full flex items-center justify-center space-x-2 py-3 border-2 border-dashed border-gray-300 hover:border-emerald-500 text-gray-500 hover:text-emerald-700 font-bold rounded-2xl transition-all text-xs uppercase tracking-widest cursor-pointer"
       >
         <RotateCcw size={14} />
         <span>Reset Filters</span>
@@ -183,7 +183,7 @@ export default function Shop() {
 
       {/* Header Area. Phones: a compact header (short title, search on one row, Sort and Filters side
           by side, no divider) so the first row of products shows without scrolling. */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-6 mb-4 md:mb-8 md:border-b md:border-gray-150 md:pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-6 mb-4 md:mb-8 md:border-b md:border-gray-200 md:pb-6">
         <div>
           <p className="text-[11px] md:text-xs font-black text-emerald-600 uppercase tracking-widest md:mb-1">Direct from Western Ghats</p>
           <h1 className="text-2xl md:text-3xl font-black text-gray-900 uppercase tracking-tight">
@@ -202,7 +202,7 @@ export default function Shop() {
               placeholder="Search spices, honey..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-gray-250 focus:border-emerald-500 focus:outline-none transition-colors text-sm shadow-sm"
+              className="w-full pl-11 pr-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-gray-300 bg-white focus:border-emerald-500 focus:outline-none transition-colors text-sm shadow-sm"
             />
             {searchQuery && (
               <button 
@@ -218,7 +218,7 @@ export default function Shop() {
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="w-full md:w-auto min-w-0 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-gray-250 focus:border-emerald-500 focus:outline-none transition-colors text-sm font-semibold text-gray-700 bg-white shadow-sm cursor-pointer"
+            className="w-full md:w-auto min-w-0 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl border border-gray-300 focus:border-emerald-500 focus:outline-none transition-colors text-sm font-semibold text-gray-700 bg-white shadow-sm cursor-pointer"
           >
             <option value="default">Sort: Best selling</option>
             <option value="price-low">Price: Low to High</option>

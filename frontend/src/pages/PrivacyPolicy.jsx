@@ -114,7 +114,7 @@ export default function PrivacyPolicy() {
           </p>
         </section>
 
-        <section className="space-y-4 border-t pt-8 border-gray-150">
+        <section className="space-y-4 border-t pt-8 border-gray-200">
           <h2 className="text-xl font-bold text-emerald-800">QUESTIONS AND CONTACT INFORMATION</h2>
           <p>
             If you would like to: access, correct, amend or delete any personal information we have about you, register a complaint, or simply want more information, contact our Privacy Compliance Officer at <strong>info.idukkiorigins@gmail.com</strong> or by mail at:

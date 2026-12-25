@@ -40,8 +40,8 @@
 
   /* The site's one green: a deep green for buttons, labels, dark panels and the footer. Steps 500 to 950 are all that
      green, except 800, a little darker, for a button under the mouse. 50 to 400 are pale tints of it. */
-  --color-emerald-50: #eff5f1;
-  --color-emerald-100: #dbe8e0;
+  --color-emerald-50: #eef3e7;
+  --color-emerald-100: #dce8da;
   --color-emerald-200: #b9d2c4;
   --color-emerald-300: #8db5a0;
   --color-emerald-400: #5c927a;
@@ -52,6 +52,14 @@
   --color-emerald-900: #0b5137;
   --color-emerald-950: #0b5137;
   --color-gold: #ffb900; /* small highlights only: counts, offers, stars, small labels on green. Too pale for words on white */
+
+  /* Warm off-white: the page and its pale boxes and lines are cream, not Tailwind's bluish white, to go with the warm
+     product photos. Cards stay pure white. 500 (small grey words) is a touch darker, so it reads as well as it did. */
+  --color-gray-50: #faf6ef;
+  --color-gray-100: #f3ede3;
+  --color-gray-200: #e8e0d3;
+  --color-gray-300: #d8cebf;
+  --color-gray-500: #676f7e;
 }
 
 /* Large monitors: the site's common width (max-w-7xl: menu, home page, shop, product pages, footer) grows with the
@@ -70,7 +78,7 @@
 
   /* Custom Green Scrollbar */
   html {
-    scrollbar-color: var(--color-emerald-700) #f1f5f9;
+    scrollbar-color: var(--color-emerald-700) var(--color-gray-100);
     scrollbar-width: thin;
   }
 
@@ -80,7 +88,7 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #f1f5f9;
+    background: var(--color-gray-100);
   }
 
   ::-webkit-scrollbar-thumb {
@@ -143,4 +151,12 @@
   --color-emerald-800: oklch(43.2% 0.095 166.913);
   --color-emerald-900: oklch(37.8% 0.077 168.94);
   --color-emerald-950: oklch(26.2% 0.051 172.552);
+}
+/* ...and its cool greys, page background included */
+:root:has(.theme-admin) {
+  --color-gray-50: oklch(98.5% 0.002 247.839);
+  --color-gray-100: oklch(96.7% 0.003 264.542);
+  --color-gray-200: oklch(92.8% 0.006 264.531);
+  --color-gray-300: oklch(87.2% 0.01 258.338);
+  --color-gray-500: oklch(55.1% 0.027 264.364);
 }
