@@ -103,7 +103,7 @@ export default function ProductCard({ product }) {
           {/* Confirm Add Button */}
           <button
             onClick={handleConfirmAddToCart}
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider py-3 rounded-xl transition-all shadow-md active:scale-98 select-none cursor-pointer"
+            className="w-full bg-emerald-600 hover:bg-emerald-800 text-white text-xs font-black uppercase tracking-wider py-3 rounded-xl transition-all shadow-md active:scale-98 select-none cursor-pointer"
           >
             Add to Cart
           </button>
@@ -122,19 +122,19 @@ export default function ProductCard({ product }) {
         />
         <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5">
           {!isOutOfStock && bestDiscount > 0 && (
-            <span className="px-2 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-black shadow-md">
+            <span className="px-2 py-1 rounded-full bg-gold text-amber-950 text-[11px] font-black shadow-md">
               Up to {bestDiscount}% OFF
             </span>
           )}
           {sizeLabel && (
-            <span className="md:hidden px-2 py-1 rounded-full bg-[#183a2b] text-[#f7f0de] text-[11px] font-black shadow-md">
+            <span className="md:hidden px-2 py-1 rounded-full bg-emerald-900 text-white text-[11px] font-black shadow-md">
               {sizeLabel}
             </span>
           )}
         </div>
         {comingSoon ? (
           <div className="absolute inset-0 bg-black/15 flex items-end justify-center pb-4 z-10">
-            <span className="bg-amber-400 text-amber-950 text-[11px] font-black tracking-widest px-4 py-2 rounded-xl shadow-lg uppercase">
+            <span className="bg-gold text-amber-950 text-[11px] font-black tracking-widest px-4 py-2 rounded-xl shadow-lg uppercase">
               Coming Soon
             </span>
           </div>
@@ -170,7 +170,7 @@ export default function ProductCard({ product }) {
             className={`rounded-full p-2 transition-colors duration-200 flex-shrink-0 relative z-10 ${
               isOutOfStock 
                 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' 
-                : 'bg-emerald-100 hover:bg-emerald-600 text-emerald-700 hover:text-white'
+                : 'bg-emerald-700 hover:bg-emerald-800 text-white'
             }`}
             title={comingSoon ? 'Coming soon' : isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
           >

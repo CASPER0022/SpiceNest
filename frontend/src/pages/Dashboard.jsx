@@ -2886,7 +2886,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 min-h-[85vh]">
+    <div className="theme-admin max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 min-h-[85vh]">
       
       {/* Header section with tab bar */}
       <div className="mb-10 flex flex-col md:flex-row md:items-end md:justify-between gap-6 border-b border-gray-100 pb-6">

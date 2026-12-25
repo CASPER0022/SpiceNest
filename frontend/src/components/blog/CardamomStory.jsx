@@ -124,7 +124,7 @@ export function CardamomJourney() {
               onClick={() => go(i)}
               title={s.title}
               className={`shrink-0 flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-extrabold transition-all ${
-                current ? 'bg-emerald-700 text-white shadow-md' : i < index ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-gray-500 hover:bg-emerald-100'
+                current ? 'bg-emerald-700 text-white shadow-md' : i < index ? 'bg-white text-emerald-700 ring-1 ring-inset ring-emerald-700' : 'bg-white text-gray-500 hover:bg-emerald-100'
               }`}
             >
               <StepIcon className="w-3.5 h-3.5" />
@@ -148,7 +148,7 @@ export function CardamomJourney() {
               className={`absolute inset-0 w-full h-full animate-[fadeIn_.5s_ease] ${step.contain ? 'object-contain p-4' : 'object-cover'}`}
             />
           ) : (
-            <div key={step.title} className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-emerald-800 via-emerald-700 to-lime-600 animate-[fadeIn_.5s_ease]">
+            <div key={step.title} className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-emerald-800 to-emerald-700 animate-[fadeIn_.5s_ease]">
               <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '22px 22px' }} />
               <Icon className="relative w-28 h-28 text-white/90" strokeWidth={1.25} />
             </div>
@@ -199,7 +199,7 @@ export function CardamomJourney() {
 const ACTIVITIES = {
   shade: { label: 'Shade and mulch', color: 'bg-stone-500' },
   water: { label: 'Watering', color: 'bg-sky-500' },
-  plant: { label: 'Planting', color: 'bg-lime-500' },
+  plant: { label: 'Planting', color: 'bg-gold' },
   flower: { label: 'Flowering', color: 'bg-fuchsia-400' },
   harvest: { label: 'Harvest and curing', color: 'bg-emerald-600' }
 };
@@ -237,7 +237,7 @@ export function CardamomCalendar() {
             onClick={() => setMonth(i)}
             aria-pressed={i === month}
             className={`rounded-xl px-1 pt-2 pb-1.5 text-center transition-all ${
-              i === month ? 'bg-emerald-800 text-white shadow-md -translate-y-0.5' : 'bg-gray-50 text-gray-700 hover:bg-emerald-50'
+              i === month ? 'bg-emerald-700 text-white shadow-md -translate-y-0.5' : 'bg-gray-50 text-gray-700 hover:bg-emerald-50'
             }`}
           >
             <span className="block text-xs font-extrabold">{item.m}</span>
@@ -246,7 +246,7 @@ export function CardamomCalendar() {
                 <span key={a} className={`w-1.5 h-1.5 rounded-full ${ACTIVITIES[a].color}`} />
               ))}
             </span>
-            {i === now && <span className={`block mt-1 text-[9px] font-black uppercase ${i === month ? 'text-emerald-200' : 'text-emerald-600'}`}>Now</span>}
+            {i === now && <span className={`block mt-1 text-[9px] font-black uppercase ${i === month ? 'text-gold' : 'text-emerald-600'}`}>Now</span>}
           </button>
         ))}
       </div>
@@ -289,7 +289,7 @@ export function CardamomGrades() {
   const scale = 0.55 + (size - 4) * 0.12;
 
   return (
-    <div className="not-prose my-10 rounded-3xl bg-gradient-to-br from-lime-50 to-emerald-50 border border-emerald-100 p-5 sm:p-8">
+    <div className="not-prose my-10 rounded-3xl bg-emerald-50 border border-emerald-100 p-5 sm:p-8">
       <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-700">Try it: the pod sizer</p>
       <p className="mt-1 text-sm text-gray-600">Cardamom is graded by the width of the pod. Slide to change the size.</p>
 

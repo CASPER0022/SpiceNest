@@ -46,7 +46,7 @@ function FactCards({ items }) {
               onClick={() => setOpen(flipped ? null : i)}
               aria-expanded={flipped}
               className={`min-h-36 rounded-2xl p-4 text-left transition-all duration-300 ${
-                flipped ? 'bg-emerald-800 text-white shadow-lg' : 'bg-amber-50 border border-amber-100 hover:-translate-y-0.5 hover:shadow-md'
+                flipped ? 'bg-emerald-700 text-white shadow-lg' : 'bg-amber-50 border border-amber-100 hover:-translate-y-0.5 hover:shadow-md'
               }`}
             >
               {flipped ? (
@@ -105,7 +105,7 @@ function Quiz({ title, questions: QUIZ, win = 'A true spice trader. 🌶️', lo
 
   return (
     <div className="not-prose my-12 rounded-3xl bg-emerald-950 text-white p-6 sm:p-8">
-      <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-emerald-300">
+      <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-gold">
         <Sparkles className="w-4 h-4" /> Quick quiz
       </p>
       <h3 className="mt-2 text-2xl font-black">{title}</h3>
@@ -123,7 +123,7 @@ function Quiz({ title, questions: QUIZ, win = 'A true spice trader. 🌶️', lo
                   const right = oi === item.answer;
                   const chosen = oi === choice;
                   let style = 'bg-white/10 hover:bg-white/20 border-white/10';
-                  if (done && right) style = 'bg-emerald-500 border-emerald-400 text-white';
+                  if (done && right) style = 'bg-gold border-gold text-amber-950';
                   else if (done && chosen) style = 'bg-red-500/80 border-red-400 text-white';
                   else if (done) style = 'bg-white/5 border-white/5 text-white/50';
                   return (
@@ -151,7 +151,7 @@ function Quiz({ title, questions: QUIZ, win = 'A true spice trader. 🌶️', lo
           <p className="font-extrabold">
             You got {score} of {QUIZ.length}! {score === QUIZ.length ? win : lose}
           </p>
-          <button type="button" onClick={() => setPicked({})} className="text-sm font-bold text-emerald-300 hover:text-white">
+          <button type="button" onClick={() => setPicked({})} className="text-sm font-bold text-gold hover:text-white">
             Try again
           </button>
         </div>
@@ -351,7 +351,7 @@ export default function BlogPost() {
     <article className="bg-white">
       {/* Reading progress */}
       <div className="fixed top-0 left-0 right-0 z-[60] h-1 bg-transparent pointer-events-none">
-        <div className="h-full bg-gradient-to-r from-emerald-500 to-amber-500 origin-left" style={{ transform: `scaleX(${progress})` }} />
+        <div className="h-full bg-gradient-to-r from-emerald-500 to-gold origin-left" style={{ transform: `scaleX(${progress})` }} />
       </div>
 
       {/* Hero */}
@@ -370,7 +370,7 @@ export default function BlogPost() {
         )}
         <div className={`relative max-w-4xl mx-auto px-4 ${post.clearCover ? 'pt-4 pb-12 lg:pt-20 lg:pb-16 lg:max-w-6xl' : 'pt-14 pb-12 sm:pt-20 sm:pb-16'}`}>
           <div className={post.clearCover ? 'lg:max-w-[46%]' : ''}>
-          <Link to="/blog" className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-200 hover:text-white">
+          <Link to="/blog" className="inline-flex items-center gap-1.5 text-sm font-bold text-gold hover:text-white">
             <ArrowLeft className="w-4 h-4" /> All articles
           </Link>
           <div className="mt-6 flex flex-wrap gap-2">

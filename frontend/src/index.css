@@ -37,6 +37,21 @@
 @theme {
   --font-sans: 'Satoshi', sans-serif;
   --breakpoint-wide: 100rem; /* wide: large monitors, where the site gets wider (below) */
+
+  /* The site's one green: a deep green for buttons, labels, dark panels and the footer. Steps 500 to 950 are all that
+     green, except 800, a little darker, for a button under the mouse. 50 to 400 are pale tints of it. */
+  --color-emerald-50: #eff5f1;
+  --color-emerald-100: #dbe8e0;
+  --color-emerald-200: #b9d2c4;
+  --color-emerald-300: #8db5a0;
+  --color-emerald-400: #5c927a;
+  --color-emerald-500: #0b5137;
+  --color-emerald-600: #0b5137;
+  --color-emerald-700: #0b5137;
+  --color-emerald-800: #083d2a;
+  --color-emerald-900: #0b5137;
+  --color-emerald-950: #0b5137;
+  --color-gold: #ffb900; /* small highlights only: counts, offers, stars, small labels on green. Too pale for words on white */
 }
 
 /* Large monitors: the site's common width (max-w-7xl: menu, home page, shop, product pages, footer) grows with the
@@ -55,7 +70,7 @@
 
   /* Custom Green Scrollbar */
   html {
-    scrollbar-color: #10b981 #f1f5f9;
+    scrollbar-color: var(--color-emerald-700) #f1f5f9;
     scrollbar-width: thin;
   }
 
@@ -69,12 +84,12 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #10b981;
+    background: var(--color-emerald-700);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #059669;
+    background: var(--color-emerald-800);
   }
 }
 
@@ -113,4 +128,19 @@
   --color-emerald-800: #78350f;
   --color-emerald-900: #451a03;
   --color-emerald-950: #2a1002;
+}
+
+/* The admin dashboard keeps Tailwind's own brighter greens, which its charts and order colours were made with */
+.theme-admin {
+  --color-emerald-50: oklch(97.9% 0.021 166.113);
+  --color-emerald-100: oklch(95% 0.052 163.051);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+  --color-emerald-400: oklch(76.5% 0.177 163.223);
+  --color-emerald-500: oklch(69.6% 0.17 162.48);
+  --color-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-emerald-800: oklch(43.2% 0.095 166.913);
+  --color-emerald-900: oklch(37.8% 0.077 168.94);
+  --color-emerald-950: oklch(26.2% 0.051 172.552);
 }

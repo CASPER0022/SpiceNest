@@ -53,7 +53,7 @@ export default function Home() {
           </div>
           <Link 
             to="/shop" 
-            className="text-xs font-black text-emerald-600 hover:text-emerald-700 uppercase tracking-widest flex items-center px-5 py-2.5 bg-emerald-50 rounded-full transition-all hover:scale-105 active:scale-95 shadow-sm cursor-pointer"
+            className="shrink-0 whitespace-nowrap text-xs font-black text-white uppercase tracking-widest flex items-center px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 rounded-full transition-all hover:scale-105 active:scale-95 shadow-sm cursor-pointer"
           >
             View All <ArrowRight size={14} className="ml-2" />
           </Link>
@@ -86,7 +86,7 @@ export default function Home() {
               <div className="flex justify-center mt-8 lg:hidden">
                 <button
                   onClick={() => setMobileExpanded(!mobileExpanded)}
-                  className="text-xs font-black uppercase tracking-wider bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-6 py-3 rounded-full transition-all active:scale-95 shadow-sm border border-emerald-100/50 cursor-pointer"
+                  className="text-xs font-black uppercase tracking-wider bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3 rounded-full transition-all active:scale-95 shadow-sm cursor-pointer"
                 >
                   {mobileExpanded ? 'View Less' : 'View More Spices 🌿'}
                 </button>
@@ -112,7 +112,7 @@ export default function Home() {
           </div>
           <Link
             to="/blog"
-            className="shrink-0 whitespace-nowrap text-xs font-black text-emerald-600 hover:text-emerald-700 uppercase tracking-widest flex items-center px-5 py-2.5 bg-emerald-50 rounded-full transition-all hover:scale-105 active:scale-95 shadow-sm cursor-pointer"
+            className="shrink-0 whitespace-nowrap text-xs font-black text-white uppercase tracking-widest flex items-center px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 rounded-full transition-all hover:scale-105 active:scale-95 shadow-sm cursor-pointer"
           >
             All Stories <ArrowRight size={14} className="ml-2" />
           </Link>
@@ -137,7 +137,7 @@ export default function Home() {
                   className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
               </picture>
-              <span className="absolute top-4 left-4 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-950">
+              <span className="absolute top-4 left-4 rounded-full bg-gold px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-950">
                 New story
               </span>
             </div>
@@ -149,7 +149,7 @@ export default function Home() {
                   </span>
                 ))}
               </div>
-              <h3 className="mt-4 text-2xl sm:text-3xl font-black tracking-tight group-hover:text-emerald-200 transition-colors">
+              <h3 className="mt-4 text-2xl sm:text-3xl font-black tracking-tight group-hover:text-gold transition-colors">
                 {latestPost.title}
               </h3>
               <p className="mt-3 text-emerald-50/80 leading-relaxed line-clamp-3">{latestPost.excerpt}</p>

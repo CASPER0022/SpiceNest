@@ -36,12 +36,12 @@ export default function MobileBottomNav() {
             <div className="relative flex items-center justify-center">
               <Icon size={22} strokeWidth={active ? 2.5 : 2} className="shrink-0" />
               {item.name === 'Cart' && cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-emerald-600 text-white text-[9px] font-bold h-4 w-4 flex items-center justify-center rounded-full border-2 border-white shadow-sm">
+                <span className="absolute -top-1.5 -right-2 bg-gold text-amber-950 text-[9px] font-bold h-4 w-4 flex items-center justify-center rounded-full border-2 border-white shadow-sm">
                   {cartCount}
                 </span>
               )}
               {item.name === 'Wishlist' && wishlistCount > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-emerald-600 text-white text-[9px] font-bold h-4 w-4 flex items-center justify-center rounded-full border-2 border-white shadow-sm">
+                <span className="absolute -top-1.5 -right-2 bg-gold text-amber-950 text-[9px] font-bold h-4 w-4 flex items-center justify-center rounded-full border-2 border-white shadow-sm">
                   {wishlistCount}
                 </span>
               )}

@@ -229,7 +229,7 @@ export default function Shop() {
           {/* Mobile Filter Button */}
           <button
             onClick={() => setIsMobileFiltersOpen(true)}
-            className="md:hidden flex items-center justify-center space-x-2 px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-xl transition-all shadow-sm text-sm"
+            className="md:hidden flex items-center justify-center space-x-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl transition-all shadow-sm text-sm"
           >
             <SlidersHorizontal size={16} />
             <span>Filters</span>
@@ -257,15 +257,15 @@ export default function Shop() {
               <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mr-2">Active filters:</span>
               
               {searchQuery && (
-                <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-full border border-emerald-150 shadow-sm">
+                <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-700 text-white text-xs font-bold rounded-full shadow-sm">
                   <span>Search: "{searchQuery}"</span>
-                  <button onClick={() => setSearchQuery('')} className="hover:text-emerald-950"><X size={12} /></button>
+                  <button onClick={() => setSearchQuery('')} className="hover:text-gold"><X size={12} /></button>
                 </span>
               )}
               {selectedCategory !== 'All' && (
-                <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-full border border-emerald-150 shadow-sm">
+                <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-700 text-white text-xs font-bold rounded-full shadow-sm">
                   <span>Category: {selectedCategory}</span>
-                  <button onClick={() => setSelectedCategory('All')} className="hover:text-emerald-950"><X size={12} /></button>
+                  <button onClick={() => setSelectedCategory('All')} className="hover:text-gold"><X size={12} /></button>
                 </span>
               )}
 
@@ -298,7 +298,7 @@ export default function Shop() {
               <p className="text-gray-400 text-sm mt-1 mb-6">Try adjusting your filters or search keywords.</p>
               <button
                 onClick={handleResetFilters}
-                className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-full transition-all text-xs uppercase tracking-widest cursor-pointer shadow-lg active:scale-95"
+                className="px-6 py-3 bg-emerald-600 hover:bg-emerald-800 text-white font-bold rounded-full transition-all text-xs uppercase tracking-widest cursor-pointer shadow-lg active:scale-95"
               >
                 Clear All Filters
               </button>

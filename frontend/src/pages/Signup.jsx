@@ -70,7 +70,7 @@ export default function Signup() {
             />
             <p className="text-xs text-gray-500 mt-1">At least 8 characters, including a letter and a number.</p>
           </div>
-          <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-lg">
+          <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-800 text-white font-bold py-2 px-4 rounded-lg">
             Sign Up
           </button>
         </form>

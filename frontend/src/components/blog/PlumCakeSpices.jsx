@@ -394,7 +394,7 @@ export function SpiceKit() {
         </div>
 
         <div>
-          <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-emerald-300">
+          <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-gold">
             <Gift className="w-4 h-4" /> Christmas Spice Kit
           </p>
           <h3 className="mt-2 text-2xl font-black leading-tight">
@@ -404,7 +404,7 @@ export function SpiceKit() {
             Whole spices for your plum cake, straight from our farmers in Idukki. Enough for dozens of cakes.
           </p>
           {products && (
-            <p className="mt-2 text-xs text-emerald-100/60">
+            <p className="mt-2 text-xs text-emerald-100/80">
               {products.map((p) => `${spiceName(p.slug)} ${rupees(p.price)}`).join(' · ')}
             </p>
           )}
@@ -419,7 +419,7 @@ export function SpiceKit() {
             type="button"
             onClick={addKit}
             disabled={!products}
-            className="mt-4 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 font-extrabold text-emerald-950 hover:bg-amber-300 disabled:opacity-50 cursor-pointer disabled:cursor-default"
+            className="mt-4 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-gold px-6 py-3 font-extrabold text-amber-950 hover:bg-gold/85 disabled:opacity-50 cursor-pointer disabled:cursor-default"
           >
             <ShoppingCart className="w-5 h-5" />
             {!products || products.length === KIT_SLUGS.length ? `Add all ${KIT_SLUGS.length} spices to cart` : `Add ${products.length === 1 ? 'it' : `these ${products.length}`} to cart`}
@@ -640,14 +640,14 @@ export function BakingTimeline() {
         </div>
       </div>
 
-      <div className="mt-5 rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-700 p-5 text-white flex items-center gap-5">
+      <div className="mt-5 rounded-2xl bg-gradient-to-r from-emerald-700 to-emerald-700 p-5 text-white flex items-center gap-5">
         <div className="text-center shrink-0">
           {days === 0 || afterChristmas ? (
             <Gift className="w-12 h-12 mx-auto" aria-hidden="true" />
           ) : (
             <p className="text-5xl font-black leading-none">{days}</p>
           )}
-          <p className="mt-1 text-[11px] font-extrabold uppercase tracking-widest text-emerald-200">
+          <p className="mt-1 text-[11px] font-extrabold uppercase tracking-widest text-gold">
             {days === 0 ? 'Today' : afterChristmas ? 'Next year' : days === 1 ? 'day to go' : 'days to go'}
           </p>
         </div>

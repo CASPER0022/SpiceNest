@@ -50,7 +50,7 @@ export default function VerifyEmail() {
             <CheckCircle2 size={56} className="text-emerald-600 mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Email Verified</h2>
             <p className="text-gray-600 mb-6">{message}</p>
-            <Link to="/login" className="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-6 rounded-lg">
+            <Link to="/login" className="inline-block bg-emerald-600 hover:bg-emerald-800 text-white font-bold py-2 px-6 rounded-lg">
               Go to Login
             </Link>
           </>

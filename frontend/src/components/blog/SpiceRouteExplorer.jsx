@@ -44,7 +44,7 @@ const ERAS = [
     id: 'medieval',
     label: 'Middle Ages',
     years: '600 – 1490',
-    color: '#047857',
+    color: '#a3111f',
     summary: 'Arab, Persian and Chinese merchants meet in Calicut. Cloves and nutmeg arrive from the east; Venice sells everything on to Europe.',
     routes: [
       ['idukki', 'calicut'],
@@ -69,7 +69,7 @@ const ERAS = [
     id: 'today',
     label: 'Today',
     years: 'Idukki Origins',
-    color: '#059669',
+    color: '#0b5137',
     summary: 'The shortest route yet: straight from Idukki farmers to your kitchen, anywhere in India.',
     routes: [
       ['idukki', 'bengaluru'],
@@ -258,12 +258,12 @@ export default function SpiceRouteExplorer() {
                 opacity={active ? 1 : 0.35}
               >
                 <circle cx={p.x} cy={p.y} r="18" fill="transparent" />
-                {(p.home || selected) && <circle cx={p.x} cy={p.y} r="9" fill={p.home ? '#059669' : era.color} className="port-pulse" />}
+                {(p.home || selected) && <circle cx={p.x} cy={p.y} r="9" fill={p.home ? '#0b5137' : era.color} className="port-pulse" />}
                 <circle
                   cx={p.x}
                   cy={p.y}
                   r={selected ? 8 : p.home ? 7 : 5.5}
-                  fill={p.home ? '#059669' : '#fff'}
+                  fill={p.home ? '#0b5137' : '#fff'}
                   stroke={p.home ? '#fff' : active ? era.color : '#9ca3af'}
                   strokeWidth={p.home ? 2.5 : 2.5}
                 />

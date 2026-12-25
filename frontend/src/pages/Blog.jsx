@@ -41,7 +41,7 @@ export default function Blog() {
         <SiteImg size="web" src="/images/homepage/homepage-bg1.jpg" alt="" className="absolute inset-0 w-full h-full object-cover opacity-25" />
         <div className="absolute inset-0 bg-gradient-to-b from-emerald-950/40 to-emerald-950" />
         <div className="relative max-w-6xl mx-auto px-4 py-16 sm:py-20">
-          <p className="text-sm font-extrabold uppercase tracking-widest text-emerald-300">The Idukki Origins Blog</p>
+          <p className="text-sm font-extrabold uppercase tracking-widest text-gold">The Idukki Origins Blog</p>
           <h1 className="mt-3 text-4xl sm:text-5xl font-black tracking-tight">Stories from the spice hills</h1>
           <p className="mt-4 max-w-2xl text-lg text-emerald-50/85">
             History, farming and cooking: everything behind the spices we bring you from Idukki, Kerala.
@@ -94,12 +94,12 @@ export default function Blog() {
           >
             <div className="relative h-64 md:h-auto min-h-72 overflow-hidden">
               <SiteImg size="web" src={featured.cover} alt={featured.coverAlt} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-              {!browsing && <span className="absolute top-4 left-4 rounded-full bg-amber-400 px-3 py-1 text-xs font-black text-amber-950">Latest</span>}
+              {!browsing && <span className="absolute top-4 left-4 rounded-full bg-gold px-3 py-1 text-xs font-black text-amber-950">Latest</span>}
             </div>
             <div className="p-6 sm:p-10 flex flex-col justify-center">
               <div className="flex flex-wrap gap-2">
                 {featured.tags.slice(0, 3).map((t) => (
-                  <span key={t} className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                  <span key={t} className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white">
                     {t}
                   </span>
                 ))}
@@ -140,7 +140,7 @@ export default function Blog() {
         <div className="mt-12 rounded-3xl bg-emerald-50 border border-emerald-100 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <p className="text-lg font-black text-emerald-950">More stories are on the way</p>
-            <p className="text-sm text-emerald-900/70">Next up: how our farmers harvest and sun-dry green cardamom.</p>
+            <p className="text-sm text-emerald-900/85">Next up: how our farmers harvest and sun-dry green cardamom.</p>
           </div>
           <Link to="/shop" className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white hover:bg-emerald-800">
             Shop spices <ArrowRight className="w-4 h-4" />

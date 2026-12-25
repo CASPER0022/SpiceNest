@@ -190,7 +190,7 @@ export default function TrackOrder() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 min-h-[80vh]">
       {/* Page Title */}
       <div className="text-center mb-12">
-        <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100 mb-3">
+        <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-white bg-emerald-700 px-3 py-1 rounded-full mb-3">
           <Truck size={12} /> Idukki Origins Logistics
         </span>
         <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Track Your Spices</h1>
@@ -234,7 +234,7 @@ export default function TrackOrder() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider py-4 rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 transform hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full bg-emerald-600 hover:bg-emerald-800 text-white text-xs font-black uppercase tracking-wider py-4 rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 transform hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? (
               <Loader2 className="animate-spin" size={16} />
@@ -271,11 +271,11 @@ export default function TrackOrder() {
           <div className="space-y-3">
             {(showAllOrders ? recentOrders : recentOrders.slice(0, 4)).map((item) => {
               const statusStyles = {
-                PAID: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+                PAID: 'bg-emerald-700 text-white border-emerald-700',
                 Processing: 'bg-blue-50 text-blue-700 border-blue-100',
                 Shipped: 'bg-indigo-50 text-indigo-700 border-indigo-100',
                 'On Hold': 'bg-gray-50 text-gray-600 border-gray-100',
-                Delivered: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+                Delivered: 'bg-emerald-700 text-white border-emerald-700',
                 Cancelled: 'bg-red-50 text-red-700 border-red-100',
                 'Pending Payment': 'bg-amber-50 text-amber-700 border-amber-100',
                 Refunded: 'bg-purple-50 text-purple-700 border-purple-100',
@@ -357,7 +357,7 @@ export default function TrackOrder() {
                 href={order.carrier?.url || 'https://www.indiapost.gov.in'}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-5 py-3 rounded-xl transition-colors"
+                className="shrink-0 inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-800 text-white text-sm font-bold px-5 py-3 rounded-xl transition-colors"
               >
                 Track on {order.carrier?.name || 'India Post'}
               </a>
@@ -404,7 +404,7 @@ export default function TrackOrder() {
                         <div className={`inline-block ${isCurrent ? 'scale-105' : ''} transition-transform`}>
                           <span className={`text-[10px] font-black uppercase tracking-wider block ${
                             isCurrent 
-                              ? 'text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded w-fit md:ml-auto' 
+                              ? 'text-white bg-emerald-700 px-2 py-0.5 rounded w-fit md:ml-auto' 
                               : isDone 
                                 ? 'text-emerald-600 font-black' 
                                 : 'text-gray-400'
@@ -441,12 +441,12 @@ export default function TrackOrder() {
                           {item.productImage ? (
                             <img src={item.productImage} alt={item.productName} className="w-full h-full object-cover" />
                           ) : (
-                            <span className="text-[10px] font-black text-emerald-800 uppercase bg-emerald-50 px-2 py-1 rounded">{item.weight}</span>
+                            <span className="text-[10px] font-black text-white uppercase bg-emerald-700 px-2 py-1 rounded">{item.weight}</span>
                           )}
                         </div>
                         <div className="flex flex-col">
                           <span className="text-sm font-extrabold text-gray-800 leading-snug">{item.productName}</span>
-                          <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded w-fit mt-1">{item.weight}</span>
+                          <span className="text-[10px] font-black text-white bg-emerald-700 px-2 py-0.5 rounded w-fit mt-1">{item.weight}</span>
                           <span className="text-xs text-gray-400 font-bold mt-1">Qty: {item.quantity} × {rupeesPaise(item.price)}</span>
                         </div>
                       </div>
@@ -477,7 +477,7 @@ export default function TrackOrder() {
                       return (
                         <div key={msg.id} className="p-4 bg-gray-50 border border-gray-100 rounded-2xl space-y-2">
                           <div className="flex items-center justify-between">
-                            <span className="text-[9px] font-black text-emerald-800 bg-emerald-50 border border-emerald-100/50 px-2 py-0.5 rounded uppercase tracking-wider">
+                            <span className="text-[9px] font-black text-white bg-emerald-700 px-2 py-0.5 rounded uppercase tracking-wider">
                               Farm Dispatch
                             </span>
                             <span className="text-[9px] text-gray-400 font-bold">

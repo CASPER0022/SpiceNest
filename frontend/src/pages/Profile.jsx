@@ -128,8 +128,8 @@ export default function Profile() {
         <div className="space-y-6">
           <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 text-center lg:text-left">
             <div className="relative inline-block lg:block mb-6">
-              <div className="w-24 h-24 lg:w-32 lg:h-32 bg-emerald-50 rounded-full flex items-center justify-center border-4 border-white shadow-xl mx-auto lg:mx-0">
-                <User size={48} className="text-emerald-600" />
+              <div className="w-24 h-24 lg:w-32 lg:h-32 bg-emerald-700 rounded-full flex items-center justify-center border-4 border-white shadow-xl mx-auto lg:mx-0">
+                <User size={48} className="text-white" />
               </div>
               <div className="absolute bottom-1 right-1 lg:bottom-4 lg:right-2 w-6 h-6 lg:w-8 lg:h-8 bg-emerald-500 border-4 border-white rounded-full shadow-sm"></div>
             </div>
@@ -199,7 +199,7 @@ export default function Profile() {
                     <button
                       onClick={handleSaveAddress}
                       disabled={savingAddress}
-                      className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                      className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-800 transition-colors disabled:opacity-50"
                     >
                       {savingAddress ? 'Saving...' : 'Save address'}
                     </button>

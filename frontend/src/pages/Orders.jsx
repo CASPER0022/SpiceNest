@@ -18,11 +18,11 @@ export default function Orders() {
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   const statusStyles = {
-    PAID: 'bg-emerald-50 text-emerald-800 border-emerald-150',
+    PAID: 'bg-emerald-700 text-white border-emerald-700',
     Processing: 'bg-blue-50 text-blue-800 border-blue-150',
     Shipped: 'bg-indigo-50 text-indigo-800 border-indigo-150',
     'On Hold': 'bg-gray-50 text-gray-700 border-gray-150',
-    Delivered: 'bg-emerald-50 text-emerald-800 border-emerald-150',
+    Delivered: 'bg-emerald-700 text-white border-emerald-700',
     Cancelled: 'bg-red-50 text-red-800 border-red-150',
     'Pending Payment': 'bg-amber-50 text-amber-800 border-amber-150',
     Refunded: 'bg-purple-50 text-purple-800 border-purple-150',
@@ -30,11 +30,11 @@ export default function Orders() {
   };
 
   const statusColors = {
-    PAID: 'bg-emerald-500',
+    PAID: 'bg-gold',
     Processing: 'bg-blue-500',
     Shipped: 'bg-indigo-500',
     'On Hold': 'bg-gray-400',
-    Delivered: 'bg-emerald-500',
+    Delivered: 'bg-gold',
     Cancelled: 'bg-red-500',
     'Pending Payment': 'bg-amber-500',
     Refunded: 'bg-purple-500',
@@ -209,7 +209,7 @@ export default function Orders() {
   if (orders.length === 0) {
     return (
       <div className="max-w-md mx-auto px-4 py-20 md:py-32 text-center min-h-[70vh] flex flex-col justify-center items-center">
-        <div className="w-24 h-24 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mb-8 border border-emerald-100/50 shadow-inner animate-bounce">
+        <div className="w-24 h-24 bg-emerald-700 text-white rounded-full flex items-center justify-center mb-8 shadow-inner animate-bounce">
           <Box size={44} strokeWidth={1.5} />
         </div>
         <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight mb-3">No Orders Yet</h2>
@@ -218,7 +218,7 @@ export default function Orders() {
         </p>
         <Link 
           to="/shop" 
-          className="inline-flex items-center bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-8 rounded-full shadow-lg shadow-emerald-600/20 transition-all transform hover:scale-105 active:scale-[0.98]"
+          className="inline-flex items-center bg-emerald-600 hover:bg-emerald-800 text-white font-bold py-3.5 px-8 rounded-full shadow-lg shadow-emerald-600/20 transition-all transform hover:scale-105 active:scale-[0.98]"
         >
           Explore Shop <ArrowRight size={16} className="ml-2" />
         </Link>
@@ -233,7 +233,7 @@ export default function Orders() {
           <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight uppercase">My Orders</h1>
           <p className="text-gray-500 text-sm mt-1">Manage and track your farm-fresh spice shipments.</p>
         </div>
-        <div className="bg-emerald-50 border border-emerald-100 text-emerald-800 text-xs font-bold px-4 py-2 rounded-full inline-flex items-center w-fit">
+        <div className="bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-full inline-flex items-center w-fit">
           <ShieldCheck size={14} className="mr-1.5 shrink-0" /> Secure Payments Verified
         </div>
       </div>
@@ -279,9 +279,9 @@ export default function Orders() {
 
                 <div className="flex items-center md:justify-end gap-3">
                   <span className={`text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-full flex items-center border ${
-                    statusStyles[order.status] || 'bg-emerald-50 text-emerald-800 border-emerald-150'
+                    statusStyles[order.status] || 'bg-emerald-700 text-white border-emerald-700'
                   }`}>
-                    <span className={`w-1.5 h-1.5 rounded-full mr-2 animate-ping ${statusColors[order.status] || 'bg-emerald-500'}`}></span>
+                    <span className={`w-1.5 h-1.5 rounded-full mr-2 animate-ping ${statusColors[order.status] || 'bg-gold'}`}></span>
                     {order.status}
                   </span>
                 </div>
@@ -332,7 +332,7 @@ export default function Orders() {
                     href={order.carrier?.url || 'https://www.indiapost.gov.in'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-5 py-3 rounded-xl transition-colors"
+                    className="shrink-0 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-800 text-white text-sm font-bold px-5 py-3 rounded-xl transition-colors"
                   >
                     Track on {order.carrier?.name || 'India Post'} <ExternalLink size={14} />
                   </a>

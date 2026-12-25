@@ -24,7 +24,7 @@ export default function Wishlist() {
         </div>
         <h2 className="text-xl font-black text-gray-900 uppercase tracking-tight mb-2">Your Wishlist is Empty</h2>
         <p className="text-gray-500 text-sm mb-8">Save items you love here to easily purchase them later.</p>
-        <Link to="/shop" className="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-8 rounded-full shadow-lg shadow-emerald-600/20 active:scale-95 transition-all transform hover:scale-105">
+        <Link to="/shop" className="inline-block bg-emerald-600 hover:bg-emerald-800 text-white font-bold py-3.5 px-8 rounded-full shadow-lg shadow-emerald-600/20 active:scale-95 transition-all transform hover:scale-105">
           Start Exploring
         </Link>
       </div>

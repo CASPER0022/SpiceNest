@@ -479,7 +479,7 @@ export default function ProductDetails() {
                 {selectedWeight.netWeight ? `Net wt. ${packName(selectedWeight)}` : `${selectedWeight.label} pack`}
               </span>
               {selectedWeight.discountPercent > 0 && (
-                <span className="px-2.5 py-1.5 rounded-full bg-amber-400 text-amber-950 text-sm font-black shadow-md">
+                <span className="px-2.5 py-1.5 rounded-full bg-gold text-amber-950 text-sm font-black shadow-md">
                   {selectedWeight.discountPercent}% OFF
                 </span>
               )}
@@ -568,7 +568,7 @@ export default function ProductDetails() {
               {shopCategory(product)}
             </span>
             {boxContents && (
-              <span className="px-3 py-1 text-emerald-600 text-[10px] font-bold rounded-full uppercase tracking-wider bg-emerald-50/50">
+              <span className="px-3 py-1 text-white text-[10px] font-bold rounded-full uppercase tracking-wider bg-emerald-700">
                 Spice Box
               </span>
             )}
@@ -579,8 +579,8 @@ export default function ProductDetails() {
                   Coming Soon
                 </span>
               ) : !isSoldOut ? (
-                <span className="inline-flex items-center px-3 py-1 bg-emerald-50 text-emerald-700 text-[10px] font-extrabold rounded-full border border-emerald-100 uppercase tracking-wider">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
+                <span className="inline-flex items-center px-3 py-1 bg-emerald-700 text-white text-[10px] font-extrabold rounded-full uppercase tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-gold mr-1.5 animate-pulse"></span>
                   In Stock
                 </span>
               ) : (
@@ -602,7 +602,7 @@ export default function ProductDetails() {
           <div className="flex items-center space-x-4 mb-6">
             {hasReviews ? (
               <>
-                <div className="flex text-amber-400">
+                <div className="flex text-gold">
                   {[...Array(5)].map((_, i) => {
                     const isFilled = i < Math.round(product.rating);
                     return (
@@ -626,7 +626,7 @@ export default function ProductDetails() {
                 onClick={scrollToReviewForm}
                 className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
               >
-                <Star size={16} className="text-amber-400" aria-hidden="true" />
+                <Star size={16} className="text-gold" aria-hidden="true" />
                 {existingReview ? 'Edit your review' : 'Be the first to review'}
               </button>
             )}
@@ -637,7 +637,7 @@ export default function ProductDetails() {
             {selectedWeight.discountPercent > 0 && (
               <>
                 <span className="text-lg text-gray-400 line-through font-medium pb-1">{rupees(originalPrice)}</span>
-                <span className="px-2 py-1 bg-amber-400 text-amber-950 text-xs font-bold rounded mb-1.5">{selectedWeight.discountPercent}% OFF</span>
+                <span className="px-2 py-1 bg-gold text-amber-950 text-xs font-bold rounded mb-1.5">{selectedWeight.discountPercent}% OFF</span>
               </>
             )}
           </div>
@@ -662,14 +662,14 @@ export default function ProductDetails() {
                       isOptionDisabled
                         ? 'bg-gray-50 border-gray-150 text-gray-300 cursor-not-allowed line-through opacity-50'
                         : selectedWeight.label === option.label 
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-sm shadow-emerald-600/5' 
+                          ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm' 
                           : 'border-gray-200 text-gray-600 hover:border-emerald-300'
                     }`}
                   >
                     <span className="font-bold text-sm">{option.label}</span>
                     <span className="text-[10px] opacity-80">{rupees(packPrice(product, option))}</span>
                     {option.discountPercent > 0 && !isOptionDisabled && (
-                      <span className="text-[10px] font-bold text-amber-700 leading-tight">{option.discountPercent}% off</span>
+                      <span className={`text-[10px] font-bold leading-tight ${selectedWeight.label === option.label ? 'text-gold' : 'text-amber-700'}`}>{option.discountPercent}% off</span>
                     )}
                   </button>
                 );
@@ -820,7 +820,7 @@ export default function ProductDetails() {
                 <span className="text-5xl font-black text-emerald-800 mb-2">
                   {product.rating.toFixed(1)}
                 </span>
-                <div className="flex text-amber-400 mb-2">
+                <div className="flex text-gold mb-2">
                   {[...Array(5)].map((_, i) => (
                     <Star key={i} size={20} fill={i < Math.round(product.rating) ? "currentColor" : "none"} className={i < Math.round(product.rating) ? "" : "text-gray-300"} />
                   ))}
@@ -831,7 +831,7 @@ export default function ProductDetails() {
               </>
             ) : (
               <>
-                <Star size={32} className="text-amber-400 mb-3" aria-hidden="true" />
+                <Star size={32} className="text-gold mb-3" aria-hidden="true" />
                 <span className="text-lg font-black text-gray-900">No reviews yet</span>
                 <span className="mt-1 text-sm text-gray-500">Bought this {product.slug === HONEY_SLUG ? 'honey' : 'spice'}? Be the first to tell others how you liked it.</span>
               </>
@@ -849,7 +849,7 @@ export default function ProductDetails() {
                 
                 <div className="flex items-center space-x-3">
                   <span className="text-sm font-bold text-gray-700">Your Rating:</span>
-                  <div className="flex text-amber-400">
+                  <div className="flex text-gold">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         type="button"
@@ -901,12 +901,12 @@ export default function ProductDetails() {
                   <div key={rev.id} className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-black text-sm uppercase shrink-0">
+                        <div className="w-10 h-10 rounded-full bg-emerald-700 text-white flex items-center justify-center font-black text-sm uppercase shrink-0">
                           {rev.user?.name ? rev.user.name.charAt(0) : 'U'}
                         </div>
                         <div>
                           <p className="text-sm font-black text-gray-900">{rev.user?.name || 'Anonymous User'}</p>
-                          <div className="flex text-amber-400 mt-0.5">
+                          <div className="flex text-gold mt-0.5">
                             {[...Array(5)].map((_, i) => (
                               <Star key={i} size={14} fill={i < rev.rating ? "currentColor" : "none"} className={i < rev.rating ? "" : "text-gray-300"} />
                             ))}

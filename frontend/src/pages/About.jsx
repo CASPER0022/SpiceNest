@@ -41,7 +41,7 @@ function RotatingWord() {
     return () => clearInterval(id);
   }, []);
   return (
-    <span key={i} className="inline-block text-amber-300 animate-[fadeIn_.5s_ease]">
+    <span key={i} className="inline-block text-gold animate-[fadeIn_.5s_ease]">
       {SPICE_WORDS[i]}
     </span>
   );
@@ -78,7 +78,7 @@ const LAYERS = [
     image: '/images/blog/cardamom-planting.jpg',
     alt: 'Tall shade trees over a spice farm',
     text: 'Tall trees filter the strong sun, keep the farm cool and moist, shelter the soil from heavy monsoon rain and drop leaves that become mulch. We prune them before the monsoon so each crop below gets the right amount of light.',
-    color: 'from-emerald-900 to-emerald-800'
+    color: 'bg-emerald-700'
   },
   {
     id: 'pepper',
@@ -88,7 +88,7 @@ const LAYERS = [
     image: '/images/pepper/pepper-2.jpg',
     alt: 'Green pepper spikes hanging from the vine',
     text: 'Pepper is a climbing vine. It grows up living support trees, using vertical space that would otherwise be empty, so the same land gives an extra crop.',
-    color: 'from-emerald-800 to-emerald-700'
+    color: 'bg-emerald-700'
   },
   {
     id: 'nutmeg',
@@ -98,7 +98,7 @@ const LAYERS = [
     image: '/images/homepage/homepage-bg6.jpg',
     alt: 'Nutmeg fruits on the tree, one split open to show the red mace',
     text: 'Nutmeg, clove and cocoa trees form the middle storey. They give partial shade, add leaf litter to the soil and give us three more harvests: nutmeg with its mace, clove buds picked just before they open, and cocoa pods that grow straight from the trunk.',
-    color: 'from-emerald-700 to-emerald-600'
+    color: 'bg-emerald-700'
   },
   {
     id: 'cardamom',
@@ -108,7 +108,7 @@ const LAYERS = [
     image: '/images/homepage/homepage-bg3.jpg',
     alt: 'Cardamom flowering stalks near the ground',
     text: 'Cardamom and coffee both love filtered shade and cool, moist ground: exactly what the layers above create. Cardamom’s flowering stalks creep along the forest floor, coffee bushes fill the spaces between, and both are pollinated by the bees that live in the farm.',
-    color: 'from-lime-700 to-lime-600'
+    color: 'bg-emerald-700'
   },
   {
     id: 'soil',
@@ -118,7 +118,7 @@ const LAYERS = [
     image: '/images/blog/cardamom-harvest.jpg',
     alt: 'Leaf mulch and roots on the farm floor',
     text: 'Fallen leaves, prunings and compost go back into the ground as mulch. That feeds earthworms and soil microbes, holds water through the dry months and stops the rain from washing the hillside away.',
-    color: 'from-amber-800 to-amber-700'
+    color: 'bg-amber-800'
   }
 ];
 
@@ -160,8 +160,8 @@ function FarmLayers() {
               aria-selected={selected}
               onClick={() => setActive(l.id)}
               onMouseEnter={() => setActive(l.id)}
-              className={`group relative flex items-center gap-4 rounded-2xl bg-gradient-to-r ${l.color} px-5 text-left text-white transition-all duration-300 ${
-                selected ? 'py-5 shadow-xl scale-[1.02]' : 'py-3.5 opacity-80 hover:opacity-100'
+              className={`group relative flex items-center gap-4 rounded-2xl ${l.color} px-5 text-left text-white transition-all duration-300 ${
+                selected ? 'py-5 shadow-xl scale-[1.02]' : 'py-3.5'
               }`}
               style={{ marginLeft: `${i * 4}%`, marginRight: `${(LAYERS.length - 1 - i) * 4}%` }}
             >
@@ -169,7 +169,7 @@ function FarmLayers() {
                 <Icon className={selected ? 'w-6 h-6' : 'w-5 h-5'} />
               </span>
               <span>
-                <span className="block text-[11px] font-bold uppercase tracking-widest text-white/60">{l.height}</span>
+                <span className="block text-[11px] font-bold uppercase tracking-widest text-white/75">{l.height}</span>
                 <span className="block font-extrabold">{l.name}</span>
               </span>
               <ArrowRight className={`ml-auto w-4 h-4 transition-all ${selected ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2'}`} />
@@ -205,7 +205,7 @@ export default function About() {
         <SiteImg size="web" src="/images/farmers/bibin/farm1.jpg" alt="Pepper vines on shade trees at an Idukki Origins farm" className="absolute inset-0 w-full h-full object-cover opacity-60 scale-105 animate-[heroZoom_18s_ease-out_both]" />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/60 to-emerald-950/20" />
         <div className="relative max-w-6xl mx-auto w-full px-4 pt-36 pb-16 sm:pb-20">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-emerald-200 animate-[fadeIn_.6s_ease]">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-white [&>svg]:text-gold animate-[fadeIn_.6s_ease]">
             <MapPin className="w-3.5 h-3.5" /> Kanjikuzhy, Idukki, Kerala
           </p>
           <h1 className="mt-5 max-w-3xl text-4xl sm:text-6xl font-black tracking-tight leading-[1.05] animate-[fadeIn_.8s_ease]">
@@ -265,7 +265,7 @@ export default function About() {
             <SiteImg size="thumb" src="/images/blog/cardamom-harvest.jpg" alt="Hand-picking cardamom" loading="lazy" className="rounded-3xl h-56 sm:h-72 w-full object-cover" />
             <SiteImg size="thumb" src="/images/farmers/John/farm2.jpg" alt="Clove buds on the tree" loading="lazy" className="rounded-3xl h-56 sm:h-72 w-full object-cover mt-10" />
           </div>
-          <div className="absolute -bottom-4 left-6 rounded-2xl bg-amber-400 px-5 py-3 shadow-lg">
+          <div className="absolute -bottom-4 left-6 rounded-2xl bg-gold px-5 py-3 shadow-lg">
             <p className="text-sm font-black text-amber-950">Hand-picked in Idukki</p>
           </div>
         </Reveal>
@@ -354,7 +354,7 @@ export default function About() {
             return (
               <Reveal key={p.title} delay={(i % 4) * 90}>
                 <div className="group h-full rounded-3xl bg-white border border-gray-100 p-6 hover:border-emerald-200 hover:shadow-xl hover:-translate-y-1 transition-all">
-                  <span className="flex w-12 h-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 group-hover:bg-emerald-700 group-hover:text-white transition-colors">
+                  <span className="flex w-12 h-12 items-center justify-center rounded-2xl bg-emerald-700 text-white group-hover:bg-emerald-800 transition-colors">
                     <Icon className="w-6 h-6" />
                   </span>
                   <h3 className="mt-4 font-extrabold text-gray-900">{p.title}</h3>
@@ -370,20 +370,20 @@ export default function About() {
       <section className="bg-emerald-950 text-white">
         <div className="max-w-6xl mx-auto px-4 py-20">
           <Reveal>
-            <p className="text-xs font-black text-emerald-300 uppercase tracking-widest mb-2">Farm to kitchen</p>
+            <p className="text-xs font-black text-gold uppercase tracking-widest mb-2">Farm to kitchen</p>
             <h2 className="text-3xl sm:text-4xl font-black tracking-tight">How your spices reach you</h2>
           </Reveal>
           <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-5 gap-6 relative">
-            <div className="hidden lg:block absolute top-7 left-[10%] right-[10%] h-px bg-gradient-to-r from-emerald-700 via-amber-400 to-emerald-700" aria-hidden="true" />
+            <div className="hidden lg:block absolute top-7 left-[10%] right-[10%] h-px bg-gradient-to-r from-emerald-700 via-gold to-emerald-700" aria-hidden="true" />
             {JOURNEY.map((step, i) => {
               const Icon = step.icon;
               return (
                 <Reveal key={step.title} delay={i * 120}>
                   <div className="relative text-center">
-                    <span className="relative mx-auto flex w-14 h-14 items-center justify-center rounded-full bg-emerald-800 border-2 border-amber-400 text-amber-300">
+                    <span className="relative mx-auto flex w-14 h-14 items-center justify-center rounded-full bg-emerald-700 border-2 border-gold text-gold">
                       <Icon className="w-6 h-6" />
                     </span>
-                    <p className="mt-2 text-xs font-black text-emerald-400">Step {i + 1}</p>
+                    <p className="mt-2 text-xs font-black text-gold">Step {i + 1}</p>
                     <h3 className="mt-1 text-lg font-extrabold">{step.title}</h3>
                     <p className="mt-1 text-sm text-emerald-100/75 leading-relaxed">{step.text}</p>
                   </div>

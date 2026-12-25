@@ -17,11 +17,11 @@ const SORTS = [
   { id: 'lowest', label: 'Lowest rated' }
 ];
 
-const AVATAR_COLORS = ['bg-emerald-600', 'bg-amber-500', 'bg-sky-600', 'bg-rose-500', 'bg-violet-600', 'bg-lime-600'];
+const AVATAR_COLORS = ['bg-emerald-600', 'bg-amber-500', 'bg-sky-600', 'bg-rose-500', 'bg-violet-600', 'bg-stone-600'];
 
 function Stars({ value, size = 'w-4 h-4' }) {
   return (
-    <span className="inline-flex gap-0.5 text-amber-400" aria-label={`${value} out of 5 stars`}>
+    <span className="inline-flex gap-0.5 text-gold" aria-label={`${value} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Star key={i} className={`${size} ${i <= Math.round(value) ? 'fill-current' : 'text-gray-300'}`} />
       ))}
@@ -130,15 +130,15 @@ function RatingSummary({ summary, starFilter, onStar }) {
               onClick={() => onStar(selected ? 0 : star)}
               aria-pressed={selected}
               className={`group flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors disabled:cursor-default ${
-                selected ? 'bg-amber-50 ring-2 ring-amber-300' : 'enabled:hover:bg-gray-50'
+                selected ? 'bg-amber-50 ring-2 ring-gold' : 'enabled:hover:bg-gray-50'
               }`}
             >
               <span className="w-10 shrink-0 inline-flex items-center gap-1 text-sm font-black text-gray-700">
-                {star} <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                {star} <Star className="w-3.5 h-3.5 fill-gold text-gold" />
               </span>
               <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100">
                 <span
-                  className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-[width] duration-1000 ease-out motion-reduce:transition-none"
+                  className="absolute inset-y-0 left-0 rounded-full bg-gold transition-[width] duration-1000 ease-out motion-reduce:transition-none"
                   style={{ width: animate ? `${pct}%` : '0%' }}
                 />
               </span>
@@ -219,7 +219,7 @@ export default function Reviews() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/60 to-emerald-950/20" />
         <div className="relative max-w-6xl mx-auto w-full px-4 pt-36 pb-28 sm:pb-32">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-emerald-200 animate-[fadeIn_.6s_ease]">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-white [&>svg]:text-gold animate-[fadeIn_.6s_ease]">
             <UserCheck className="w-3.5 h-3.5" /> Only verified buyers can review
           </p>
           <h1 className="mt-5 max-w-3xl text-4xl sm:text-6xl font-black tracking-tight leading-[1.05] animate-[fadeIn_.8s_ease]">
@@ -259,8 +259,8 @@ export default function Reviews() {
       {featured && (
         <section className="max-w-4xl mx-auto px-4 pt-14">
           <Reveal>
-            <figure className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-800 to-emerald-950 p-8 sm:p-10 text-white">
-              <MessageSquareQuote className="w-10 h-10 text-amber-300" />
+            <figure className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 to-emerald-950 p-8 sm:p-10 text-white">
+              <MessageSquareQuote className="w-10 h-10 text-gold" />
               <blockquote className="mt-4 text-xl sm:text-2xl font-bold leading-snug">“{featured.comment}”</blockquote>
               <figcaption className="mt-5 flex flex-wrap items-center gap-3 text-emerald-100">
                 <Stars value={5} />
@@ -402,21 +402,21 @@ export default function Reviews() {
       {/* Trust + CTA */}
       <section className="max-w-6xl mx-auto px-4 pb-20">
         <Reveal>
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-800 to-emerald-950 px-6 py-12 sm:px-12 text-white">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 to-emerald-950 px-6 py-12 sm:px-12 text-white">
             <SiteImg size="thumb" loading="lazy" src="/images/pepper/pepper-1.jpg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-15" />
             <div className="relative grid lg:grid-cols-[1.2fr_1fr] gap-8 items-center">
               <div>
-                <ShieldCheck className="w-10 h-10 text-amber-300" />
+                <ShieldCheck className="w-10 h-10 text-gold" />
                 <h2 className="mt-3 text-3xl sm:text-4xl font-black tracking-tight">Honest reviews, by design</h2>
                 <ul className="mt-5 space-y-2 text-emerald-50/90">
                   <li className="flex gap-2">
-                    <BadgeCheck className="w-5 h-5 shrink-0 text-amber-300" /> Only customers who bought a product can review it.
+                    <BadgeCheck className="w-5 h-5 shrink-0 text-gold" /> Only customers who bought a product can review it.
                   </li>
                   <li className="flex gap-2">
-                    <BadgeCheck className="w-5 h-5 shrink-0 text-amber-300" /> One review per customer per product, which they can update later.
+                    <BadgeCheck className="w-5 h-5 shrink-0 text-gold" /> One review per customer per product, which they can update later.
                   </li>
                   <li className="flex gap-2">
-                    <BadgeCheck className="w-5 h-5 shrink-0 text-amber-300" /> Not happy with an order? Tell us first and we will make it right.
+                    <BadgeCheck className="w-5 h-5 shrink-0 text-gold" /> Not happy with an order? Tell us first and we will make it right.
                   </li>
                 </ul>
               </div>

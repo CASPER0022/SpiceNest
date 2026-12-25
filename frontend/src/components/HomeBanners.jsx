@@ -44,7 +44,7 @@ export default function HomeBanners({ products }) {
           return (
             <div
               key={banner.id}
-              className={`absolute inset-0 transition-[opacity,visibility] duration-1000 ease-in-out ${active ? 'opacity-100' : 'opacity-0 invisible'} ${banner.dark ? 'text-white' : 'text-[#12301f]'}`}
+              className={`absolute inset-0 transition-[opacity,visibility] duration-1000 ease-in-out ${active ? 'opacity-100' : 'opacity-0 invisible'} ${banner.dark ? 'text-white' : 'text-emerald-900'}`}
               style={{ background: banner.background }}
             >
               {(active || index === next || shown.has(index)) && (
@@ -70,8 +70,8 @@ export default function HomeBanners({ products }) {
                   to={banner.to || `/product/${banner.product}`}
                   className={`mt-[2.4vw] md:mt-[min(1.8vw,2.8vh)] inline-flex items-center gap-2.5 rounded-full px-5 py-2.5 md:px-7 md:py-3 wide:px-9 wide:py-4 text-[0.9375rem] md:text-base wide:text-xl font-bold shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 ${
                     banner.dark
-                      ? 'bg-white text-[#12301f] hover:bg-emerald-50 focus-visible:outline-white'
-                      : 'bg-[#0b5137] text-white hover:bg-[#08402b] focus-visible:outline-[#0b5137]'
+                      ? 'bg-white text-emerald-900 hover:bg-emerald-50 focus-visible:outline-white'
+                      : 'bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:outline-emerald-700'
                   }`}
                 >
                   {banner.button}
@@ -86,7 +86,7 @@ export default function HomeBanners({ products }) {
             It waits while the keyboard is on a banner; with reduced motion the banners only change by hand */}
         <div className="absolute inset-x-0 bottom-1.5 md:bottom-[min(1.4vw,2vh)] max-w-7xl mx-auto md:px-6 lg:px-8 flex justify-center md:justify-start pointer-events-none">
           {/* Phones: on a dark pill, so the bars show on every photo */}
-          <div className="relative flex px-1.5 md:px-0 md:gap-2 pointer-events-auto max-md:before:absolute max-md:before:inset-x-0 max-md:before:inset-y-[3px] max-md:before:rounded-full max-md:before:bg-[#12271e]/55">
+          <div className="relative flex px-1.5 md:px-0 md:gap-2 pointer-events-auto max-md:before:absolute max-md:before:inset-x-0 max-md:before:inset-y-[3px] max-md:before:rounded-full max-md:before:bg-emerald-950/65">
             {BANNERS.map((banner, index) => (
               <button
                 key={banner.id}
@@ -94,7 +94,7 @@ export default function HomeBanners({ products }) {
                 onClick={() => goTo(index)}
                 aria-label={`Banner ${index + 1} of ${BANNERS.length}: ${banner.title.replace('\n', ' ')}`}
                 aria-current={index === current}
-                className={`relative px-[3px] md:px-0 py-2.5 cursor-pointer rounded focus-visible:outline-2 text-white ${BANNERS[current].dark ? '' : 'md:text-[#12301f]'}`}
+                className={`relative px-[3px] md:px-0 py-2.5 cursor-pointer rounded focus-visible:outline-2 text-white ${BANNERS[current].dark ? '' : 'md:text-emerald-900'}`}
               >
                 <span className="block h-[3px] w-[min(5.6vw,2.5rem)] md:w-[clamp(1.75rem,3vw,3.5rem)] overflow-hidden rounded-full bg-current/35 md:bg-current/25">
                   {index === current && (
@@ -110,12 +110,12 @@ export default function HomeBanners({ products }) {
         </div>
       </div>
 
-      <div className="hidden md:block bg-[#12271e] text-white">
+      <div className="hidden md:block bg-emerald-950 text-white">
         {/* The extra space on the right keeps the last words clear of the round WhatsApp button */}
         <ul className="max-w-7xl mx-auto pl-6 lg:pl-8 pr-24 min-[1450px]:pr-8 flex items-center justify-between gap-4 py-4 text-xs lg:text-sm font-bold">
           {FACTS.map((fact) => (
             <li key={fact} className="flex items-center gap-2">
-              <CheckCircle2 size={16} aria-hidden="true" className="shrink-0 text-emerald-400" />
+              <CheckCircle2 size={16} aria-hidden="true" className="shrink-0" />
               {fact}
             </li>
           ))}

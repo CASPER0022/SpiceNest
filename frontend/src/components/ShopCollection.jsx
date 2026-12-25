@@ -89,7 +89,7 @@ export default function ShopCollection({ products }) {
         <ul className="grid grid-cols-2 lg:grid-cols-[3fr_1fr_1fr] lg:grid-rows-2 gap-3.5 sm:gap-5 lg:gap-6 lg:aspect-[1216/544] wide:aspect-[1616/680]">
           {CARDS.map(({ title, text, to, matches, computer, phone, place, size }) => (
             <li key={title} className={`${place} lg:aspect-auto min-w-0`}>
-              <Link to={to} className="group relative block h-full overflow-hidden rounded-3xl bg-[#e9dfd0] text-[#12301f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600">
+              <Link to={to} className="group relative block h-full overflow-hidden rounded-3xl bg-[#e9dfd0] text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600">
                 <picture>
                   <source media="(min-width: 1024px)" srcSet={computer} />
                   <img src={phone} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />

@@ -125,7 +125,7 @@ export default function ResetPassword() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-4 rounded-2xl transition-all shadow-lg shadow-emerald-600/20 flex items-center justify-center disabled:opacity-75 disabled:pointer-events-none active:scale-[0.98] mt-6"
+                  className="w-full bg-emerald-600 hover:bg-emerald-800 text-white font-bold py-3.5 px-4 rounded-2xl transition-all shadow-lg shadow-emerald-600/20 flex items-center justify-center disabled:opacity-75 disabled:pointer-events-none active:scale-[0.98] mt-6"
                 >
                   {loading ? (
                     <>
@@ -151,7 +151,7 @@ export default function ResetPassword() {
             </p>
             <button
               onClick={() => navigate('/login')}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-4 rounded-2xl transition-all shadow-lg shadow-emerald-600/20 flex items-center justify-center active:scale-[0.98]"
+              className="w-full bg-emerald-600 hover:bg-emerald-800 text-white font-bold py-3.5 px-4 rounded-2xl transition-all shadow-lg shadow-emerald-600/20 flex items-center justify-center active:scale-[0.98]"
             >
               Back to Login
             </button>

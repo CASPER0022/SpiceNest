@@ -527,7 +527,7 @@ export default function Cart() {
           contact: address.mobileNumber
         },
         theme: {
-          color: '#059669' // Emerald Green brand color
+          color: '#0b5137' // the site's green (index.css)
         }
       };
 
@@ -600,7 +600,7 @@ export default function Cart() {
             <button
               onClick={handleSaveAddress} // closes the form itself once saved, and moves the page to the summary
               disabled={isSavingAddress}
-              className="w-full !mt-6 bg-emerald-600 text-white font-bold py-4 px-4 rounded-xl text-lg hover:bg-emerald-700 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
+              className="w-full !mt-6 bg-emerald-600 text-white font-bold py-4 px-4 rounded-xl text-lg hover:bg-emerald-800 transition-colors flex items-center justify-center disabled:opacity-50 shadow-md"
             >
               {isSavingAddress ? 'Saving...' : <><Check size={20} className="mr-2" /> Save & Deliver Here</>}
             </button>
@@ -628,7 +628,7 @@ export default function Cart() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
         <h2 className="text-3xl font-bold text-gray-900 mb-6">Your Cart is Empty</h2>
         <p className="text-gray-500 mb-8">Looks like you haven't added any spices yet.</p>
-        <Link to="/shop" className="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-8 rounded-full transition-colors duration-200">
+        <Link to="/shop" className="inline-block bg-emerald-600 hover:bg-emerald-800 text-white font-bold py-3 px-8 rounded-full transition-colors duration-200">
           Start Shopping
         </Link>
       </div>
@@ -708,11 +708,11 @@ export default function Cart() {
                 </button>
               </div>
             ) : appliedCoupon ? (
-              <div className="flex items-center justify-between bg-emerald-100 text-emerald-800 p-3 rounded-xl text-sm font-black border border-emerald-200">
+              <div className="flex items-center justify-between bg-emerald-700 text-white p-3 rounded-xl text-sm font-black">
                 <span>🎉 Coupon Applied: {appliedCoupon.code} (-{rupees(appliedCoupon.discount)})</span>
                 <button 
                   onClick={removeCoupon} 
-                  className="text-xs bg-emerald-200 hover:bg-emerald-300 text-emerald-950 font-bold px-3 py-1.5 rounded-lg cursor-pointer transition-colors"
+                  className="text-xs bg-white hover:bg-emerald-50 text-emerald-950 font-bold px-3 py-1.5 rounded-lg cursor-pointer transition-colors"
                 >
                   Remove Coupon
                 </button>
@@ -741,7 +741,7 @@ export default function Cart() {
                         setCouponError('Invalid coupon code.');
                       }
                     }}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl text-sm cursor-pointer transition-colors shadow-md shadow-emerald-600/10"
+                    className="bg-emerald-600 hover:bg-emerald-800 text-white font-bold px-6 py-3 rounded-xl text-sm cursor-pointer transition-colors shadow-md shadow-emerald-600/10"
                   >
                     Apply
                   </button>
@@ -758,14 +758,14 @@ export default function Cart() {
                         className="flex items-center justify-between p-3.5 bg-emerald-50/20 border border-dashed border-emerald-200 rounded-2xl hover:bg-emerald-50/40 transition-all duration-200 group"
                       >
                         <div className="space-y-1">
-                          <span className="inline-block bg-emerald-100 text-emerald-800 text-[10px] font-black tracking-widest px-2.5 py-1 rounded-md border border-emerald-250 uppercase">
+                          <span className="inline-block bg-emerald-700 text-white text-[10px] font-black tracking-widest px-2.5 py-1 rounded-md uppercase">
                             {coupon.code}
                           </span>
                           <p className="text-xs text-gray-500 font-bold leading-relaxed pr-4">{coupon.description}</p>
                         </div>
                         <button
                           onClick={() => applyCoupon(coupon)}
-                          className="text-xs font-black text-emerald-700 hover:text-emerald-50 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-600 border border-emerald-200 hover:border-transparent py-2 px-5 rounded-xl cursor-pointer transition-all duration-200 shrink-0 shadow-sm hover:shadow-md"
+                          className="text-xs font-black text-white bg-emerald-700 hover:bg-emerald-800 py-2 px-5 rounded-xl cursor-pointer transition-all duration-200 shrink-0 shadow-sm hover:shadow-md"
                         >
                           Apply
                         </button>
@@ -876,7 +876,7 @@ export default function Cart() {
               id="pay-button"
               onClick={handleCheckout} 
               disabled={isProcessing || isSavingAddress || Boolean(shownCouponProblem) || shippingStatus === 'loading' || paymentNotice?.kind === 'paid'}
-              className={`w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-transform duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${isProcessing ? 'opacity-70 cursor-not-allowed' : ''}`}
+              className={`w-full bg-emerald-600 hover:bg-emerald-800 text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-transform duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${isProcessing ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               {isProcessing ? 'Connecting...' : (
                 <>

@@ -133,7 +133,7 @@ function Lightbox({ photos, index, onClose, onMove }) {
               type="button"
               onClick={() => onMove(i - index)}
               aria-label={`Show ${p.title}`}
-              className={`h-12 w-16 shrink-0 overflow-hidden rounded-lg transition-all ${i === index ? 'ring-2 ring-amber-300 opacity-100' : 'opacity-40 hover:opacity-80'}`}
+              className={`h-12 w-16 shrink-0 overflow-hidden rounded-lg transition-all ${i === index ? 'ring-2 ring-gold opacity-100' : 'opacity-40 hover:opacity-80'}`}
             >
               <SiteImg size="thumb" src={p.src} alt="" loading="lazy" className="h-full w-full object-cover" />
             </button>
@@ -166,7 +166,7 @@ export default function Gallery() {
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/70 to-emerald-950/30" />
         <div className="relative max-w-6xl mx-auto w-full px-4 pt-36 pb-16 sm:pb-20">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-emerald-200 animate-[fadeIn_.6s_ease]">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-white [&>svg]:text-gold animate-[fadeIn_.6s_ease]">
             <Camera className="w-3.5 h-3.5" /> {PHOTOS.length} photos from Idukki
           </p>
           <h1 className="mt-5 max-w-3xl text-4xl sm:text-6xl font-black tracking-tight leading-[1.05] animate-[fadeIn_.8s_ease]">Life on a spice farm.</h1>

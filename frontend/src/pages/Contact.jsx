@@ -333,7 +333,7 @@ export default function Contact() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/60 to-emerald-950/20" />
         <div className="relative max-w-6xl mx-auto w-full px-4 pt-36 pb-24 sm:pb-28">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-emerald-200 animate-[fadeIn_.6s_ease]">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-white [&>svg]:text-gold animate-[fadeIn_.6s_ease]">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75 motion-reduce:animate-none" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
@@ -392,7 +392,7 @@ export default function Contact() {
                   to={item.to}
                   className="group flex items-center gap-4 rounded-2xl bg-white border border-gray-100 p-4 hover:border-emerald-200 hover:shadow-md transition-all"
                 >
-                  <span className="w-11 h-11 shrink-0 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                  <span className="w-11 h-11 shrink-0 rounded-xl bg-emerald-700 text-white flex items-center justify-center">
                     <Icon className="w-5 h-5" />
                   </span>
                   <span className="flex-1 min-w-0">
@@ -453,7 +453,7 @@ export default function Contact() {
       {/* Social */}
       <section className="max-w-6xl mx-auto px-4 pb-20">
         <Reveal>
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-800 to-emerald-950 px-6 py-12 sm:px-12 text-white">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 to-emerald-950 px-6 py-12 sm:px-12 text-white">
             <SiteImg size="thumb" loading="lazy" src="/images/blog/cardamom-harvest.jpg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-15" />
             <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-6">
               <div className="max-w-xl">

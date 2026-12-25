@@ -78,7 +78,7 @@ export default function Navbar() {
               <ShoppingCart size={18} className="mr-1 shrink-0" />
               Cart
               {cartCount > 0 && (
-                <span className="absolute -top-2 -right-3 bg-emerald-600 text-white rounded-full text-[10px] font-bold w-4 h-4 flex items-center justify-center">
+                <span className="absolute -top-2 -right-3 bg-gold text-amber-950 rounded-full text-[10px] font-bold w-4 h-4 flex items-center justify-center">
                   {cartCount}
                 </span>
               )}
@@ -92,7 +92,7 @@ export default function Navbar() {
             ) : (
               <div className={`flex items-center space-x-2 lg:space-x-4 border-l pl-2 lg:pl-4 ${borderClass} shrink-0`}>
                 <Link to="/login" className={`text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${textClass}`}>Login</Link>
-                <Link to="/signup" className="text-xs lg:text-sm font-bold bg-emerald-600 text-white px-4 py-2 rounded-full hover:bg-emerald-700 shadow-md transition-all transform hover:scale-105 whitespace-nowrap">Sign Up</Link>
+                <Link to="/signup" className="text-xs lg:text-sm font-bold bg-emerald-600 text-white px-4 py-2 rounded-full hover:bg-emerald-800 shadow-md transition-all transform hover:scale-105 whitespace-nowrap">Sign Up</Link>
               </div>
             )}
           </div>
@@ -101,7 +101,7 @@ export default function Navbar() {
             <button onClick={() => setIsCartOpen(true)} className={`mr-4 relative ${textClass}`}>
               <ShoppingCart size={20} />
               {cartCount > 0 && (
-                <span className="absolute -top-2 -right-2 bg-emerald-600 text-white rounded-full text-[10px] font-bold w-4 h-4 flex items-center justify-center">
+                <span className="absolute -top-2 -right-2 bg-gold text-amber-950 rounded-full text-[10px] font-bold w-4 h-4 flex items-center justify-center">
                   {cartCount}
                 </span>
               )}

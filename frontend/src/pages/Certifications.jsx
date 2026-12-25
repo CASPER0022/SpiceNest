@@ -53,7 +53,7 @@ function Details({ reg }) {
           ['Location', 'Kanjikuzhy, Idukki, Kerala 685606']
         ].map(([label, value, mono]) => (
           <div key={label} className="border-t border-white/10 pt-4">
-            <dt className="text-[11px] font-black uppercase tracking-widest text-emerald-300/80">{label}</dt>
+            <dt className="text-[11px] font-black uppercase tracking-widest text-gold">{label}</dt>
             <dd className={`mt-1 text-emerald-50 ${mono ? 'font-mono text-lg font-bold tracking-wide [overflow-wrap:anywhere]' : 'font-semibold'}`}>{value}</dd>
           </div>
         ))}
@@ -98,7 +98,7 @@ function QualityChecklist() {
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <span className="w-11 h-11 rounded-2xl bg-emerald-700 text-white flex items-center justify-center">
                 <Icon className="w-5 h-5" />
               </span>
               <span
@@ -135,7 +135,7 @@ export default function Certifications() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/60 to-emerald-950/20" />
         <div className="relative max-w-6xl mx-auto w-full px-4 pt-36 pb-12 sm:pb-16">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-emerald-200 animate-[fadeIn_.6s_ease]">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-white [&>svg]:text-gold animate-[fadeIn_.6s_ease]">
             <ShieldCheck className="w-3.5 h-3.5" /> Registered and compliant
           </p>
           <h1 className="mt-5 max-w-3xl text-4xl sm:text-6xl font-black tracking-tight leading-[1.05] animate-[fadeIn_.8s_ease]">
@@ -147,7 +147,7 @@ export default function Certifications() {
           <div className="mt-8 flex flex-wrap gap-2 animate-[fadeIn_1.2s_ease]">
             {REGISTRATIONS.map((r) => (
               <span key={r.id} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-4 py-2 text-sm font-extrabold">
-                <BadgeCheck className="w-4 h-4 text-amber-300" /> {r.short} registered
+                <BadgeCheck className="w-4 h-4 text-gold" /> {r.short} registered
               </span>
             ))}
           </div>
@@ -200,11 +200,11 @@ export default function Certifications() {
       {/* CTA */}
       <section className="max-w-6xl mx-auto px-4 pb-20">
         <Reveal>
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-800 to-emerald-950 px-6 py-12 sm:px-12 text-white">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 to-emerald-950 px-6 py-12 sm:px-12 text-white">
             <SiteImg size="thumb" loading="lazy" src="/images/blog/cardamom-curing.jpg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-15" />
             <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-6">
               <div className="max-w-xl">
-                <FileCheck2 className="w-10 h-10 text-amber-300" />
+                <FileCheck2 className="w-10 h-10 text-gold" />
                 <h2 className="mt-3 text-3xl sm:text-4xl font-black tracking-tight">Need our documents for your business?</h2>
                 <p className="mt-3 text-emerald-50/85 text-lg">
                   Buying for a shop, restaurant or company and need copies of our registrations? Ask us and we will send them.

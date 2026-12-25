@@ -14,7 +14,7 @@ export default function NotFound() {
         The link may be old or mistyped. Our spices are still here, fresh from the farms of Idukki.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link to="/shop" className="rounded-full bg-emerald-600 px-6 py-3 font-bold text-white hover:bg-emerald-700 transition-colors">
+        <Link to="/shop" className="rounded-full bg-emerald-600 px-6 py-3 font-bold text-white hover:bg-emerald-800 transition-colors">
           Shop spices
         </Link>
         <Link to="/" className="rounded-full border border-gray-300 px-6 py-3 font-bold text-gray-700 hover:bg-gray-50 transition-colors">

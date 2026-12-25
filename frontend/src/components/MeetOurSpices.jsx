@@ -39,7 +39,7 @@ const POSTERS = [
     title: ['Every fruit hides', <span key="lace" className="text-[#a3111f]">one red lace.</span>],
     titleClassName: 'text-[10.8cqw]',
     text: ['Whole mace (javitri),', 'peeled by hand.'],
-    className: 'bg-[#dfe8df] text-[#12301f]'
+    className: 'bg-[#dfe8df] text-emerald-900'
   }
 ];
 

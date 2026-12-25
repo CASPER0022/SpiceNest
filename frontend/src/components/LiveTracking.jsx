@@ -6,9 +6,9 @@ import { Truck, PackageCheck, Package, MapPin, Undo2 } from 'lucide-react';
 
 const STATE_STYLES = {
   'awaiting-pickup': { icon: Package, tone: 'text-amber-700 bg-amber-50 border-amber-100' },
-  'in-transit': { icon: Truck, tone: 'text-emerald-700 bg-emerald-50 border-emerald-100' },
-  'out-for-delivery': { icon: Truck, tone: 'text-emerald-800 bg-emerald-100 border-emerald-200' },
-  delivered: { icon: PackageCheck, tone: 'text-emerald-800 bg-emerald-100 border-emerald-200' },
+  'in-transit': { icon: Truck, tone: 'text-white bg-emerald-700 border-emerald-700' },
+  'out-for-delivery': { icon: Truck, tone: 'text-white bg-emerald-700 border-emerald-700' },
+  delivered: { icon: PackageCheck, tone: 'text-white bg-emerald-700 border-emerald-700' },
   returning: { icon: Undo2, tone: 'text-rose-700 bg-rose-50 border-rose-100' }
 };
 

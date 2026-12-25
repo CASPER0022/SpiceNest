@@ -30,7 +30,7 @@ function ItemImage({ src, alt }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
     return (
-      <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0" aria-hidden="true">
+      <div className="w-12 h-12 rounded-xl bg-emerald-700 flex items-center justify-center text-white shrink-0" aria-hidden="true">
         <Package size={20} />
       </div>
     );
@@ -155,7 +155,7 @@ export default function Success() {
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-gray-800 truncate">{item.productName || item.product?.name || 'Product'}</p>
                         <p className="text-xs text-gray-500">
-                          <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">{item.weight}</span>
+                          <span className="font-bold text-white bg-emerald-700 px-1.5 py-0.5 rounded">{item.weight}</span>
                           <span className="ml-2">× {item.quantity}</span>
                         </p>
                       </div>
@@ -204,7 +204,7 @@ export default function Success() {
           <div className="mt-12 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3">
             <Link
               to={trackingLink(order)}
-              className="inline-flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold py-4 px-8 rounded-full hover:bg-emerald-700 transition-colors shadow-lg"
+              className="inline-flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold py-4 px-8 rounded-full hover:bg-emerald-800 transition-colors shadow-lg"
             >
               <Truck size={18} /> Track your order
             </Link>
