@@ -63,8 +63,8 @@ const SOURCES = {
     image: '/images/farmers/bibin/farm2.jpg',
     alt: 'Cardamom plants under shade trees in Idukki',
     title: 'Bought from suppliers we trust',
-    text: 'For spices we do not grow ourselves, and when our own harvest runs short, we buy from trusted suppliers. Every lot is checked for colour, size, aroma, cleanliness and dryness before we accept it, and then packed by hand in Idukki.',
-    points: ['Chosen for quality, not just price', 'Every lot checked before we buy it', 'Cleaned and packed by hand in Idukki']
+    text: 'For spices we do not grow ourselves, and when our own harvest runs short, we buy from trusted suppliers. Every lot is checked for colour, size, aroma, cleanliness and dryness before we accept it, and then packed in Idukki.',
+    points: ['Chosen for quality, not just price', 'Every lot checked before we buy it', 'Cleaned and packed in Idukki']
   }
 };
 
@@ -137,7 +137,7 @@ const JOURNEY = [
   { icon: Tractor, title: 'Grown', text: 'On our own farms in Idukki, or bought from trusted suppliers.' },
   { icon: Scissors, title: 'Harvested', text: 'At the right ripeness, in rounds through the season.' },
   { icon: Sun, title: 'Cured and dried', text: 'Slowly and carefully, to keep colour, oils and aroma.' },
-  { icon: BadgeCheck, title: 'Checked and packed', text: 'Cleaned, quality-checked and packed by hand in Idukki.' },
+  { icon: BadgeCheck, title: 'Checked and packed', text: 'Cleaned, quality-checked and packed in Idukki.' },
   { icon: MapPin, title: 'Delivered', text: 'Shipped straight to your door, anywhere in India.' }
 ];
 
@@ -213,7 +213,7 @@ export default function About() {
           </h1>
           <p className="mt-5 max-w-2xl text-lg sm:text-xl text-emerald-50/90 animate-[fadeIn_1s_ease]">
             Idukki Origins grows spices, coffee and cocoa on its own land in the Cardamom Hills and buys the rest from suppliers we trust, to bring you <RotatingWord /> that is
-            whole, fresh and packed by hand.
+            whole, fresh and hand-picked.
           </p>
           <div className="mt-8 flex flex-wrap gap-3 animate-[fadeIn_1.2s_ease]">
             <Link to="/shop" className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-extrabold text-emerald-800 hover:bg-emerald-50 transition-colors">
@@ -231,7 +231,7 @@ export default function About() {
         <div className="grid grid-cols-2 gap-3 rounded-3xl bg-white shadow-xl border border-gray-100 p-4 sm:p-6">
           {[
             { value: 100, suffix: '%', label: 'whole spices, nothing blended in' },
-            { value: 100, suffix: '%', label: 'checked and packed by hand in Idukki' }
+            { value: 100, suffix: '%', label: 'checked and packed in Idukki' }
           ].map((stat) => (
             <div key={stat.label} className="rounded-2xl bg-emerald-50/60 p-4 text-center">
               <p className="text-3xl sm:text-4xl font-black text-emerald-800">
@@ -256,7 +256,7 @@ export default function About() {
             </p>
             <p>
               We started Idukki Origins to change that. We grow spices on our own farms, buy the rest from suppliers we trust, check every lot, and pack it
-              by hand in Idukki before it goes to your home.
+              in Idukki before it goes to your home.
             </p>
           </div>
         </Reveal>
@@ -266,7 +266,7 @@ export default function About() {
             <SiteImg size="thumb" src="/images/farmers/John/farm2.jpg" alt="Clove buds on the tree" loading="lazy" className="rounded-3xl h-56 sm:h-72 w-full object-cover mt-10" />
           </div>
           <div className="absolute -bottom-4 left-6 rounded-2xl bg-amber-400 px-5 py-3 shadow-lg">
-            <p className="text-sm font-black text-amber-950">Packed by hand in Idukki</p>
+            <p className="text-sm font-black text-amber-950">Hand-picked in Idukki</p>
           </div>
         </Reveal>
       </section>

@@ -84,7 +84,7 @@ const STEPS = [
     image: '/images/cardamom/cardamom-pouch.jpg',
     alt: 'Idukki Origins cardamom pouch',
     contain: true,
-    text: 'Most cardamom is sold through the Spices Board e-auctions at Puttady in Idukki and Bodinayakanur in Tamil Nadu, then passes through several traders. We buy directly from our farmers instead, and pack the whole pods by hand in Idukki, in pouches that keep out light and air.'
+    text: 'Most cardamom is sold through the Spices Board e-auctions at Puttady in Idukki and Bodinayakanur in Tamil Nadu, then passes through several traders. We buy hand-picked pods directly from our farmers instead, and pack them whole in Idukki, in pouches that keep out light and air.'
   },
   {
     icon: Truck,

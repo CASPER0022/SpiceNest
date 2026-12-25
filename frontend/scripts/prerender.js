@@ -28,6 +28,7 @@ import Markdown from 'react-markdown';
 import { loadEnv } from 'vite';
 
 import { PAGE_META } from '../src/data/pageMeta.js';
+import { BANNERS } from '../src/data/homeBanners.js';
 import { BLOG_POSTS, sortedPosts, formatPostDate, postsForProduct } from '../src/data/blogPosts.js';
 import { POST_BLOCKS } from '../src/data/blogPostBlocks.js';
 import { PRODUCT_FACTS, localNames } from '../src/data/productFacts.js';
@@ -129,7 +130,8 @@ const HIDE_STYLE = '<style>@media (scripting: enabled) { #prerendered { display:
  * @param {string} [page.image]     link-preview picture (site path or URL)
  * @param {string} [page.type]      og:type: website, product, article or profile
  * @param {object[]} [page.jsonLd]  [id, data] pairs; the ids match the app's useJsonLd ids
- * @param {string} [page.preloadImage]  the page's first large photo, fetched before the app's scripts run
+ * @param {string|{computer: string, phone: string}} [page.preloadImage]  the page's first large photo,
+ *   fetched before the app's scripts run (or two, when phones get a different photo)
  * @param {string} [page.preloadData]   an API address the page asks for first (e.g. /api/products/cardamom)
  * @param {string} [page.preloadCode]   the page's own script (a built file name starting with this), e.g. 'ProductDetails'
  * @param {string} page.body        main text (HTML)
@@ -177,12 +179,14 @@ function renderPage({ path, title, description, image, type = 'website', jsonLd 
 // Asks the browser to download a page's first large photo straight away, instead of after the app's
 // scripts have run (it is usually the largest thing on screen). Same versions and the same phone /
 // computer split as SiteImg size="web", so the photo is downloaded only once.
-function preloadLinks(src) {
+function preloadLinks(photo) {
+  const src = photo?.computer || photo;
+  const phoneOriginal = photo?.phone || photo;
   const built = (path) => path && path !== src && existsSync(join(DIST, decodeURI(path)));
   const tag = (path, media) => `<link rel="preload" as="image" href="${escapeHtml(encodeURI(path))}"${media ? ` media="${media}"` : ''} fetchpriority="high" />`;
   if (!src || !built(webSrc(src))) return [];
-  if (hasPhoneVersion(src) && built(phoneSrc(src))) {
-    return [tag(phoneSrc(src), '(max-width: 767px)'), tag(webSrc(src), '(min-width: 768px)')];
+  if (hasPhoneVersion(phoneOriginal) && built(phoneSrc(phoneOriginal))) {
+    return [tag(phoneSrc(phoneOriginal), '(max-width: 767px)'), tag(webSrc(src), '(min-width: 768px)')];
   }
   return [tag(webSrc(src))];
 }
@@ -377,6 +381,7 @@ const add = (page) => pages.push(page);
 add({
   path: '/',
   title: null,
+  preloadImage: BANNERS[0].photo,
   body: `<h1>${escapeHtml(HOME_TITLE)}</h1>
 <p>${escapeHtml(DEFAULT_DESCRIPTION)}</p>
 <h2>Our spices</h2>

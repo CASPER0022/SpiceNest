@@ -249,7 +249,7 @@ export const POST_BLOCKS = {
     { type: 'h2', id: 'to-your-table', text: 'From Idukki to your table' },
     {
       type: 'p',
-      text: 'Usually, dried cardamom is sold at auction and then passes from trader to wholesaler to shop, sometimes over months. We keep it simple: we buy **directly from our farmers in Idukki**, pack the whole pods by hand, and send them straight to you anywhere in India. Fresher cardamom, and a fairer price for the people who grew it.'
+      text: 'Usually, dried cardamom is sold at auction and then passes from trader to wholesaler to shop, sometimes over months. We keep it simple: we buy hand-picked cardamom **directly from our farmers in Idukki**, pack the pods whole, and send them straight to you anywhere in India. Fresher cardamom, and a fairer price for the people who grew it.'
     },
     { type: 'h2', id: 'using-cardamom', text: 'Getting the most from your cardamom' },
     {
@@ -412,7 +412,7 @@ export const POST_BLOCKS = {
     },
     {
       type: 'p',
-      text: 'At Idukki Origins we keep the route as short as we can. We buy pepper, cardamom, cloves, nutmeg and mace **directly from farmers in Idukki**, pack them by hand, and send them straight to homes across India. The spice is the same one that sailed to Rome; the journey is just a lot shorter now.'
+      text: 'At Idukki Origins we keep the route as short as we can. We buy hand-picked pepper, cardamom, cloves, nutmeg and mace **directly from farmers in Idukki** and send them straight to homes across India. The spice is the same one that sailed to Rome; the journey is just a lot shorter now.'
     },
     {
       type: 'quiz',

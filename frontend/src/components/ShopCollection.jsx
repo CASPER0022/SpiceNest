@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { webSrc, phoneSrc, thumbSrc } from '../utils/images';
-import { packsFor, packPrice, packName, isBox, isComingSoon } from '../utils/packs';
+import { isBox } from '../utils/packs';
+import { priceLine } from '../utils/priceLine';
 import { shopCategory } from '../data/collections';
 
 // Text sizes by card size. The vw parts keep the words clear of the pictures on small phones and small laptops
@@ -76,25 +77,11 @@ const CARDS = [
   }
 ];
 
-// "From ₹80 / 100g", "From ₹680": the cheapest smallest pack among a card's products, from the live
-// product list (so it follows price changes), or "Coming soon" while all of them are sold out.
-// Empty until the list has loaded, so no made-up price is shown.
-function priceLine(products, matches) {
-  const found = products.filter((product) => matches(product) && Number(product.price) > 0);
-  if (found.length === 0) return '';
-  if (found.every(isComingSoon)) return 'Coming soon';
-  const { product, pack, price } = found
-    .map((product) => ({ product, pack: packsFor(product)[0], price: Math.round(packPrice(product, packsFor(product)[0])) }))
-    .sort((a, b) => a.price - b.price)[0];
-  const size = pack.netWeight ? packName(pack) : pack.label;
-  return `From ₹${price.toLocaleString('en-IN')}${isBox(product) ? '' : ` / ${size}`}`;
-}
-
 export default function ShopCollection({ products }) {
   return (
     <section aria-labelledby="shop-the-collection" className="bg-gray-50 pt-8 pb-8 md:pt-16 md:pb-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <p className="text-xs font-black text-emerald-700 uppercase tracking-widest mb-1.5">Packed by hand in Idukki</p>
+        <p className="text-xs font-black text-emerald-700 uppercase tracking-widest mb-1.5">Hand-picked in Idukki</p>
         <h2 id="shop-the-collection" className="mb-5 md:mb-8 text-[1.75rem] md:text-4xl font-black text-gray-900 tracking-tight">Shop the Collection</h2>
 
         {/* Phones and tablets: Whole Spices, then two cards side by side, then Honey across.

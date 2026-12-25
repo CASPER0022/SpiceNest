@@ -12,7 +12,7 @@ export default function ShippingPolicy() {
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-emerald-800">Where we deliver</h2>
           <p>
-            We deliver to <strong>all of India</strong>. Every order is packed by hand in Idukki, Kerala, and sent with our courier partners
+            We deliver to <strong>all of India</strong>. Every order is packed in Idukki, Kerala, and sent with our courier partners
             <strong> Delhivery</strong>, <strong>DTDC</strong> and <strong>India Post</strong>. We choose the one that serves your PIN code best; India Post reaches
             even the most remote PIN codes.
           </p>

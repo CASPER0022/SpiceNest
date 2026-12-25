@@ -19,6 +19,9 @@ from PIL import Image, ImageOps
 
 IMAGES = Path(__file__).resolve().parent.parent / 'public' / 'images'
 OUTPUTS = {'thumbs': (600, 78), 'web': (1600, 76), 'phone': (1000, 72)}  # folder: (max width, WebP quality)
+# The home page banners' computer photos are extra wide with plain backgrounds, where stronger
+# compression would show as faint blocks
+SPECIAL = {('web', 'homepage/banners'): (2520, 90)}
 ONLY_FOR = {'phone': {'homepage', 'blog'}}  # versions made only for these photo folders
 PHOTO_TYPES = {'.jpg', '.jpeg', '.png', '.webp'}
 
@@ -34,6 +37,7 @@ def main():
     made = skipped = 0
     for photo, rel in photos():
         for out, (width, quality) in OUTPUTS.items():
+            width, quality = SPECIAL.get((out, rel.parent.as_posix()), (width, quality))
             if out in ONLY_FOR and rel.parts[0] not in ONLY_FOR[out]:
                 continue
             target = IMAGES / out / rel.with_suffix('.webp')
