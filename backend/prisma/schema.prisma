@@ -214,7 +214,7 @@ model Expense {
   description String   // may be empty
   spice       String?  // which spice was bought, as named in the shop then
   weightKg    Float?   // spices bought
-  pieces      Int?     // how many boxes, pouches or packaging pieces; for address label rolls, how many labels
+  pieces      Int?     // how many boxes, pouches or packaging pieces
   paidTo      String?
   paidWith    String?  // "UPI" | "Card" | "Bank transfer" | "Cash"
   note        String?  @db.Text

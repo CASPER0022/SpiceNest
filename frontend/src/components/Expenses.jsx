@@ -8,13 +8,11 @@ import { isBox } from '../utils/packs';
 
 // Keep these lists in step with backend/routes/expenses.js
 const CATEGORIES = [
-  'Spices Stock', 'Spice boxes & pouches', 'Packaging', 'Address Label Roll', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
+  'Spices Stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
   'Salaries & wages', 'Rent & electricity', 'Travel & fuel', 'Licences, taxes & fees', 'Other'
 ];
 const SPICES = 'Spices Stock'; // asks for the spice and its weight
-const COUNTED = ['Spice boxes & pouches', 'Packaging', 'Address Label Roll']; // asks for the number
-const LABELS = 'Address Label Roll'; // counted in labels, not rolls: one order uses one label
-const unitOf = (category) => (category === LABELS ? 'label' : 'piece');
+const COUNTED = ['Spice boxes & pouches', 'Packaging']; // asks for the number
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
 
 const today = () => {
@@ -31,10 +29,10 @@ const newestFirst = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
 const total = (list) => list.reduce((sum, expense) => sum + expense.amount, 0);
 // What to call an expense: the spice, what it was for, or its category when both were left empty
 const nameOf = (expense) => expense.spice || expense.description || expense.category;
-// "10 kg at ₹1,840.00 per kg", "500 pieces at ₹4.30 each" or "2,000 labels at ₹0.60 each"
-const quantityText = ({ amount, category, weightKg, pieces }) => {
+// "10 kg at ₹1,840.00 per kg" or "500 pieces at ₹4.30 each"
+const quantityText = ({ amount, weightKg, pieces }) => {
   if (weightKg) return `${weightKg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} kg at ${rupeesPaise(amount / weightKg)} per kg`;
-  if (pieces) return `${pieces.toLocaleString('en-IN')} ${unitOf(category)}${pieces === 1 ? '' : 's'}${pieces > 1 ? ` at ${rupeesPaise(amount / pieces)} each` : ''}`;
+  if (pieces) return `${pieces.toLocaleString('en-IN')} piece${pieces === 1 ? '' : 's'}${pieces > 1 ? ` at ${rupeesPaise(amount / pieces)} each` : ''}`;
   return '';
 };
 const countText = (n) => `${n} expense${n === 1 ? '' : 's'}`;
@@ -136,7 +134,7 @@ export default function Expenses({ apiUrl, products }) {
     }
     const pieces = COUNTED.includes(fields.category) && fields.pieces.trim() ? readNumber(fields.pieces) : null;
     if (pieces !== null && !(Number.isInteger(pieces) && pieces > 0)) {
-      toast.error(`Enter how many ${unitOf(fields.category)}s, for example ${fields.category === LABELS ? 2000 : 100}`);
+      toast.error('Enter how many pieces, for example 100');
       return;
     }
     setBusy(true);
@@ -233,8 +231,8 @@ export default function Expenses({ apiUrl, products }) {
           </>
         )}
         {COUNTED.includes(form.category) && (
-          <Field label={`Number of ${unitOf(form.category)}s`} optional>
-            <input inputMode="numeric" autoComplete="off" value={form.pieces} onChange={set('pieces')} placeholder={form.category === LABELS ? '2000 (4 rolls of 500)' : '100'} className={inputClass} />
+          <Field label="Number of pieces" optional>
+            <input inputMode="numeric" autoComplete="off" value={form.pieces} onChange={set('pieces')} placeholder="100" className={inputClass} />
           </Field>
         )}
         <Field label="What was it for?" optional>
@@ -242,7 +240,7 @@ export default function Expenses({ apiUrl, products }) {
             maxLength={200}
             value={form.description}
             onChange={set('description')}
-            placeholder={form.category === SPICES ? 'New stock' : form.category === LABELS ? '4 x 6 inch labels' : COUNTED.includes(form.category) ? 'Carton boxes' : 'Label printer'}
+            placeholder={form.category === SPICES ? 'New stock' : COUNTED.includes(form.category) ? 'Carton boxes' : 'Label printer'}
             className={inputClass}
           />
         </Field>
