@@ -5,7 +5,7 @@ import {
   Package, Calendar, CreditCard, ChevronDown, ChevronUp, MapPin, 
   TrendingUp, Layers, Users, ShoppingBag, Percent, ArrowRightLeft, IndianRupee, Activity,
   ArrowLeft, Mail, Clock, Globe, Search, Trash2, Download, Phone, Info, Scale, FileText,
-  AlertTriangle
+  AlertTriangle, Truck
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import TaxReport from '../components/TaxReport';
@@ -752,6 +752,9 @@ export default function Dashboard() {
       setDelhiveryShip(d => d && d.id === id ? { ...d, loading: false, error: err.message } : d);
     }
   };
+  // "Ship via Delhivery" is offered (Order Registry and order page) while the order is paid and has
+  // no tracking number yet, as the server requires
+  const canShipWithDelhivery = (order) => !order.trackingNumber && ['PAID', 'Processing'].includes(order.status);
   const openDelhiveryShip = (order, customerName) => {
     setDelhiveryShip({ id: order.id, customerName, grams: '', l: '', b: '', h: '', mode: 'S', quote: null, loading: true, shipping: false, error: '' });
     loadDelhiveryQuote(order.id);
@@ -1818,7 +1821,7 @@ export default function Dashboard() {
       </label>
     );
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={() => !d.shipping && setDelhiveryShip(null)}>
+      <div className="fixed inset-0 z-50 m-0 flex items-center justify-center bg-black/40 px-4" onClick={() => !d.shipping && setDelhiveryShip(null)}>
         <div role="dialog" aria-modal="true" aria-labelledby="delhivery-title" className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           <h3 id="delhivery-title" className="text-lg font-black text-gray-900 mb-1">Ship via Delhivery · Order #{d.id}</h3>
           <p className="text-sm text-gray-500 mb-5">{d.customerName}{delhiveryQuote ? ` · ${delhiveryQuote.city ? `${delhiveryQuote.city} ` : ''}${delhiveryQuote.pin}` : ''}</p>
@@ -1949,6 +1952,29 @@ export default function Dashboard() {
               <Clock size={14} className="text-gray-400" />
               <span>{formattedTime}</span>
             </div>
+            {canShipWithDelhivery(selectedOrder) && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {/* It ships to the saved address, so not while the address is being edited */}
+                <button
+                  type="button"
+                  onClick={() => openDelhiveryShip(selectedOrder, customerName)}
+                  disabled={isEditingAddress}
+                  title={isEditingAddress ? 'Save or cancel the address changes first' : "See the weight, box and Delhivery's price, then ship it with Delhivery"}
+                  className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-white bg-red-600 hover:bg-red-700 px-4 py-2.5 rounded-xl shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Truck size={16} aria-hidden="true" /> Ship via Delhivery
+                </button>
+                {isEditingAddress && <span className="text-xs font-bold text-gray-500">Save or cancel the address changes first</span>}
+                {plannedCarrier(selectedOrder.address) === 'india-post' && (
+                  <span
+                    title="Delhivery doesn't deliver to this PIN code. Send it by India Post, then add the tracking number."
+                    className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg"
+                  >
+                    Send by India Post
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           <div className="text-left md:text-right">
             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Total Transaction Amount</span>
@@ -3668,7 +3694,6 @@ export default function Dashboard() {
                     <th scope="col" className="px-4 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Order ID</th>
                     <th scope="col" className="px-4 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Customer</th>
                     <th scope="col" className="px-4 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Contact</th>
-                    <th scope="col" className="px-4 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Address</th>
                     <th scope="col" className="px-4 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Date Mapped</th>
                     <th scope="col" className="px-4 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Total Paid</th>
                     <th scope="col" className="px-4 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Payment Status</th>
@@ -3680,7 +3705,7 @@ export default function Dashboard() {
                 <tbody className="bg-white divide-y divide-gray-50">
                   {filteredRegistryOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="px-6 py-16 text-center">
+                      <td colSpan={9} className="px-6 py-16 text-center">
                         <div className="flex flex-col items-center justify-center space-y-3">
                           <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
                             <Search size={22} />
@@ -3808,7 +3833,6 @@ export default function Dashboard() {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-5 text-xs text-gray-600 min-w-[14rem] max-w-xs">{formatAbandonedAddress(address) || '-'}</td>
                         <td className="px-4 py-5 whitespace-nowrap text-sm font-medium text-gray-600">
                           {new Date(order.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
                         </td>
@@ -3862,7 +3886,7 @@ export default function Dashboard() {
                             </button>
                           )}
                           {/* Delhivery doesn't deliver to this PIN code (found at checkout): it goes by India Post */}
-                          {!order.trackingNumber && ['PAID', 'Processing'].includes(order.status) && plannedCarrier(order.address) === 'india-post' && (
+                          {canShipWithDelhivery(order) && plannedCarrier(order.address) === 'india-post' && (
                             <span
                               title="Delhivery doesn't deliver to this PIN code. Send it by India Post, then add the tracking number."
                               className="mt-1.5 block w-fit text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg"
@@ -3870,7 +3894,7 @@ export default function Dashboard() {
                               Send by India Post
                             </span>
                           )}
-                          {!order.trackingNumber && ['PAID', 'Processing'].includes(order.status) && (
+                          {canShipWithDelhivery(order) && (
                             <button
                               onClick={() => openDelhiveryShip(order, customerName)}
                               title="See the weight, box and Delhivery's price, then ship it with Delhivery"
