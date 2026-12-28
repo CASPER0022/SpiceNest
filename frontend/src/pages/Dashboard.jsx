@@ -644,12 +644,40 @@ export default function Dashboard() {
     }
   };
 
-  const handleStatusChange = async (orderId, newStatus) => {
+  // Cancelled / Refunded: a window first, to choose the email to the customer (closingOrder)
+  const [closingOrder, setClosingOrder] = useState(null); // { id, customerName, email, total, status, notify, amount, note, byHand, saving }
+  const askBeforeClosing = (order, status) => {
+    const address = parseAddress(order.address) || {};
+    const email = (order.userId ? order.user?.email : address?.email) || '';
+    setClosingOrder({
+      id: order.id, status, email, total: order.totalAmount, byHand: Boolean(address?.payment),
+      customerName: order.user?.name || address?.fullName || 'Guest',
+      notify: Boolean(email),
+      // The policy promises the full amount only while the parcel has not gone out
+      amount: status === 'Refunded' || ['PAID', 'Processing', 'On Hold'].includes(order.status) ? String(order.totalAmount) : '',
+      note: '', saving: false
+    });
+  };
+  const handleCloseOrder = async (e) => {
+    e.preventDefault();
+    const { id, status, notify, amount, note } = closingOrder;
+    setClosingOrder(o => ({ ...o, saving: true }));
+    const done = await handleStatusChange(id, status, notify ? { emailCustomer: true, refundAmount: amount.trim() === '' ? null : Number(amount), note } : {});
+    setClosingOrder(o => done ? null : { ...o, saving: false });
+  };
+
+  // closing: what the Cancelled / Refunded window chose. Returns true when the status was changed.
+  const handleStatusChange = async (orderId, newStatus, closing = null) => {
     // Paid -> Processing emails the customer "We are packing your order", so check first
     const current = orders.find(o => o.id === orderId);
     if (current?.status === 'PAID' && newStatus === 'Processing'
       && !window.confirm(`Move order #${orderId} to Processing?\n\nThe customer will be emailed that their order is being packed.`)) {
-      return;
+      return false;
+    }
+    // Not for orders that were never paid, or a refunded one set to Cancelled: no email goes out then
+    if (!closing && current && (newStatus === 'Refunded' || (newStatus === 'Cancelled' && !['Refunded', 'Failed', 'Pending Payment'].includes(current.status)))) {
+      askBeforeClosing(current, newStatus);
+      return false;
     }
     try {
       const token = localStorage.getItem('token');
@@ -659,7 +687,7 @@ export default function Dashboard() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ status: newStatus })
+        body: JSON.stringify({ status: newStatus, ...closing })
       });
 
       const data = await res.json().catch(() => ({}));
@@ -671,8 +699,10 @@ export default function Dashboard() {
         prevOrders.map(o => o.id === orderId ? { ...o, status: newStatus } : o)
       );
       // Cancelled / Refunded / Failed put the stock back; changing back takes it out again
+      const emailNote = data.closedEmail ? '. The email is on its way to the customer.' : '';
+      if (data.closedEmail) setTimeout(() => setHistoryVersion(v => v + 1), 4000);
       if (data.stockChange) {
-        toast.success(`Order #${orderId} updated to ${newStatus}, stock ${data.stockChange === 'restored' ? 'added back' : 'deducted again'}`);
+        toast.success(`Order #${orderId} updated to ${newStatus}, stock ${data.stockChange === 'restored' ? 'added back' : 'deducted again'}${emailNote}`);
         const prodRes = await fetch(`${API_URL}/api/products?includeOutOfStock=1`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -684,11 +714,13 @@ export default function Dashboard() {
         toast.success(`Order #${orderId} marked Delivered. "Delivered" email is on its way to the customer.`);
         setTimeout(() => setHistoryVersion(v => v + 1), 4000);
       } else {
-        toast.success(`Order #${orderId} updated to ${newStatus}`);
+        toast.success(`Order #${orderId} updated to ${newStatus}${emailNote}`);
       }
+      return true;
     } catch (err) {
       console.error(err);
       toast.error(err.message || 'Error updating order status');
+      return false;
     }
   };
 
@@ -1698,6 +1730,107 @@ export default function Dashboard() {
 
   const graph = generateGraphData();
 
+  // Before an order becomes Cancelled or Refunded. Shown on both the Order Registry and the order details page.
+  const closingRefund = closingOrder?.status === 'Refunded';
+  const updateClosing = (changes) => setClosingOrder(o => ({ ...o, ...changes }));
+  const closingModal = closingOrder && (
+      <div
+        className="fixed inset-0 z-50 m-0 flex items-center justify-center bg-black/40 px-4"
+        onClick={() => !closingOrder.saving && setClosingOrder(null)}
+      >
+        <form
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="closing-title"
+          className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl p-6 sm:p-8"
+          onClick={(e) => e.stopPropagation()}
+          onSubmit={handleCloseOrder}
+        >
+          <h3 id="closing-title" className="text-lg font-black text-gray-900 mb-1">
+            {closingRefund ? `Mark order #${closingOrder.id} as refunded?` : `Cancel order #${closingOrder.id}?`}
+          </h3>
+          <p className="text-sm text-gray-500 mb-4">{closingOrder.customerName} · {rupeesPaise(closingOrder.total)} paid</p>
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl p-3 mb-5">
+            <strong>This does not send any money.</strong>{' '}
+            {closingRefund
+              ? `${closingOrder.byHand ? 'Send the money back to the customer' : 'Refund it in Razorpay'} first, then continue here.`
+              : closingOrder.byHand ? 'If you owe a refund, send it to the customer yourself.' : 'If you owe a refund, make it in Razorpay.'}
+          </p>
+          <label className={`flex items-start gap-3 text-sm text-gray-700 mb-4 ${closingOrder.email ? 'cursor-pointer' : ''}`}>
+            <input
+              type="checkbox"
+              checked={closingOrder.notify}
+              disabled={!closingOrder.email}
+              onChange={(e) => updateClosing({ notify: e.target.checked })}
+              className="mt-0.5 w-4 h-4 accent-emerald-600"
+            />
+            <span className="min-w-0">
+              <span className="font-bold">Email the customer</span>
+              <span className="block text-xs text-gray-500 break-words">{closingOrder.email || 'No email address on this order'}</span>
+            </span>
+          </label>
+          {closingOrder.notify && (
+            <>
+              <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2" htmlFor="closing-amount">
+                {closingRefund ? 'Amount you refunded' : 'Refund the email promises'}
+              </label>
+              <div className="flex items-center border border-gray-300 rounded-xl focus-within:ring-2 focus-within:ring-emerald-500 overflow-hidden">
+                <span className="pl-3 text-base font-bold text-gray-500">₹</span>
+                <input
+                  id="closing-amount"
+                  type="number"
+                  inputMode="decimal"
+                  min="1"
+                  max={closingOrder.total}
+                  step="0.01"
+                  required={closingRefund}
+                  value={closingOrder.amount}
+                  onChange={(e) => updateClosing({ amount: e.target.value })}
+                  className="w-full p-3 text-base font-bold text-gray-900 outline-none"
+                />
+              </div>
+              <p className={`text-xs mt-2 mb-4 ${closingRefund && !closingOrder.amount.trim() ? 'text-red-600 font-bold' : 'text-gray-500'}`}>
+                {closingRefund
+                  ? closingOrder.amount.trim()
+                    ? 'The email says it is on its way, usually 5–7 working days.'
+                    : 'Enter the amount you refunded. The email cannot go out without it.'
+                  : closingOrder.amount.trim()
+                    ? 'The email says you will send it within 2 working days, as your Refund Policy does.'
+                    : 'Left empty: the email says you will write about the payment separately.'}
+              </p>
+              <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2" htmlFor="closing-note">Note to the customer (optional)</label>
+              <textarea
+                id="closing-note"
+                rows={2}
+                maxLength={300}
+                value={closingOrder.note}
+                onChange={(e) => updateClosing({ note: e.target.value })}
+                placeholder={closingRefund ? 'e.g. Sorry about the torn pouch.' : 'e.g. As you asked, we have cancelled your order.'}
+                className="w-full text-sm p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </>
+          )}
+          <div className="flex flex-wrap justify-end gap-3 mt-5">
+            <button
+              type="button"
+              onClick={() => setClosingOrder(null)}
+              disabled={closingOrder.saving}
+              className="px-4 py-2 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition-colors disabled:opacity-50"
+            >
+              Go back
+            </button>
+            <button
+              type="submit"
+              disabled={closingOrder.saving}
+              className={`px-4 py-2 rounded-xl text-sm font-bold text-white transition-colors disabled:opacity-50 ${closingRefund ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'}`}
+            >
+              {closingOrder.saving ? 'Saving...' : `${closingRefund ? 'Mark refunded' : 'Cancel order'}${closingOrder.notify ? ' and email' : ''}`}
+            </button>
+          </div>
+        </form>
+      </div>
+  );
+
   // Courier tracking number pop-up. Shown on both the Order Registry and the order details page.
   const trackingModal = trackingEdit && (
       <div
@@ -2037,6 +2170,7 @@ export default function Dashboard() {
             />
             {trackingModal}
             {delhiveryModal}
+            {closingModal}
 
             {/* Recipient Shipping Details Card */}
             <div className="bg-white rounded-3xl border border-gray-150 p-6 md:p-8 shadow-sm">
@@ -3941,6 +4075,7 @@ export default function Dashboard() {
           {/* Courier tracking number */}
           {trackingModal}
             {delhiveryModal}
+          {closingModal}
 
           {/* Delete order confirmation */}
           {orderToDelete && (

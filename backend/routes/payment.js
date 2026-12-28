@@ -4,7 +4,7 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import pkg from '@prisma/client';
 import prisma from '../db.js';
-import { sendOrderConfirmation, sendNewOrderAlert, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing, sendOrderDelivered, sendDeliveryFailed } from '../utils/emailService.js';
+import { sendOrderConfirmation, sendNewOrderAlert, sendCustomAdminMessage, sendShippingUpdate, sendOrderProcessing, sendOrderDelivered, sendDeliveryFailed, sendOrderClosed } from '../utils/emailService.js';
 import { plainPersonName } from '../utils/personName.js';
 import { CARRIERS, DEFAULT_CARRIER, carrierFor, trackingInfo } from '../utils/carriers.js';
 import { invalidateProducts } from '../utils/cache.js';
@@ -563,6 +563,45 @@ async function sendDeliveredEmail(orderId, actor = null) {
 const becameDelivered = (result) => result && result.oldStatus !== 'Delivered' && result.order.status === 'Delivered';
 function sendDeliveredInBackground(orderId, actor) {
   sendDeliveredEmail(orderId, actor).catch((e) => console.error('Delivered email task failed:', e));
+}
+
+// "Your order has been cancelled" / "Your refund is on its way" email. Not automatic: sent only when
+// the admin asks for it while setting Cancelled or Refunded, with the amount they typed. It moves no
+// money: refunds are made in Razorpay. Records the result in the order history.
+// opts: { amount: rupees or null, note }
+async function sendClosedEmail(orderId, status, { amount, note }, actor = null) {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+  if (!order) return;
+  const recipient = await orderRecipient(order);
+  if (!recipient) return;
+  const address = parseAddress(order.address);
+  // Guests' typed names are only used when they are a plain personal name
+  const name = order.userId ? (address.fullName || '') : plainPersonName(address.fullName);
+  const refunded = status === 'Refunded';
+  const sent = await sendOrderClosed(recipient, name, order, { refunded, amount, note, paidBy: address.payment?.method || '' });
+  const what = `"${refunded ? 'Your refund is on its way' : 'Your order has been cancelled'}" email${amount ? ` (refund of ₹${amount.toFixed(2)})` : ''}`;
+  await logOrderEvents([{ orderId, type: 'email', actor, message: sent ? `${what} sent to ${recipient}.` : `${what} to ${recipient} could not be sent.` }]);
+}
+// Cancelling an order that was never paid, or is already refunded, is nothing to write about
+const becameClosed = (result) => result && result.oldStatus !== result.order.status
+  && (result.order.status === 'Refunded' || (result.order.status === 'Cancelled' && !['Refunded', 'Failed', 'Pending Payment'].includes(result.oldStatus)));
+function sendClosedInBackground(orderId, status, opts, actor) {
+  sendClosedEmail(orderId, status, opts, actor).catch((e) => console.error('Cancelled / refunded email task failed:', e));
+}
+// The dashboard's { emailCustomer, refundAmount, note } for that email: null when not asked for,
+// { error } when the amount or the note is not usable.
+function readClosedEmail({ emailCustomer, refundAmount, note }, status, total) {
+  if (emailCustomer !== true || !['Cancelled', 'Refunded'].includes(status)) return null;
+  const text = typeof note === 'string' ? note.replace(/\s+/g, ' ').trim() : '';
+  if (text.length > 300) return { error: 'The note to the customer can have up to 300 letters.' };
+  if (refundAmount === null || refundAmount === undefined || refundAmount === '') {
+    return status === 'Refunded' ? { error: 'Enter the amount you refunded.' } : { amount: null, note: text };
+  }
+  const amount = Math.round(Number(refundAmount) * 100) / 100;
+  if (!Number.isFinite(amount) || amount < 1 || amount > total + 0.005) {
+    return { error: `The refund must be between ₹1 and the ₹${total.toFixed(2)} the customer paid.` };
+  }
+  return { amount, note: text };
 }
 
 // First-order coupons (e.g. STARTER) are for customers who have never ordered before, guests
@@ -1580,6 +1619,11 @@ router.put('/admin/orders/:id/status', verifyToken, async (req, res) => {
     if (!Number.isInteger(orderId) || orderId <= 0) {
       return res.status(400).json({ error: 'Invalid order ID' });
     }
+    // Checked before the status changes, so a wrong amount changes nothing
+    const before = await prisma.order.findUnique({ where: { id: orderId }, select: { totalAmount: true } });
+    if (!before) return res.status(404).json({ error: 'Order not found' });
+    const closedOptions = readClosedEmail(req.body, status, before.totalAmount);
+    if (closedOptions?.error) return res.status(400).json({ error: closedOptions.error });
     const result = await prisma.$transaction((tx) => setOrderStatus(tx, orderId, status), TX_OPTIONS);
     if (!result) {
       return res.status(404).json({ error: 'Order not found' });
@@ -1593,8 +1637,10 @@ router.put('/admin/orders/:id/status', verifyToken, async (req, res) => {
     if (packingEmail) sendProcessingInBackground(orderId, adminUser.email);
     const deliveredEmail = becameDelivered(result);
     if (deliveredEmail) sendDeliveredInBackground(orderId, adminUser.email);
+    const closedEmail = Boolean(closedOptions) && becameClosed(result);
+    if (closedEmail) sendClosedInBackground(orderId, status, closedOptions, adminUser.email);
 
-    res.json({ success: true, order: result.order, stockChange: result.stockChange, packingEmail, deliveredEmail });
+    res.json({ success: true, order: result.order, stockChange: result.stockChange, packingEmail, deliveredEmail, closedEmail });
   } catch (error) {
     console.error('Update order status error:', error);
     res.status(500).json({ error: 'Failed to update order status' });

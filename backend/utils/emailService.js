@@ -1152,6 +1152,171 @@ export async function sendOrderDelivered(to, name, order, { trackingUrl = '', re
   }
 }
 
+// ---------- Order cancelled / refunded emails ----------
+// The timings are the ones promised on the Refund Policy page: started within 2 working days, then
+// usually 5-7 working days for the bank to show it.
+const REFUND_TO = { upi: 'the UPI account you paid with', bank: 'the bank account you paid from', cash: '' }; // manual orders
+const REFUND_TO_ONLINE = 'the UPI, card, bank account or wallet you paid with';
+
+/**
+ * HTML of the "your order has been cancelled" and "your refund is on its way" emails (also used for
+ * previews).
+ * @param {object} order - Order with items
+ * @param {object} opts - { name, refunded, amount, paidBy, note }
+ *   refunded: false = cancelled, the refund (if any) is still to come; true = the money has been sent
+ *   amount: rupees going back; null (cancelled only) = we will write about the payment separately
+ *   paidBy: 'upi' | 'bank' | 'cash' for an order entered by hand, else paid online
+ *   note: a line from the shop to the customer
+ */
+export function orderClosedHtml(order, { name = '', refunded = false, amount = null, paidBy = '', note = '' } = {}) {
+  const g = orderGoods(order);
+  const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
+  const logo = absoluteImageUrl('/images/logo.jpg');
+  const money = amount ? rupeesText(amount) : '';
+  const partial = amount && amount < order.totalAmount - 0.005;
+  const cash = paidBy === 'cash';
+  const goesTo = REFUND_TO[paidBy] ?? REFUND_TO_ONLINE;
+  const number = `<strong style="color:#ffffff;">#${escapeHtml(order.id)}</strong>`;
+  const refundLine = cash
+    ? (refunded ? 'We have returned this money to you.' : 'We will contact you to return this money.')
+    : (refunded ? `Sent back to ${goesTo}.` : `Going back to ${goesTo}. You don't need to do anything.`);
+  const preheader = refunded
+    ? `${money} ${cash ? 'has been returned to you.' : 'is on its way back to you.'}`
+    : money ? `${money} will be refunded to you.` : 'We will write to you about your payment.';
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>${refunded ? 'Refund for' : 'Cancelled:'} your Idukki Origins order #${escapeHtml(order.id)}</title>
+</head>
+<body style="margin:0;padding:0;background:${BRAND.cream};">
+  <div style="display:none;max-height:0;overflow:hidden;">${preheader}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.cream};">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${BRAND.paper};border:1px solid ${BRAND.line};border-radius:16px;overflow:hidden;">
+
+        <!-- Logo -->
+        <tr><td align="center" style="padding:24px 24px 16px;">
+          <img src="${escapeHtml(logo)}" width="120" alt="Idukki Origins" style="display:block;width:120px;height:auto;border:0;">
+          <div style="margin-top:8px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.earth};">${g.tagline}</div>
+        </td></tr>
+
+        <!-- Heading -->
+        <tr><td style="padding:28px 32px 26px;background:${BRAND.green};">
+          <div style="font-family:${SERIF};font-size:28px;line-height:1.25;color:#ffffff;">${refunded ? (cash ? 'Your order is refunded' : 'Your refund is on its way') : 'Your order has been cancelled'}</div>
+          <div style="margin-top:10px;font-family:${SANS};font-size:15px;line-height:1.6;color:#d9e8d4;">
+            Hi${firstName ? ` ${firstName}` : ''}, ${refunded
+              ? `we have refunded <strong style="color:#ffffff;">${money}</strong> for your order ${number}.`
+              : `your order ${number} has been cancelled.${money ? ' Your refund details are below.' : ''}`}
+          </div>
+          <div style="margin-top:18px;">${orderSummaryRow(order, 'ORDERED')}</div>
+        </td></tr>
+${note ? `
+        <!-- Note from the shop -->
+        <tr><td style="padding:26px 32px 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="border-left:3px solid ${BRAND.earth};padding:4px 0 4px 14px;font-family:${SANS};font-size:15px;line-height:1.6;color:${BRAND.ink};">${escapeHtml(note)}</td>
+          </tr></table>
+        </td></tr>` : ''}
+${money ? `
+        <!-- Refund -->
+        <tr><td style="padding:26px 32px 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="background:${BRAND.greenSoft};border-radius:12px;padding:18px 20px;font-family:${SANS};">
+              <div style="font-size:11px;letter-spacing:1px;color:${BRAND.muted};">YOUR REFUND</div>
+              <div style="margin-top:4px;font-family:${SERIF};font-size:28px;color:${BRAND.green};">${money}</div>
+              <div style="margin-top:6px;font-size:14px;line-height:1.6;color:${BRAND.ink};">${partial ? `Part of the ${rupeesText(order.totalAmount)} you paid. ` : ''}${refundLine}</div>
+            </td>
+          </tr></table>
+        </td></tr>
+${cash ? '' : `
+        <tr><td style="padding:26px 26px 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            ${refunded
+              ? `${progressStep('Approved', 'Your refund is confirmed.', true)}
+            ${progressStep('Sent', 'We have sent the money back.', true)}
+            ${progressStep('With you', 'Usually within <span style="white-space:nowrap;">5&ndash;7</span> working days.', false)}`
+              : `${progressStep('Cancelled', 'Your order is closed.', true)}
+            ${progressStep('Refund sent', 'Within 2 working days. We will email you.', false, 2)}
+            ${progressStep('With you', 'Usually <span style="white-space:nowrap;">5&ndash;7</span> working days after that.', false)}`}
+          </tr></table>
+        </td></tr>`}` : `
+        <!-- Payment -->
+        <tr><td style="padding:26px 32px 0;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">About your payment</div>
+          <div style="margin-top:6px;font-family:${SANS};font-size:14px;line-height:1.6;color:${BRAND.muted};">We will write to you separately about your payment.</div>
+        </td></tr>`}
+
+        <!-- Items -->
+        <tr><td style="padding:28px 32px 0;">
+          <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">What was in your order</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
+            ${order.items.map(confirmationItemRow).join('')}
+          </table>
+        </td></tr>
+
+        <tr><td align="center" style="padding:24px 32px 0;">
+          <a href="${escapeHtml(PUBLIC_SITE_URL)}/shop" style="display:inline-block;border:2px solid ${BRAND.green};color:${BRAND.green};text-decoration:none;font-family:${SANS};font-weight:bold;font-size:14px;padding:10px 24px;border-radius:30px;">Visit our shop</a>
+        </td></tr>
+
+        <!-- Help + footer -->
+        <tr><td style="padding:28px 32px 0;">
+          <div style="border-top:1px solid ${BRAND.line};"></div>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 32px 28px;font-family:${SANS};font-size:13px;line-height:1.7;color:${BRAND.muted};">
+          ${refunded && !cash
+            ? 'Not there after 7 working days? Please check your statement first, then reply to this email'
+            : 'Have a question? Reply to this email'}<br>
+          or WhatsApp us at <a href="https://wa.me/918129074658" style="color:${BRAND.green};font-weight:bold;text-decoration:none;">+91 81290 74658</a>.
+          <div style="margin-top:16px;font-family:${SERIF};font-size:15px;color:${BRAND.green};">Idukki Origins</div>
+          <div style="font-size:11px;color:${BRAND.muted};">Kanjikuzhy, Idukki, Kerala 685606 &middot; <a href="${escapeHtml(PUBLIC_SITE_URL)}" style="color:${BRAND.muted};">idukkiorigins.com</a></div>
+        </td></tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Tells the customer their order was cancelled, or that their refund has been sent (sent when an
+ * admin sets that status and asks for the email).
+ * @param {string} to - recipient
+ * @param {string} name - greeting name ('' for the generic greeting)
+ * @param {object} order - Order with items
+ * @param {object} opts - { refunded, amount, paidBy, note }, see orderClosedHtml
+ */
+export async function sendOrderClosed(to, name, order, { refunded = false, amount = null, paidBy = '', note = '' } = {}) {
+  try {
+    if (!process.env.BREVO_API_KEY) {
+      console.error('❌ BREVO_API_KEY is missing');
+      return false;
+    }
+
+    const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
+
+    const response = await client.transactionalEmails.sendTransacEmail({
+      subject: refunded
+        ? `Refund for your Idukki Origins order #${order.id}`
+        : `Your Idukki Origins order #${order.id} has been cancelled`,
+      htmlContent: orderClosedHtml(order, { name, refunded, amount, paidBy, note }),
+      sender: { name: "Idukki Origins", email: SENDER_EMAIL },
+      to: [{ email: to, name: name || "Valued Customer" }],
+      replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }
+    });
+
+    console.log(`✅ Order ${refunded ? 'refunded' : 'cancelled'} email sent via Brevo:`, response.data?.messageId || response.messageId || 'Success');
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to send the cancelled / refunded email via Brevo:', error.response?.body || error);
+    return false;
+  }
+}
+
 // ---------- New order alert (to the shop) ----------
 // Sent to the shop's inbox (SHOP_ORDER_EMAIL, else SUPPORT_EMAIL) for every new order, with the
 // packing slip attached. Full buyer details: it only goes to the shop. Plain layout, no emoji.
