@@ -125,7 +125,7 @@ export default function TrackOrder() {
       .then(data => {
         if (data.success) {
           setOrder(data.order);
-          toast.success(`Tracking Order #${recentOrder.id}! 🌿`);
+          toast.success(`Tracking Order #${recentOrder.id}!`);
           setTimeout(() => {
             const el = document.getElementById('tracking-details-section');
             if (el) {
@@ -164,7 +164,7 @@ export default function TrackOrder() {
 
       if (res.ok && data.success) {
         setOrder(data.order);
-        toast.success('Order tracking details fetched successfully! 🌿');
+        toast.success('Order tracking details fetched successfully!');
       } else {
         toast.error(data.error || 'Failed to locate order. Please check your credentials.');
       }

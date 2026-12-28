@@ -31,7 +31,7 @@ export default function ForgotPassword() {
       }
 
       setSuccess(true);
-      toast.success('Reset link dispatched!', { icon: '📧' });
+      toast.success('Reset link dispatched!');
     } catch (err) {
       setError(err.message);
       toast.error(err.message);

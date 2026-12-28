@@ -709,7 +709,7 @@ export default function Cart() {
               </div>
             ) : appliedCoupon ? (
               <div className="flex items-center justify-between bg-emerald-700 text-white p-3 rounded-xl text-sm font-black">
-                <span>🎉 Coupon Applied: {appliedCoupon.code} (-{rupees(appliedCoupon.discount)})</span>
+                <span>Coupon Applied: {appliedCoupon.code} (-{rupees(appliedCoupon.discount)})</span>
                 <button 
                   onClick={removeCoupon} 
                   className="text-xs bg-white hover:bg-emerald-50 text-emerald-950 font-bold px-3 py-1.5 rounded-lg cursor-pointer transition-colors"

@@ -147,7 +147,7 @@ export default function ProductDetails() {
     } else {
       try {
         await navigator.clipboard.writeText(window.location.href);
-        toast.success('Product link copied to clipboard! 📋', {
+        toast.success('Product link copied to clipboard!', {
           style: {
             borderRadius: '10px',
             background: '#333',
@@ -741,7 +741,7 @@ export default function ProductDetails() {
                 disabled={product.stock !== undefined && (selectedWeight.kg * quantity > product.stock + 1e-9)}
                 className="bg-white hover:bg-gray-50 disabled:bg-gray-50 disabled:text-gray-300 disabled:cursor-not-allowed text-emerald-700 border border-gray-200 font-bold py-4 px-4 rounded-xl flex items-center justify-center transition-all shadow-sm active:scale-[0.98]"
               >
-                <span className="mr-2 text-emerald-500">⚡</span> Buy Now
+                Buy Now
               </button>
             </div>
           )}

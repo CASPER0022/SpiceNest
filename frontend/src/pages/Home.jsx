@@ -88,7 +88,7 @@ export default function Home() {
                   onClick={() => setMobileExpanded(!mobileExpanded)}
                   className="text-xs font-black uppercase tracking-wider bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3 rounded-full transition-all active:scale-95 shadow-sm cursor-pointer"
                 >
-                  {mobileExpanded ? 'View Less' : 'View More Spices 🌿'}
+                  {mobileExpanded ? 'View Less' : 'View More Spices'}
                 </button>
               </div>
             )}

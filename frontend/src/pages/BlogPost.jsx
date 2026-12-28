@@ -98,7 +98,7 @@ function SpiceCards({ only, title = 'The spices of the route, from Idukki', note
 }
 
 // win / lose: the message after the last answer, for a full score or not
-function Quiz({ title, questions: QUIZ, win = 'A true spice trader. 🌶️', lose = 'Not bad, sailor. ⛵' }) {
+function Quiz({ title, questions: QUIZ, win = 'A true spice trader.', lose = 'Not bad, sailor.' }) {
   const [picked, setPicked] = useState({});
   const answered = Object.keys(picked).length;
   const score = QUIZ.filter((item, i) => picked[i] === item.answer).length;

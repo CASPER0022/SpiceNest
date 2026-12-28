@@ -94,7 +94,7 @@ export function WishlistProvider({ children }) {
     setWishlistItems((prev) => [...prev, product]);
     window.dispatchEvent(new Event('wishlist-update'));
 
-    toast.success('Added to Wishlist! 💖', {
+    toast.success('Added to Wishlist!', {
       style: {
         borderRadius: '10px',
         background: '#333',
@@ -126,7 +126,7 @@ export function WishlistProvider({ children }) {
     setWishlistItems((prev) => prev.filter((item) => item.id !== productId));
     window.dispatchEvent(new Event('wishlist-update'));
 
-    toast.success('Removed from Wishlist!', { icon: '💔' });
+    toast.success('Removed from Wishlist!');
 
     // Background DB sync if logged in
     const token = localStorage.getItem('token');

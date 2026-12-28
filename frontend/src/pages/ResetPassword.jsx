@@ -50,7 +50,7 @@ export default function ResetPassword() {
       }
 
       setSuccess(true);
-      toast.success('Password updated successfully!', { icon: '🔑' });
+      toast.success('Password updated successfully!');
     } catch (err) {
       setError(err.message);
       toast.error(err.message);

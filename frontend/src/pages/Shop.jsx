@@ -122,7 +122,7 @@ export default function Shop() {
   }
 
   if (error) {
-    return <div className="text-center py-20 text-xl text-red-500 font-bold">⚠️ Error: {error}</div>;
+    return <div className="text-center py-20 text-xl text-red-500 font-bold px-4">We could not load the shop. Please try again in a minute.</div>;
   }
 
   const FiltersContent = () => (
