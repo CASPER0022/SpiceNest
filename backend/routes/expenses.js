@@ -14,11 +14,11 @@ const router = express.Router();
 
 // Keep these lists in step with frontend/src/components/Expenses.jsx
 const CATEGORIES = [
-  'Spices Stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
+  'Spices Stock', 'Spice boxes & pouches', 'Packaging', 'Address Label Roll', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
   'Salaries & wages', 'Rent & electricity', 'Travel & fuel', 'Licences, taxes & fees', 'Other'
 ];
 const SPICES = 'Spices Stock'; // saved with the spice and its weight
-const COUNTED = ['Spice boxes & pouches', 'Packaging']; // saved with their number
+const COUNTED = ['Spice boxes & pouches', 'Packaging', 'Address Label Roll']; // saved with their number
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
 const FIRST_DATE = '2020-01-01';
 const MAX_AMOUNT = 10_000_000;
@@ -52,7 +52,7 @@ function readExpense(body = {}) {
   }
   const pieces = COUNTED.includes(body.category) ? body.pieces ?? null : null;
   if (pieces !== null && !(Number.isInteger(pieces) && pieces >= 1 && pieces <= MAX_PIECES)) {
-    return { error: 'Please check the number of pieces. It must be a whole number.' };
+    return { error: 'Please check the number. It must be a whole number.' };
   }
 
   const description = text(body.description);
