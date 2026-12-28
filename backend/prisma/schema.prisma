@@ -211,7 +211,9 @@ model Expense {
   date        DateTime @db.Date   // the day it was paid
   amount      Float
   category    String   // one of CATEGORIES in routes/expenses.js
-  description String
+  description String   // may be empty
+  weightKg    Float?   // spices bought
+  pieces      Int?     // boxes, pouches and packaging bought
   paidTo      String?
   paidWith    String?  // "UPI" | "Card" | "Bank transfer" | "Cash"
   note        String?  @db.Text

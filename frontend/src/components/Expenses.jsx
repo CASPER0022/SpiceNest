@@ -5,11 +5,13 @@ import PeriodFilter from './PeriodFilter';
 import { inPeriod, parseDateInput, periodRange } from '../utils/periods';
 import { rupeesPaise } from '../utils/money';
 
-// Keep both lists in step with backend/routes/expenses.js
+// Keep these lists in step with backend/routes/expenses.js
 const CATEGORIES = [
   'Spices & stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
   'Salaries & wages', 'Rent & electricity', 'Travel & fuel', 'Licences, taxes & fees', 'Other'
 ];
+const WEIGHED = ['Spices & stock']; // asks for the weight
+const COUNTED = ['Spice boxes & pouches', 'Packaging']; // asks for the number
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
 
 const today = () => {
@@ -17,13 +19,21 @@ const today = () => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
-const emptyForm = (date = today()) => ({ id: null, date, amount: '', category: '', description: '', paidTo: '', paidWith: '', note: '' });
+const emptyForm = (date = today()) => ({ id: null, date, amount: '', category: '', weightKg: '', pieces: '', description: '', paidTo: '', paidWith: '', note: '' });
 
-// "1,500" and "₹1500.50" are fine too
-const readAmount = (value) => Number(value.replace(/[₹,\s]/g, '') || NaN);
+// "1,500" and "₹1500.50" are fine too; NaN when it is empty or not a number
+const readNumber = (value) => Number(value.replace(/[₹,\s]/g, '') || NaN);
 const showDate = (date) => parseDateInput(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const newestFirst = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
 const total = (list) => list.reduce((sum, expense) => sum + expense.amount, 0);
+// What to call an expense: what it was for, or its category when that was left empty
+const nameOf = (expense) => expense.description || expense.category;
+// "10 kg at ₹1,840.00 per kg" or "500 pieces at ₹4.30 each"
+const quantityText = ({ amount, weightKg, pieces }) => {
+  if (weightKg) return `${weightKg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} kg at ${rupeesPaise(amount / weightKg)} per kg`;
+  if (pieces) return `${pieces.toLocaleString('en-IN')} piece${pieces === 1 ? '' : 's'}${pieces > 1 ? ` at ${rupeesPaise(amount / pieces)} each` : ''}`;
+  return '';
+};
 const countText = (n) => `${n} expense${n === 1 ? '' : 's'}`;
 const csvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
@@ -99,15 +109,26 @@ export default function Expenses({ apiUrl }) {
   const save = async (e) => {
     e.preventDefault();
     const { id, ...fields } = form;
-    const amount = readAmount(fields.amount);
+    const amount = readNumber(fields.amount);
     if (!(amount > 0)) {
       toast.error('Enter the amount you paid, for example 1500');
       amountRef.current?.focus();
       return;
     }
+    // Optional, and only for the categories that ask for them
+    const weightKg = WEIGHED.includes(fields.category) && fields.weightKg.trim() ? readNumber(fields.weightKg) : null;
+    if (weightKg !== null && !(weightKg > 0)) {
+      toast.error('Enter the weight in kg, for example 2.5');
+      return;
+    }
+    const pieces = COUNTED.includes(fields.category) && fields.pieces.trim() ? readNumber(fields.pieces) : null;
+    if (pieces !== null && !(Number.isInteger(pieces) && pieces > 0)) {
+      toast.error('Enter how many pieces, for example 100');
+      return;
+    }
     setBusy(true);
     try {
-      const saved = await request(id ? `/${id}` : '', id ? 'PUT' : 'POST', { ...fields, amount });
+      const saved = await request(id ? `/${id}` : '', id ? 'PUT' : 'POST', { ...fields, amount, weightKg, pieces });
       setExpenses((prev) => [...prev.filter((expense) => expense.id !== saved.id), saved].sort(newestFirst));
       // Show everything when the saved one would be hidden by the period or category chosen
       if (!inPeriod(parseDateInput(saved.date), periodRange(period, startDate, endDate))) setPeriod('All time');
@@ -127,6 +148,8 @@ export default function Expenses({ apiUrl }) {
       date: expense.date,
       amount: String(expense.amount),
       category: expense.category,
+      weightKg: expense.weightKg ? String(expense.weightKg) : '',
+      pieces: expense.pieces ? String(expense.pieces) : '',
       description: expense.description,
       paidTo: expense.paidTo || '',
       paidWith: expense.paidWith || '',
@@ -137,7 +160,7 @@ export default function Expenses({ apiUrl }) {
   };
 
   const remove = async (expense) => {
-    if (!window.confirm(`Delete "${expense.description}" (${rupeesPaise(expense.amount)})? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete "${nameOf(expense)}" (${rupeesPaise(expense.amount)})? This cannot be undone.`)) return;
     setBusy(true);
     try {
       await request(`/${expense.id}`, 'DELETE');
@@ -152,8 +175,8 @@ export default function Expenses({ apiUrl }) {
   };
 
   const download = () => {
-    const rows = [['Date', 'Category', 'What for', 'Amount', 'Paid to', 'Paid with', 'Bill number or note']];
-    for (const x of shown) rows.push([showDate(x.date), x.category, x.description, x.amount, x.paidTo, x.paidWith, x.note]);
+    const rows = [['Date', 'Category', 'What for', 'Weight (kg)', 'Pieces', 'Amount', 'Paid to', 'Paid with', 'Bill number or note']];
+    for (const x of shown) rows.push([showDate(x.date), x.category, x.description, x.weightKg, x.pieces, x.amount, x.paidTo, x.paidWith, x.note]);
     const blob = new Blob(['\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -176,14 +199,30 @@ export default function Expenses({ apiUrl }) {
             <input type="date" required min="2020-01-01" max={today()} value={form.date} onChange={set('date')} className={inputClass} />
           </Field>
         </div>
-        <Field label="What was it for?">
-          <input required maxLength={200} value={form.description} onChange={set('description')} placeholder="Label printer" className={inputClass} />
-        </Field>
         <Field label="Category">
           <select required value={form.category} onChange={set('category')} className={inputClass}>
             <option value="">Choose a category</option>
             {CATEGORIES.map((name) => <option key={name}>{name}</option>)}
           </select>
+        </Field>
+        {WEIGHED.includes(form.category) && (
+          <Field label="Weight in kg" optional>
+            <input inputMode="decimal" autoComplete="off" value={form.weightKg} onChange={set('weightKg')} placeholder="10" className={inputClass} />
+          </Field>
+        )}
+        {COUNTED.includes(form.category) && (
+          <Field label="Number of pieces" optional>
+            <input inputMode="numeric" autoComplete="off" value={form.pieces} onChange={set('pieces')} placeholder="100" className={inputClass} />
+          </Field>
+        )}
+        <Field label="What was it for?" optional>
+          <input
+            maxLength={200}
+            value={form.description}
+            onChange={set('description')}
+            placeholder={WEIGHED.includes(form.category) ? 'Cardamom 8 mm' : COUNTED.includes(form.category) ? 'Carton boxes' : 'Label printer'}
+            className={inputClass}
+          />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Paid to" optional>
@@ -275,20 +314,22 @@ export default function Expenses({ apiUrl }) {
               ) : (
                 <ul className="divide-y divide-gray-100">
                   {shown.map((expense) => {
+                    const quantity = quantityText(expense);
                     const details = [expense.paidTo && `Paid to ${expense.paidTo}`, expense.paidWith, expense.note].filter(Boolean).join(' · ');
                     return (
                       <li key={expense.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-5 sm:px-6 py-4 ${form.id === expense.id ? 'bg-emerald-50' : ''}`}>
                         <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
-                          <p className="font-bold text-gray-900 break-words">{expense.description}</p>
-                          <p className="mt-0.5 text-xs font-semibold text-gray-500">{showDate(expense.date)} · {expense.category}</p>
+                          <p className="font-bold text-gray-900 break-words">{nameOf(expense)}</p>
+                          <p className="mt-0.5 text-xs font-semibold text-gray-500">{showDate(expense.date)}{expense.description && ` · ${expense.category}`}</p>
+                          {quantity && <p className="mt-0.5 text-xs font-semibold text-gray-700">{quantity}</p>}
                           {details && <p className="mt-0.5 text-xs text-gray-500 break-words">{details}</p>}
                         </div>
                         <p className="shrink-0 self-start sm:self-center font-black text-gray-900 whitespace-nowrap">{rupeesPaise(expense.amount)}</p>
                         <div className="flex shrink-0 gap-2 basis-full sm:basis-auto">
-                          <button type="button" onClick={() => edit(expense)} disabled={busy} aria-label={`Edit ${expense.description}`} className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-2 text-xs font-bold text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50">
+                          <button type="button" onClick={() => edit(expense)} disabled={busy} aria-label={`Edit ${nameOf(expense)}`} className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-2 text-xs font-bold text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50">
                             <Pencil size={13} /> Edit
                           </button>
-                          <button type="button" onClick={() => remove(expense)} disabled={busy} aria-label={`Delete ${expense.description}`} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-600 hover:text-white disabled:opacity-50">
+                          <button type="button" onClick={() => remove(expense)} disabled={busy} aria-label={`Delete ${nameOf(expense)}`} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-600 hover:text-white disabled:opacity-50">
                             <Trash2 size={13} /> Delete
                           </button>
                         </div>

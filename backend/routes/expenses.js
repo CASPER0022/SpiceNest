@@ -1,7 +1,7 @@
 // ==========================================
 // EXPENSES (ADMIN ONLY): what the business spends, entered by hand in the dashboard's Expenses tab
 //   GET    /api/expenses       all of them, newest first
-//   POST   /api/expenses       { date, amount, category, description, paidTo, paidWith, note }
+//   POST   /api/expenses       { date, amount, category, weightKg, pieces, description, paidTo, paidWith, note }
 //   PUT    /api/expenses/:id   the same fields
 //   DELETE /api/expenses/:id
 // ==========================================
@@ -12,14 +12,18 @@ import { todayIst } from '../utils/googleAnalytics.js';
 
 const router = express.Router();
 
-// Keep both lists in step with frontend/src/components/Expenses.jsx
+// Keep these lists in step with frontend/src/components/Expenses.jsx
 const CATEGORIES = [
   'Spices & stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
   'Salaries & wages', 'Rent & electricity', 'Travel & fuel', 'Licences, taxes & fees', 'Other'
 ];
+const WEIGHED = ['Spices & stock']; // saved with their weight
+const COUNTED = ['Spice boxes & pouches', 'Packaging']; // saved with their number
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
 const FIRST_DATE = '2020-01-01';
 const MAX_AMOUNT = 10_000_000;
+const MAX_WEIGHT_KG = 100_000;
+const MAX_PIECES = 1_000_000;
 const MAX_ID = 2_147_483_647; // the largest number the id column can hold
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -39,8 +43,17 @@ function readExpense(body = {}) {
 
   if (!CATEGORIES.includes(body.category)) return { error: 'Choose a category.' };
 
+  // Both are optional, and only kept for the categories they belong to
+  const weightKg = WEIGHED.includes(body.category) ? body.weightKg ?? null : null;
+  if (weightKg !== null && !(typeof weightKg === 'number' && weightKg >= 0.001 && weightKg <= MAX_WEIGHT_KG)) {
+    return { error: 'Please check the weight in kg.' };
+  }
+  const pieces = COUNTED.includes(body.category) ? body.pieces ?? null : null;
+  if (pieces !== null && !(Number.isInteger(pieces) && pieces >= 1 && pieces <= MAX_PIECES)) {
+    return { error: 'Please check the number of pieces. It must be a whole number.' };
+  }
+
   const description = text(body.description);
-  if (!description) return { error: 'Enter what the expense was for.' };
   if (description.length > 200) return { error: 'Please keep "What was it for" under 200 characters.' };
 
   const paidTo = text(body.paidTo);
@@ -51,7 +64,17 @@ function readExpense(body = {}) {
   if (note.length > 500) return { error: 'Please keep the note under 500 characters.' };
 
   return {
-    data: { date: new Date(date), amount, category: body.category, description, paidTo: paidTo || null, paidWith: paidWith || null, note: note || null }
+    data: {
+      date: new Date(date),
+      amount,
+      category: body.category,
+      weightKg: weightKg === null ? null : Math.round(weightKg * 1000) / 1000,
+      pieces,
+      description,
+      paidTo: paidTo || null,
+      paidWith: paidWith || null,
+      note: note || null
+    }
   };
 }
 
