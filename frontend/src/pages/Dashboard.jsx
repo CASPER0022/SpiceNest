@@ -17,9 +17,12 @@ import OrderBreakdown from '../components/OrderBreakdown';
 import OrderHistory from '../components/OrderHistory';
 import AdminLiveTracking from '../components/AdminLiveTracking';
 import ManualOrder from '../components/ManualOrder';
+import PeriodFilter from '../components/PeriodFilter';
+import Expenses from '../components/Expenses';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees, rupeesPaise } from '../utils/money';
+import { DATE_PERIODS, periodRange, inPeriod, periodDays } from '../utils/periods';
 import { packsFor, packName, packKg, gramsText, piecesIn, piecesText, isBox } from '../utils/packs';
 import { PRODUCT_FACTS } from '../data/productFacts';
 
@@ -52,9 +55,6 @@ const boxStockNote = (product) => {
   return product.stock < product.ownStock - 1e-6 ? `Spices for only ${piecesText(product.stock, packsFor(product)[0].label)}` : '';
 };
 
-// Date periods shared by Sales Analytics and the Order Registry
-const DATE_PERIODS = ['Today', 'Yesterday', 'Last 7 days', 'This month', 'Last month', 'Year', 'Custom'];
-
 // Couriers for tracking numbers. Keep the ids in sync with backend/utils/carriers.js
 const CARRIERS = [
   // trackingUrl: where customers follow the parcel (keep in sync with backend/utils/carriers.js);
@@ -65,58 +65,6 @@ const CARRIERS = [
 ];
 // Orders saved before couriers could be chosen were India Post
 const carrierById = (id) => CARRIERS.find(c => c.id === id) || CARRIERS[0];
-
-// 'YYYY-MM-DD' from a date input -> local midnight of that day
-const parseDateInput = (value) => {
-  const [y, m, d] = String(value).split('-').map(Number);
-  return new Date(y, m - 1, d);
-};
-
-// { from, to } for a period, in the browser's local time; `to` is exclusive and null means "now".
-// Returns null for a Custom period without a start date (nothing selected yet).
-const periodRange = (period, customStart, customEnd) => {
-  const now = new Date();
-  switch (period) {
-    case 'Today':
-      return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()), to: null };
-    case 'Yesterday':
-      // The whole of yesterday, up to the first moment of today
-      return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1), to: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
-    case 'Last 7 days': {
-      const from = new Date(now);
-      from.setDate(now.getDate() - 7);
-      return { from, to: null };
-    }
-    case 'This month':
-      return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: null };
-    case 'Last month':
-      // Up to the first moment of this month, so orders on the last day of last month are included
-      return { from: new Date(now.getFullYear(), now.getMonth() - 1, 1), to: new Date(now.getFullYear(), now.getMonth(), 1) };
-    case 'Year':
-      return { from: new Date(now.getFullYear(), 0, 1), to: null };
-    case 'Custom': {
-      if (!customStart) return null;
-      const to = customEnd ? parseDateInput(customEnd) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      to.setDate(to.getDate() + 1); // include the whole end day
-      return { from: parseDateInput(customStart), to };
-    }
-    default: // 'All time'
-      return { from: null, to: null };
-  }
-};
-
-const inPeriod = (date, range) => {
-  if (!range) return false;
-  const time = new Date(date);
-  return (!range.from || time >= range.from) && (!range.to || time < range.to);
-};
-
-// Number of days a period covers (whole days, at least 1), for daily averages
-const periodDays = (range) => {
-  if (!range?.from) return 1;
-  const end = range.to || new Date();
-  return Math.max(1, Math.ceil((end - range.from) / (24 * 60 * 60 * 1000)));
-};
 
 // Sales figures: GST is included in all prices. Shipping is Delhivery's price, stored with each order;
 // older orders paid a flat charge below ₹500 (the rules below read those)
@@ -178,50 +126,6 @@ const orderBreakdown = (order) => {
   const discount = gap >= 1 ? Math.round(gap) : 0; // coupons are whole rupees; smaller gaps are rounding
   return { itemsTotal, shipping, discount };
 };
-
-// Date filter bar (All time + DATE_PERIODS, with From / To dates for Custom), used by the Order
-// Registry and Product Sales. countLabel describes what is shown, e.g. "23 orders".
-function PeriodFilter({ period, onPeriodChange, startDate, onStartDateChange, endDate, onEndDateChange, countLabel }) {
-  const dateInputClass = 'text-xs font-bold text-gray-700 bg-white border border-gray-200 px-2 py-1 rounded-lg focus:outline-none focus:border-emerald-500';
-  return (
-    <div className="bg-white/80 p-4 rounded-2xl border border-gray-100 flex flex-wrap items-center justify-between gap-4 shadow-sm">
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex flex-wrap gap-2">
-          {['All time', ...DATE_PERIODS].map(option => (
-            <button
-              key={option}
-              onClick={() => onPeriodChange(option)}
-              aria-pressed={period === option}
-              className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-xl transition-all border ${
-                period === option
-                  ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
-                  : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
-              }`}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-
-        {period === 'Custom' && (
-          <div className="flex items-center gap-3 bg-gray-50 p-1.5 rounded-xl border border-gray-200 animate-fadeIn">
-            <div className="flex items-center gap-1.5 px-2">
-              <span className="text-[9px] font-black text-gray-400 uppercase tracking-wider">From</span>
-              <input type="date" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} className={dateInputClass} />
-            </div>
-            <div className="flex items-center gap-1.5 px-2">
-              <span className="text-[9px] font-black text-gray-400 uppercase tracking-wider">To</span>
-              <input type="date" value={endDate} onChange={(e) => onEndDateChange(e.target.value)} className={dateInputClass} />
-            </div>
-          </div>
-        )}
-      </div>
-      <div className="text-xs font-semibold text-emerald-800 bg-emerald-50/70 border border-emerald-100/50 px-4 py-2 rounded-xl">
-        {period === 'Custom' && !startDate ? 'Choose a From date' : `Showing: ${period} (${countLabel})`}
-      </div>
-    </div>
-  );
-}
 
 // Order Registry filter for checkouts that were never paid (they are not orders)
 const ABANDONED_FILTER = 'Abandoned Checkout';
@@ -3127,6 +3031,16 @@ export default function Dashboard() {
             Tax Report
           </button>
           <button 
+            onClick={() => setActiveTab('expenses')}
+            className={`text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full transition-all ${
+              activeTab === 'expenses' 
+                ? 'bg-white text-emerald-700 shadow-md transform scale-105' 
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Expenses
+          </button>
+          <button 
             onClick={() => setActiveTab('reviews')}
             className={`text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full transition-all ${
               activeTab === 'reviews' 
@@ -4153,6 +4067,9 @@ export default function Dashboard() {
       ) : activeTab === 'tax' ? (
         /* Monthly GST report per state */
         <TaxReport apiUrl={API_URL} />
+      ) : activeTab === 'expenses' ? (
+        /* What the business spends: printer, adverts, packaging... */
+        <Expenses apiUrl={API_URL} />
       ) : activeTab === 'reviews' ? (
         /* Customer reviews: search, filter, delete */
         <ReviewManager apiUrl={API_URL} />

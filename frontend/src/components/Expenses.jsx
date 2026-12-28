@@ -1,0 +1,306 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import { AlertTriangle, Download, Pencil, Trash2, Wallet } from 'lucide-react';
+import PeriodFilter from './PeriodFilter';
+import { inPeriod, parseDateInput, periodRange } from '../utils/periods';
+import { rupeesPaise } from '../utils/money';
+
+// Keep both lists in step with backend/routes/expenses.js
+const CATEGORIES = [
+  'Spices & stock', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
+  'Salaries & wages', 'Rent & electricity', 'Travel & fuel', 'Licences, taxes & fees', 'Other'
+];
+const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
+
+const today = () => {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+const emptyForm = (date = today()) => ({ id: null, date, amount: '', category: '', description: '', paidTo: '', paidWith: '', note: '' });
+
+// "1,500" and "₹1500.50" are fine too
+const readAmount = (value) => Number(value.replace(/[₹,\s]/g, '') || NaN);
+const showDate = (date) => parseDateInput(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const newestFirst = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
+const total = (list) => list.reduce((sum, expense) => sum + expense.amount, 0);
+const countText = (n) => `${n} expense${n === 1 ? '' : 's'}`;
+const csvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+const inputClass = 'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-base sm:text-sm text-gray-900 focus:outline-none focus:border-emerald-500';
+
+function Field({ label, optional, className = '', children }) {
+  return (
+    <label className={`block ${className}`}>
+      <span className="mb-1 block text-xs font-bold text-gray-600">
+        {label} {optional && <span className="font-medium text-gray-500">(optional)</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+// The dashboard's Expenses tab: everything the business spends, entered by hand
+export default function Expenses({ apiUrl }) {
+  const [expenses, setExpenses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState(emptyForm);
+  const [busy, setBusy] = useState(false);
+  const [period, setPeriod] = useState('This month');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [category, setCategory] = useState(null); // null = all categories
+  const formRef = useRef(null);
+  const amountRef = useRef(null);
+
+  // One request to the server. Returns its answer, or throws an error that can be shown.
+  const request = async (path = '', method = 'GET', body) => {
+    const res = await fetch(`${apiUrl}/api/expenses${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    return data;
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    request()
+      .then((list) => !cancelled && setExpenses(list))
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiUrl]);
+
+  const inRange = useMemo(() => {
+    const range = periodRange(period, startDate, endDate);
+    return expenses.filter((expense) => inPeriod(parseDateInput(expense.date), range));
+  }, [expenses, period, startDate, endDate]);
+
+  const byCategory = useMemo(
+    () => CATEGORIES
+      .map((name) => ({ name, amount: total(inRange.filter((expense) => expense.category === name)) }))
+      .filter((row) => row.amount > 0)
+      .sort((a, b) => b.amount - a.amount),
+    [inRange]
+  );
+  // A category without expenses in the period shown is not in the list, so it can't stay chosen
+  const chosen = byCategory.some((row) => row.name === category) ? category : null;
+  const shown = chosen ? inRange.filter((expense) => expense.category === chosen) : inRange;
+
+  const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+  const save = async (e) => {
+    e.preventDefault();
+    const { id, ...fields } = form;
+    const amount = readAmount(fields.amount);
+    if (!(amount > 0)) {
+      toast.error('Enter the amount you paid, for example 1500');
+      amountRef.current?.focus();
+      return;
+    }
+    setBusy(true);
+    try {
+      const saved = await request(id ? `/${id}` : '', id ? 'PUT' : 'POST', { ...fields, amount });
+      setExpenses((prev) => [...prev.filter((expense) => expense.id !== saved.id), saved].sort(newestFirst));
+      // Show everything when the saved one would be hidden by the period or category chosen
+      if (!inPeriod(parseDateInput(saved.date), periodRange(period, startDate, endDate))) setPeriod('All time');
+      if (chosen && chosen !== saved.category) setCategory(null);
+      setForm(emptyForm(id ? undefined : saved.date)); // the next one is often from the same day
+      toast.success(id ? 'Expense updated' : `Expense added: ${rupeesPaise(saved.amount)}`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const edit = (expense) => {
+    setForm({
+      id: expense.id,
+      date: expense.date,
+      amount: String(expense.amount),
+      category: expense.category,
+      description: expense.description,
+      paidTo: expense.paidTo || '',
+      paidWith: expense.paidWith || '',
+      note: expense.note || ''
+    });
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    amountRef.current?.focus({ preventScroll: true });
+  };
+
+  const remove = async (expense) => {
+    if (!window.confirm(`Delete "${expense.description}" (${rupeesPaise(expense.amount)})? This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      await request(`/${expense.id}`, 'DELETE');
+      setExpenses((prev) => prev.filter((other) => other.id !== expense.id));
+      if (form.id === expense.id) setForm(emptyForm());
+      toast.success('Expense deleted');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const download = () => {
+    const rows = [['Date', 'Category', 'What for', 'Amount', 'Paid to', 'Paid with', 'Bill number or note']];
+    for (const x of shown) rows.push([showDate(x.date), x.category, x.description, x.amount, x.paidTo, x.paidWith, x.note]);
+    const blob = new Blob(['\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `idukki-origins-expenses-${today()}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start animate-fadeIn">
+      <form ref={formRef} onSubmit={save} className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 space-y-4 lg:sticky lg:top-28">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold text-gray-900">
+          <Wallet size={20} className="text-emerald-600" /> {form.id ? 'Edit expense' : 'Add expense'}
+        </h2>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Amount (₹)">
+            <input ref={amountRef} required inputMode="decimal" autoComplete="off" value={form.amount} onChange={set('amount')} placeholder="1500" className={inputClass} />
+          </Field>
+          <Field label="Date paid">
+            <input type="date" required min="2020-01-01" max={today()} value={form.date} onChange={set('date')} className={inputClass} />
+          </Field>
+        </div>
+        <Field label="What was it for?">
+          <input required maxLength={200} value={form.description} onChange={set('description')} placeholder="Label printer" className={inputClass} />
+        </Field>
+        <Field label="Category">
+          <select required value={form.category} onChange={set('category')} className={inputClass}>
+            <option value="">Choose a category</option>
+            {CATEGORIES.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Paid to" optional>
+            <input maxLength={100} value={form.paidTo} onChange={set('paidTo')} placeholder="Amazon" className={inputClass} />
+          </Field>
+          <Field label="Paid with" optional>
+            <select value={form.paidWith} onChange={set('paidWith')} className={inputClass}>
+              <option value="">Not set</option>
+              {PAID_WITH.map((name) => <option key={name}>{name}</option>)}
+            </select>
+          </Field>
+        </div>
+        <Field label="Bill number or note" optional>
+          <input maxLength={500} value={form.note} onChange={set('note')} className={inputClass} />
+        </Field>
+        <div className="flex gap-3 pt-1">
+          {form.id && (
+            <button type="button" onClick={() => setForm(emptyForm())} disabled={busy} className="flex-1 rounded-xl border border-gray-200 py-3 text-sm font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+              Cancel
+            </button>
+          )}
+          <button type="submit" disabled={busy || loading || Boolean(error)} className="flex-1 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+            {busy ? 'Saving...' : form.id ? 'Save changes' : 'Add expense'}
+          </button>
+        </div>
+      </form>
+
+      <div className="space-y-6 min-w-0">
+        <PeriodFilter
+          period={period}
+          onPeriodChange={setPeriod}
+          startDate={startDate}
+          onStartDateChange={setStartDate}
+          endDate={endDate}
+          onEndDateChange={setEndDate}
+          countLabel={countText(inRange.length)}
+        />
+
+        {error ? (
+          <div className="rounded-2xl border border-rose-100 bg-rose-50 p-6 text-center" role="alert">
+            <AlertTriangle className="mx-auto text-rose-500" />
+            <p className="mt-2 font-bold text-rose-700">{error}</p>
+          </div>
+        ) : loading ? (
+          <div className="h-48 rounded-3xl bg-white border border-gray-100 animate-pulse" />
+        ) : (
+          <>
+            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6">
+              <p className="text-sm font-bold text-gray-500">Total spent</p>
+              <p className="mt-0.5 text-3xl font-black tracking-tight text-gray-900">{rupeesPaise(total(inRange))}</p>
+              {byCategory.length > 0 && (
+                <div className="mt-5 space-y-1 -mx-2">
+                  {byCategory.map((row) => (
+                    <button
+                      key={row.name}
+                      type="button"
+                      onClick={() => setCategory(chosen === row.name ? null : row.name)}
+                      aria-pressed={chosen === row.name}
+                      title={chosen === row.name ? 'Show all categories' : `Show only ${row.name}`}
+                      className={`block w-full rounded-xl px-2 py-2 text-left transition-colors ${chosen === row.name ? 'bg-emerald-50' : 'hover:bg-gray-50'}`}
+                    >
+                      <span className="flex justify-between gap-3 text-sm">
+                        <span className="font-semibold text-gray-700">{row.name}</span>
+                        <span className="font-bold text-gray-900 whitespace-nowrap">{rupeesPaise(row.amount)}</span>
+                      </span>
+                      <span className="mt-1.5 block h-1.5 rounded-full bg-gray-100">
+                        <span className="block h-full rounded-full bg-emerald-600" style={{ width: `${Math.max(1, (row.amount / byCategory[0].amount) * 100)}%` }} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-5 sm:px-6 py-4">
+                <h2 className="mr-auto text-base font-extrabold text-gray-900">{chosen || 'All expenses'}</h2>
+                {chosen && (
+                  <button type="button" onClick={() => setCategory(null)} className="text-sm font-bold text-emerald-700 hover:underline">Show all</button>
+                )}
+                <button type="button" onClick={download} disabled={shown.length === 0} className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 px-4 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
+                  <Download size={14} /> Export CSV
+                </button>
+              </div>
+              {shown.length === 0 ? (
+                <p className="px-6 py-12 text-center text-sm font-semibold text-gray-500">
+                  {expenses.length === 0 ? 'No expenses yet. Add your first one with the form.' : 'No expenses in this period.'}
+                </p>
+              ) : (
+                <ul className="divide-y divide-gray-100">
+                  {shown.map((expense) => {
+                    const details = [expense.paidTo && `Paid to ${expense.paidTo}`, expense.paidWith, expense.note].filter(Boolean).join(' · ');
+                    return (
+                      <li key={expense.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-5 sm:px-6 py-4 ${form.id === expense.id ? 'bg-emerald-50' : ''}`}>
+                        <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
+                          <p className="font-bold text-gray-900 break-words">{expense.description}</p>
+                          <p className="mt-0.5 text-xs font-semibold text-gray-500">{showDate(expense.date)} · {expense.category}</p>
+                          {details && <p className="mt-0.5 text-xs text-gray-500 break-words">{details}</p>}
+                        </div>
+                        <p className="shrink-0 self-start sm:self-center font-black text-gray-900 whitespace-nowrap">{rupeesPaise(expense.amount)}</p>
+                        <div className="flex shrink-0 gap-2 basis-full sm:basis-auto">
+                          <button type="button" onClick={() => edit(expense)} disabled={busy} aria-label={`Edit ${expense.description}`} className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-2 text-xs font-bold text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50">
+                            <Pencil size={13} /> Edit
+                          </button>
+                          <button type="button" onClick={() => remove(expense)} disabled={busy} aria-label={`Delete ${expense.description}`} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-600 hover:text-white disabled:opacity-50">
+                            <Trash2 size={13} /> Delete
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

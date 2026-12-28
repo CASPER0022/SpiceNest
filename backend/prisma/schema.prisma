@@ -205,6 +205,20 @@ model PendingCheckout {
   @@index([reserved, reservedUntil])
 }
 
+// Money the business spends (printer, adverts, packaging...), entered by admins in the dashboard
+model Expense {
+  id          Int      @id @default(autoincrement())
+  date        DateTime @db.Date   // the day it was paid
+  amount      Float
+  category    String   // one of CATEGORIES in routes/expenses.js
+  description String
+  paidTo      String?
+  paidWith    String?  // "UPI" | "Card" | "Bank transfer" | "Cash"
+  note        String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model WishlistItem {
   id        Int      @id @default(autoincrement())
   userId    String

@@ -51,6 +51,7 @@ import wishlistRoutes from './routes/wishlist.js';
 import feedRoutes from './routes/feed.js';
 import taxRoutes from './routes/tax.js';
 import siteAnalyticsRoutes from './routes/siteAnalytics.js';
+import expensesRoutes from './routes/expenses.js';
 import { verifyToken, getRequestUser } from './routes/auth.js';
 import { isShown, SHOWN_WHERE } from './utils/pricing.js';
 import { syncBoxPrices, withBoxStock } from './utils/spiceBox.js';
@@ -167,6 +168,9 @@ app.use('/api/tax', taxRoutes);
 
 // Google Analytics figures (admin dashboard Website tab)
 app.use('/api/site-analytics', siteAnalyticsRoutes);
+
+// Business expenses (admin dashboard)
+app.use('/api/expenses', expensesRoutes);
 
 // Loads the product list with ratings. Only review ratings are fetched (not full review rows).
 // Sales value (rupees) of each product, from orders that were paid and not cancelled, refunded or
