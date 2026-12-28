@@ -89,6 +89,7 @@ model Order {
   items           OrderItem[]
   messages        OrderMessage[]
   events          OrderEvent[]
+  reviews         Review[]       // guests' reviews of this order
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 }
@@ -162,8 +163,13 @@ model Review {
   id        Int      @id @default(autoincrement())
   rating    Int      // 1 to 5 stars
   comment   String   @db.Text
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Who wrote it: an account, or a guest through the private link of their delivered order
+  // (utils/reviewLink.js). A guest's review joins their account with the order (auth.js claimGuestOrders).
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   Int?
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  guestName String?  // as shown on the site, e.g. "Asha N."
   
   productId Int?
   product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -176,6 +182,7 @@ model Review {
 
   @@unique([userId, productId])
   @@unique([userId, farmerId])
+  @@unique([orderId, productId])
 }
 
 // Server-side record of a checkout, written when the payment order/session is created.

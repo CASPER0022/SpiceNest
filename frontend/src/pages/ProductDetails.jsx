@@ -887,7 +887,7 @@ export default function ProductDetails() {
             ) : (
               <div className="bg-emerald-50/50 rounded-3xl p-6 sm:p-8 border border-emerald-100/50 text-center">
                 <p className="text-sm font-bold text-emerald-800 mb-2">Want to review this {product.slug === HONEY_SLUG ? 'honey' : 'spice'}?</p>
-                <p className="text-xs text-emerald-600/90 mb-4">Please sign in to share your experience with other customers.</p>
+                <p className="text-sm text-gray-600 mb-4">Ordered as a guest? Use the review button in your &ldquo;Delivered&rdquo; email. Or sign in to the account you ordered with.</p>
                 <Link to="/login" className="inline-block bg-white text-emerald-700 border border-emerald-200 font-bold py-2 px-6 rounded-xl hover:bg-emerald-600 hover:text-white hover:border-transparent transition-colors text-sm">
                   Sign In to Review
                 </Link>
@@ -902,10 +902,10 @@ export default function ProductDetails() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-3">
                         <div className="w-10 h-10 rounded-full bg-emerald-700 text-white flex items-center justify-center font-black text-sm uppercase shrink-0">
-                          {rev.user?.name ? rev.user.name.charAt(0) : 'U'}
+                          {(rev.user?.name || rev.guestName || 'U').charAt(0)}
                         </div>
                         <div>
-                          <p className="text-sm font-black text-gray-900">{rev.user?.name || 'Anonymous User'}</p>
+                          <p className="text-sm font-black text-gray-900">{rev.user?.name || rev.guestName || 'Anonymous User'}</p>
                           <div className="flex text-gold mt-0.5">
                             {[...Array(5)].map((_, i) => (
                               <Star key={i} size={14} fill={i < rev.rating ? "currentColor" : "none"} className={i < rev.rating ? "" : "text-gray-300"} />

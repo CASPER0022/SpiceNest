@@ -71,10 +71,29 @@ export async function claimGuestOrders(user) {
 
     if (ids.length > 0) {
       await prisma.order.updateMany({ where: { id: { in: ids }, userId: null }, data: { userId: user.id } });
+      await claimGuestReviews(user.id, ids);
       console.log(`Linked ${ids.length} guest order(s) to verified user ${user.id}`);
     }
   } catch (claimErr) {
     console.error('Failed to auto-claim guest orders:', claimErr);
+  }
+}
+
+// Reviews written through the private link of those guest orders become the user's too, so they can
+// edit or delete them. One review per product: a product the user already reviewed is left out.
+async function claimGuestReviews(userId, orderIds) {
+  const reviews = await prisma.review.findMany({
+    where: { orderId: { in: orderIds }, userId: null, productId: { not: null } },
+    orderBy: { updatedAt: 'desc' },
+    select: { id: true, productId: true }
+  });
+  if (reviews.length === 0) return;
+  const own = await prisma.review.findMany({ where: { userId, productId: { not: null } }, select: { productId: true } });
+  const taken = new Set(own.map((review) => review.productId));
+  for (const review of reviews) {
+    if (taken.has(review.productId)) continue;
+    taken.add(review.productId);
+    await prisma.review.update({ where: { id: review.id }, data: { userId, orderId: null, guestName: null } });
   }
 }
 

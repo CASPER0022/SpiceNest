@@ -1012,23 +1012,15 @@ export async function sendDeliveryFailed(to, name, order, { trackingUrl = '', fa
 // ---------- Order delivered email ----------
 /**
  * HTML of the "your order has been delivered" email (also used for previews). Farm-direct look.
- * Customers with an account are invited to review what they bought (reviews need an account and a
- * purchase); guests are invited to reply instead.
+ * Everyone is invited to review what they bought, through the private link of their order
+ * (utils/reviewLink.js); without a link they are invited to reply instead.
  * @param {object} order - Order with items (items.product for the product pages)
- * @param {object} opts - { name, trackingUrl, canReview }
+ * @param {object} opts - { name, trackingUrl, reviewUrl }
  */
-export function orderDeliveredHtml(order, { name = '', trackingUrl = '', canReview = false } = {}) {
+export function orderDeliveredHtml(order, { name = '', trackingUrl = '', reviewUrl = '' } = {}) {
   const g = orderGoods(order);
   const firstName = escapeHtml(String(name || '').trim().split(/\s+/)[0] || '');
   const logo = absoluteImageUrl('/images/logo.jpg');
-  // One review link per product (an order can hold two pack sizes of the same spice)
-  const products = [];
-  for (const item of order.items) {
-    const slug = item.product?.slug;
-    if (slug && !products.some((p) => p.slug === slug)) products.push({ slug, name: item.productName || item.product?.name || 'Product' });
-  }
-  const reviewLinks = products.map((p) => `
-              <a href="${escapeHtml(`${PUBLIC_SITE_URL}/product/${p.slug}`)}" style="display:inline-block;margin:4px 4px 0 0;border:1px solid ${BRAND.line};color:${BRAND.green};text-decoration:none;font-family:${SANS};font-weight:bold;font-size:13px;padding:7px 14px;border-radius:20px;">Review ${escapeHtml(p.name)}</a>`).join('');
 
   return `<!doctype html>
 <html lang="en">
@@ -1086,14 +1078,15 @@ export function orderDeliveredHtml(order, { name = '', trackingUrl = '', canRevi
             </td>
           </tr></table>
         </td></tr>
-${canReview && products.length > 0 ? `
+${reviewUrl && order.items.some((item) => item.product) ? `
         <!-- Reviews -->
         <tr><td style="padding:26px 32px 0;">
           <div style="font-family:${SERIF};font-size:18px;color:${BRAND.ink};">${g.likeIt}</div>
           <div style="margin-top:6px;font-family:${SANS};font-size:13px;line-height:1.6;color:${BRAND.muted};">
-            ${g.reviewLine}
+            ${g.reviewLine} It takes a minute, and you don't need an account.
           </div>
-          <div style="margin-top:8px;">${reviewLinks}
+          <div style="margin-top:14px;">
+            <a href="${escapeHtml(reviewUrl)}" style="display:inline-block;background:${BRAND.green};color:#ffffff;text-decoration:none;font-family:${SANS};font-weight:bold;font-size:14px;padding:12px 28px;border-radius:30px;">Write a review</a>
           </div>
         </td></tr>` : `
         <!-- Feedback -->
@@ -1132,9 +1125,9 @@ ${trackingUrl ? `
  * @param {string} to - recipient
  * @param {string} name - greeting name ('' for the generic greeting)
  * @param {object} order - Order with items
- * @param {object} opts - { trackingUrl, canReview }
+ * @param {object} opts - { trackingUrl, reviewUrl }
  */
-export async function sendOrderDelivered(to, name, order, { trackingUrl = '', canReview = false } = {}) {
+export async function sendOrderDelivered(to, name, order, { trackingUrl = '', reviewUrl = '' } = {}) {
   try {
     if (!process.env.BREVO_API_KEY) {
       console.error('❌ BREVO_API_KEY is missing');
@@ -1145,7 +1138,7 @@ export async function sendOrderDelivered(to, name, order, { trackingUrl = '', ca
 
     const response = await client.transactionalEmails.sendTransacEmail({
       subject: `Delivered: your Idukki Origins order #${order.id} has arrived`,
-      htmlContent: orderDeliveredHtml(order, { name, trackingUrl, canReview }),
+      htmlContent: orderDeliveredHtml(order, { name, trackingUrl, reviewUrl }),
       sender: { name: "Idukki Origins", email: SENDER_EMAIL },
       to: [{ email: to, name: name || "Valued Customer" }],
       replyTo: { email: SUPPORT_EMAIL, name: "Idukki Origins Support" }

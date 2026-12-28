@@ -69,7 +69,7 @@
       ]
     },
     {
-      "source": "/:page(login|signup|forgot-password|reset-password|verify-email|cart|success|profile|wishlist|orders|dashboard|track-order)",
+      "source": "/:page(login|signup|forgot-password|reset-password|verify-email|cart|success|profile|wishlist|orders|dashboard|track-order|write-review)",
       "headers": [
         {
           "key": "X-Robots-Tag",

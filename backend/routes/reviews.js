@@ -1,6 +1,9 @@
 import express from 'express';
 import prisma from '../db.js';
 import { verifyToken } from './auth.js';
+import { validReviewKey } from '../utils/reviewLink.js';
+import { plainPersonName } from '../utils/personName.js';
+import { invalidateProducts } from '../utils/cache.js';
 
 const router = express.Router();
 
@@ -16,6 +19,15 @@ function hasPurchased(userId, itemFilter) {
   });
 }
 
+// What is wrong with a review's stars or text, or null
+function reviewProblem(rating, comment) {
+  const ratingValue = Number(rating);
+  if (!Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) return 'Rating must be an integer between 1 and 5';
+  if (typeof comment !== 'string' || comment.trim() === '') return 'Comment text is required';
+  if (comment.trim().length > MAX_COMMENT_LENGTH) return `Comment must be at most ${MAX_COMMENT_LENGTH} characters`;
+  return null;
+}
+
 // ==========================================
 // CREATE OR UPDATE A REVIEW (POST /api/reviews)
 // ==========================================
@@ -25,16 +37,9 @@ router.post('/', verifyToken, async (req, res) => {
     const userId = req.user.id;
 
     // 1. Validation
+    const problem = reviewProblem(rating, comment);
+    if (problem) return res.status(400).json({ error: problem });
     const ratingValue = Number(rating);
-    if (!Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) {
-      return res.status(400).json({ error: 'Rating must be an integer between 1 and 5' });
-    }
-    if (typeof comment !== 'string' || comment.trim() === '') {
-      return res.status(400).json({ error: 'Comment text is required' });
-    }
-    if (comment.trim().length > MAX_COMMENT_LENGTH) {
-      return res.status(400).json({ error: `Comment must be at most ${MAX_COMMENT_LENGTH} characters` });
-    }
     if (!productId && !farmerId) {
       return res.status(400).json({ error: 'Either productId or farmerId must be provided' });
     }
@@ -132,6 +137,127 @@ function shortName(name) {
 }
 
 // ==========================================
+// REVIEWS FROM THE PRIVATE LINK OF A DELIVERED ORDER, without logging in (utils/reviewLink.js)
+//   GET  /api/reviews/order/:orderId?key=...
+//        -> { orderId, name, products: [{ id, name, image, weights, review: { rating, comment } | null }] }
+//   POST /api/reviews/order/:orderId { key, productId, rating, comment } -> { review: { rating, comment } }
+// One review per person per product: writing again changes the first one.
+// ==========================================
+const parseAddress = (address) => {
+  try {
+    return JSON.parse(address) || {};
+  } catch {
+    return {};
+  }
+};
+const emailOf = (address) => String(parseAddress(address).email || '').trim().toLowerCase();
+
+// The delivered order of a review link, or null after answering why not
+async function linkedOrder(req, res, key) {
+  const id = Number(req.params.orderId);
+  const order = Number.isInteger(id) && id > 0 && validReviewKey(id, key)
+    ? await prisma.order.findUnique({
+        where: { id },
+        select: {
+          id: true, status: true, userId: true, address: true, user: { select: { name: true } },
+          items: { select: { weight: true, product: { select: { id: true, name: true, images: true } } } }
+        }
+      })
+    : null;
+  if (!order) {
+    res.status(404).json({ error: 'This review link is not valid. Please open it again from our email or message.' });
+    return null;
+  }
+  if (order.status !== 'Delivered') {
+    res.status(409).json({ error: 'You can review your order once it has been delivered.' });
+    return null;
+  }
+  return order;
+}
+
+// Who the review belongs to: { userId, name } for an order of an account (or a guest order with a
+// verified account's email), else { orderId, email, name } for a guest. name: as the site shows it.
+async function reviewerOf(order) {
+  if (order.userId) return { userId: order.userId, name: order.user?.name || 'Customer' };
+  const email = emailOf(order.address);
+  const account = email ? await prisma.user.findUnique({ where: { email }, select: { id: true, name: true, emailVerified: true } }) : null;
+  if (account?.emailVerified) return { userId: account.id, name: account.name };
+  return { orderId: order.id, email, name: shortName(plainPersonName(parseAddress(order.address).fullName)) };
+}
+
+// The reviews this person already wrote for these products. A guest's earlier orders with the same
+// email count too.
+async function reviewsBy(reviewer, productIds) {
+  if (reviewer.userId) return prisma.review.findMany({ where: { userId: reviewer.userId, productId: { in: productIds } } });
+  const found = await prisma.review.findMany({
+    where: {
+      userId: null,
+      productId: { in: productIds },
+      OR: [
+        { orderId: reviewer.orderId },
+        ...(reviewer.email ? [{ order: { address: { contains: reviewer.email, mode: 'insensitive' } } }] : [])
+      ]
+    },
+    include: { order: { select: { address: true } } }
+  });
+  return found.filter((review) => review.orderId === reviewer.orderId || emailOf(review.order?.address) === reviewer.email);
+}
+
+router.get('/order/:orderId', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const order = await linkedOrder(req, res, req.query.key);
+    if (!order) return;
+    const products = new Map(); // an order can hold two pack sizes of the same spice
+    for (const { product, weight } of order.items) {
+      if (!product) continue; // no longer in the shop
+      if (!products.has(product.id)) products.set(product.id, { id: product.id, name: product.name, image: product.images?.[0] || null, weights: [], review: null });
+      products.get(product.id).weights.push(weight);
+    }
+    const reviewer = await reviewerOf(order);
+    for (const { productId, rating, comment } of await reviewsBy(reviewer, [...products.keys()])) {
+      products.get(productId).review = { rating, comment };
+    }
+    res.json({ orderId: order.id, name: reviewer.name, products: [...products.values()] });
+  } catch (error) {
+    console.error('Review link error:', error);
+    res.status(500).json({ error: 'Your order could not be loaded. Please try again in a minute.' });
+  }
+});
+
+router.post('/order/:orderId', async (req, res) => {
+  try {
+    const { key, rating, comment } = req.body || {};
+    const productId = Number(req.body?.productId);
+    const order = await linkedOrder(req, res, key);
+    if (!order) return;
+    const problem = reviewProblem(rating, comment);
+    if (problem) return res.status(400).json({ error: problem });
+    if (!order.items.some((item) => item.product?.id === productId)) {
+      return res.status(403).json({ error: 'This product is not in your order.' });
+    }
+
+    const reviewer = await reviewerOf(order);
+    const data = { rating: Number(rating), comment: comment.trim() };
+    const [earlier] = await reviewsBy(reviewer, [productId]);
+    if (earlier) {
+      await prisma.review.update({ where: { id: earlier.id }, data });
+    } else if (reviewer.userId) {
+      const { userId } = reviewer;
+      await prisma.review.upsert({ where: { userId_productId: { userId, productId } }, update: data, create: { ...data, userId, productId } });
+    } else {
+      const { orderId, name } = reviewer;
+      await prisma.review.upsert({ where: { orderId_productId: { orderId, productId } }, update: data, create: { ...data, orderId, productId, guestName: name } });
+    }
+    invalidateProducts([productId]); // so the product page shows it straight away
+    res.json({ review: data });
+  } catch (error) {
+    console.error('Review link save error:', error);
+    res.status(500).json({ error: 'Your review could not be saved. Please try again in a minute.' });
+  }
+});
+
+// ==========================================
 // ALL REVIEWS WITH A SUMMARY (GET /api/reviews)
 // ==========================================
 router.get('/', async (req, res) => {
@@ -148,6 +274,7 @@ router.get('/', async (req, res) => {
           rating: true,
           comment: true,
           createdAt: true,
+          guestName: true,
           user: { select: { name: true } },
           product: { select: { id: true, name: true, slug: true, images: true, isArchived: true } },
           farmer: { select: { id: true, name: true, image: true } }
@@ -171,7 +298,7 @@ router.get('/', async (req, res) => {
         rating: r.rating,
         comment: r.comment,
         createdAt: r.createdAt,
-        name: shortName(r.user?.name),
+        name: r.guestName || shortName(r.user?.name),
         product: r.product
           ? { id: r.product.id, name: r.product.name, slug: r.product.isArchived ? null : r.product.slug, image: r.product.images?.[0] || null }
           : null,
@@ -207,14 +334,19 @@ router.get('/admin', verifyToken, async (req, res) => {
         comment: true,
         createdAt: true,
         updatedAt: true,
+        guestName: true,
+        order: { select: { id: true, address: true } }, // guests' reviews only
         user: { select: { id: true, name: true, email: true } },
         product: { select: { id: true, name: true, slug: true, images: true } },
         farmer: { select: { id: true, name: true } }
       }
     });
     res.json(
-      reviews.map((r) => ({
+      reviews.map(({ guestName, order, ...r }) => ({
         ...r,
+        // A guest: the name and email they ordered with
+        user: r.user || (guestName ? { id: null, name: parseAddress(order?.address).fullName || guestName, email: emailOf(order?.address) || null } : null),
+        guestOrderId: r.user ? null : order?.id || null,
         product: r.product ? { id: r.product.id, name: r.product.name, slug: r.product.slug, image: r.product.images?.[0] || null } : null
       }))
     );
@@ -251,6 +383,7 @@ router.get('/product/:productId', async (req, res) => {
     const reviews = await prisma.review.findMany({
       where: { productId: parseInt(productId, 10) },
       orderBy: { createdAt: 'desc' },
+      omit: { orderId: true }, // private
       include: {
         user: {
           select: { name: true }
@@ -273,6 +406,7 @@ router.get('/farmer/:farmerId', async (req, res) => {
     const reviews = await prisma.review.findMany({
       where: { farmerId: parseInt(farmerId, 10) },
       orderBy: { createdAt: 'desc' },
+      omit: { orderId: true }, // private
       include: {
         user: {
           select: { name: true }

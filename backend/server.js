@@ -115,6 +115,7 @@ const authLimiter = makeLimiter(50, 'Too many requests from this IP, please try 
 const passwordResetLimiter = makeLimiter(10, 'Too many password reset attempts. Please try again after 15 minutes.');
 const paymentLimiter = makeLimiter(30, 'Too many payment requests. Please try again after 15 minutes.');
 const trackOrderLimiter = makeLimiter(20, 'Too many tracking lookups. Please try again after 15 minutes.');
+const reviewLinkLimiter = makeLimiter(60, 'Too many requests. Please try again after 15 minutes.');
 
 // Per-account login throttle: 10 FAILED attempts per email per 15 minutes, whatever IP they come
 // from. Successful logins are not counted, so this only slows down password guessing.
@@ -137,6 +138,7 @@ app.use('/api/payment/create-checkout-session', paymentLimiter);
 app.use('/api/payment/confirm-razorpay-order', paymentLimiter);
 app.use('/api/payment/confirm-order', paymentLimiter);
 app.use('/api/payment/track-order', trackOrderLimiter);
+app.use('/api/reviews/order', reviewLinkLimiter);
 
 // ==========================================
 // Routes (The URLs your frontend can visit)
@@ -216,6 +218,7 @@ async function loadAllProducts() {
 const PRODUCT_DETAIL_INCLUDE = {
   farmer: true,
   reviews: {
+    omit: { orderId: true }, // private
     include: { user: { select: { name: true } } },
     orderBy: { createdAt: 'desc' }
   }

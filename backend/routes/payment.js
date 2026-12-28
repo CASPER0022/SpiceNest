@@ -22,6 +22,7 @@ import { isBoxWeight, boxesIn, boxesText, boxSpicesText } from '../utils/spiceBo
 import { takeStock, reservedKg, stockTakenByItem, moveItemsStock } from '../utils/orderStock.js';
 import { priceCart, withShipping, storedShipping, CheckoutError, PACK_KG, COUPONS, FREE_SHIPPING_THRESHOLD, SHIPPING_CHARGE, getUnitPrice } from '../utils/pricing.js';
 import { shippingQuote } from '../utils/shippingRate.js';
+import { reviewUrl } from '../utils/reviewLink.js';
 
 const { Prisma } = pkg;
 const router = express.Router();
@@ -551,8 +552,7 @@ async function sendDeliveredEmail(orderId, actor = null) {
   // Guests' typed names are only used when they are a plain personal name
   const name = order.userId ? (address.fullName || '') : plainPersonName(address.fullName);
   const trackingUrl = order.trackingToken ? `${FRONTEND_URL}/track-order?id=${order.id}&token=${order.trackingToken}` : '';
-  // Reviews need an account that bought the product, so only account orders are asked for one
-  const sent = await sendOrderDelivered(recipient, name, order, { trackingUrl, canReview: Boolean(order.userId) });
+  const sent = await sendOrderDelivered(recipient, name, order, { trackingUrl, reviewUrl: reviewUrl(order) });
   await logOrderEvents([{
     orderId,
     type: 'email',
@@ -1201,7 +1201,8 @@ router.get('/admin/dashboard', verifyToken, async (req, res) => {
       }
     });
 
-    res.json(orders);
+    // reviewUrl: for the "delivered" WhatsApp message
+    res.json(orders.map((order) => ({ ...order, reviewUrl: reviewUrl(order) })));
   } catch (error) {
     console.error('Fetch admin dashboard error:', error);
     res.status(500).json({ error: 'Failed to fetch admin dashboard data' });

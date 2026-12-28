@@ -346,6 +346,7 @@ export default function ReviewManager({ apiUrl }) {
                     <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                       <span className="font-bold text-gray-700">{r.user?.name || 'Deleted user'}</span>
                       {r.user?.email && <span className="text-gray-400 break-all">{r.user.email}</span>}
+                      {r.guestOrderId && <span className="text-gray-400">Guest · order #{r.guestOrderId}</span>}
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-col gap-1.5">

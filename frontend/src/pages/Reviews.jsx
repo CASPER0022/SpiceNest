@@ -379,8 +379,8 @@ export default function Reviews() {
         <div className="grid md:grid-cols-3 gap-5">
           {[
             { icon: ShoppingBag, title: 'Order your spices', text: 'Reviews are open to customers who have bought the product.' },
-            { icon: PackageCheck, title: 'Cook with them', text: 'Give them a try in your kitchen, then come back to the product page.' },
-            { icon: PenLine, title: 'Rate and write', text: 'Log in, open the product, pick your stars and tell us what you thought.' }
+            { icon: PackageCheck, title: 'Cook with them', text: 'Give them a try in your kitchen first.' },
+            { icon: PenLine, title: 'Rate and write', text: 'Use the review button in your “Delivered” email. No account needed. Or log in and open the product.' }
           ].map((step, i) => {
             const Icon = step.icon;
             return (

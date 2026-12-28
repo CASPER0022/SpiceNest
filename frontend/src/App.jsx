@@ -57,6 +57,7 @@ const Blog = lazyPage(() => import('./pages/Blog'));
 const BlogPost = lazyPage(() => import('./pages/BlogPost'));
 const Contact = lazyPage(() => import('./pages/Contact'));
 const Reviews = lazyPage(() => import('./pages/Reviews'));
+const WriteReview = lazyPage(() => import('./pages/WriteReview'));
 const Certifications = lazyPage(() => import('./pages/Certifications'));
 const ShippingPolicy = lazyPage(() => import('./pages/ShippingPolicy'));
 const CancellationReturn = lazyPage(() => import('./pages/CancellationReturn'));
@@ -146,6 +147,7 @@ function AppLayout() {
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/reviews" element={<Reviews />} />
+          <Route path="/write-review" element={<WriteReview />} />
           <Route path="/certifications" element={<Certifications />} />
           <Route path="/shipping-policy" element={<ShippingPolicy />} />
           <Route path="/cancellation-return" element={<CancellationReturn />} />
