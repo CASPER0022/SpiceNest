@@ -618,14 +618,17 @@ export default function Dashboard() {
     Shipped: 'bg-indigo-50 text-indigo-700 border-indigo-150',
     'On Hold': 'bg-gray-50 text-gray-600 border-gray-150',
     Delivered: 'bg-emerald-50 text-emerald-700 border-emerald-150',
+    'RTO In Transit': 'bg-orange-50 text-orange-800 border-orange-200',
+    'RTO Delivered': 'bg-rose-100 text-rose-800 border-rose-300',
     Cancelled: 'bg-red-50 text-red-700 border-red-150',
     'Pending Payment': 'bg-amber-50 text-amber-700 border-amber-150',
     Refunded: 'bg-purple-50 text-purple-700 border-purple-150',
     Failed: 'bg-rose-50 text-rose-700 border-rose-150'
   };
 
-  // Same order as the status dropdown in the Order Registry
-  const orderStatuses = ['PAID', 'Processing', 'Shipped', 'Delivered', 'On Hold', 'Cancelled', 'Pending Payment', 'Refunded', 'Failed'];
+  // The status dropdowns and the Order Registry's filter. Delhivery parcels move to Delivered, or to
+  // the two RTO ones (returned to the shop), by themselves from Delhivery's tracking.
+  const orderStatuses = ['PAID', 'Processing', 'Shipped', 'Delivered', 'RTO In Transit', 'RTO Delivered', 'On Hold', 'Cancelled', 'Pending Payment', 'Refunded', 'Failed'];
 
   // Sends the order confirmation email with the GST invoice again (the automatic one is sent
   // when the order is placed)
@@ -1932,15 +1935,7 @@ export default function Dashboard() {
                     statusStyles[selectedOrder.status] || 'bg-emerald-50 text-emerald-700 border-emerald-150'
                   }`}
                 >
-                  <option value="PAID">PAID</option>
-                  <option value="Processing">Processing</option>
-                  <option value="Shipped">Shipped</option>
-                  <option value="Delivered">Delivered</option>
-                  <option value="On Hold">On Hold</option>
-                  <option value="Cancelled">Cancelled</option>
-                  <option value="Pending Payment">Pending Payment</option>
-                  <option value="Refunded">Refunded</option>
-                  <option value="Failed">Failed</option>
+                  {orderStatuses.map(status => <option key={status} value={status}>{status}</option>)}
                 </select>
                 <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center px-1 text-gray-500">
                   <ChevronDown size={12} />
@@ -3829,15 +3824,7 @@ export default function Dashboard() {
                                  statusStyles[order.status] || 'bg-emerald-50 text-emerald-700 border-emerald-150'
                                }`}
                             >
-                               <option value="PAID">PAID</option>
-                               <option value="Processing">Processing</option>
-                               <option value="Shipped">Shipped</option>
-                               <option value="Delivered">Delivered</option>
-                               <option value="On Hold">On Hold</option>
-                               <option value="Cancelled">Cancelled</option>
-                               <option value="Pending Payment">Pending Payment</option>
-                               <option value="Refunded">Refunded</option>
-                               <option value="Failed">Failed</option>
+                               {orderStatuses.map(status => <option key={status} value={status}>{status}</option>)}
                             </select>
                             <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center px-1 text-gray-500">
                               <ChevronDown size={12} />

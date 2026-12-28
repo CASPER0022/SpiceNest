@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import usePageMeta from '../utils/usePageMeta';
 import LiveTracking from '../components/LiveTracking';
 import { rupeesPaise } from '../utils/money';
+import { customerStatus } from '../utils/orderStatus';
 
 export default function Orders() {
   usePageMeta('My orders', undefined, { noindex: true });
@@ -23,6 +24,8 @@ export default function Orders() {
     Shipped: 'bg-indigo-50 text-indigo-800 border-indigo-200',
     'On Hold': 'bg-gray-50 text-gray-700 border-gray-200',
     Delivered: 'bg-emerald-700 text-white border-emerald-700',
+    'RTO In Transit': 'bg-orange-50 text-orange-800 border-orange-200',
+    'RTO Delivered': 'bg-orange-50 text-orange-800 border-orange-200',
     Cancelled: 'bg-red-50 text-red-800 border-red-200',
     'Pending Payment': 'bg-amber-50 text-amber-800 border-amber-200',
     Refunded: 'bg-purple-50 text-purple-800 border-purple-200',
@@ -35,6 +38,8 @@ export default function Orders() {
     Shipped: 'bg-indigo-500',
     'On Hold': 'bg-gray-400',
     Delivered: 'bg-gold',
+    'RTO In Transit': 'bg-orange-500',
+    'RTO Delivered': 'bg-orange-500',
     Cancelled: 'bg-red-500',
     'Pending Payment': 'bg-amber-500',
     Refunded: 'bg-purple-500',
@@ -113,6 +118,14 @@ export default function Orders() {
         break;
       case 'Delivered':
         completed = 4;
+        break;
+      case 'RTO In Transit':
+        completed = 3;
+        override = { idx: 3, state: 'warning', label: 'Returning', desc: 'Coming back to us' };
+        break;
+      case 'RTO Delivered':
+        completed = 3;
+        override = { idx: 3, state: 'warning', label: 'Returned', desc: 'Back with us' };
         break;
       case 'On Hold':
         completed = 1;
@@ -282,7 +295,7 @@ export default function Orders() {
                     statusStyles[order.status] || 'bg-emerald-700 text-white border-emerald-700'
                   }`}>
                     <span className={`w-1.5 h-1.5 rounded-full mr-2 animate-ping ${statusColors[order.status] || 'bg-gold'}`}></span>
-                    {order.status}
+                    {customerStatus(order.status)}
                   </span>
                 </div>
               </div>

@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { Truck, PackageCheck, Package, MapPin, Undo2 } from 'lucide-react';
 
 // Where a Delhivery parcel is (the backend's liveTracking): the latest update and its history.
-// Used on Track Order and My Orders.
+// Used on Track Order, My Orders and the dashboard's order page.
 
 const STATE_STYLES = {
   'awaiting-pickup': { icon: Package, tone: 'text-amber-700 bg-amber-50 border-amber-100' },
   'in-transit': { icon: Truck, tone: 'text-white bg-emerald-700 border-emerald-700' },
   'out-for-delivery': { icon: Truck, tone: 'text-white bg-emerald-700 border-emerald-700' },
   delivered: { icon: PackageCheck, tone: 'text-white bg-emerald-700 border-emerald-700' },
-  returning: { icon: Undo2, tone: 'text-rose-700 bg-rose-50 border-rose-100' }
+  returning: { icon: Undo2, tone: 'text-rose-700 bg-rose-50 border-rose-100' },
+  returned: { icon: Undo2, tone: 'text-white bg-rose-700 border-rose-700' }
 };
 
 const SHOWN_AT_FIRST = 4;

@@ -6,6 +6,7 @@ import { useAuth, RECENT_ORDERS_KEY } from '../context/AuthContext';
 import usePageMeta from '../utils/usePageMeta';
 import LiveTracking from '../components/LiveTracking';
 import { rupeesPaise } from '../utils/money';
+import { customerStatus } from '../utils/orderStatus';
 
 const statusTimeline = [
   { status: 'PAID', label: 'Order Paid', desc: 'Transaction approved. Spices reserved from local farm inventory.' },
@@ -13,6 +14,11 @@ const statusTimeline = [
   { status: 'Shipped', label: 'Shipped', desc: 'Western Ghats premium spices dispatched from Idukki and on their way.' },
   { status: 'Delivered', label: 'Delivered', desc: 'Your farm-fresh spices have arrived at your doorstep!' }
 ];
+// The last step instead of Delivered when the parcel comes back to the shop
+const returnSteps = {
+  'RTO In Transit': { label: 'Returning to us', desc: 'The courier is bringing your parcel back to Idukki Origins.' },
+  'RTO Delivered': { label: 'Returned to us', desc: 'Your parcel is back with Idukki Origins. Please contact us about what to do next.' }
+};
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -174,7 +180,7 @@ export default function TrackOrder() {
     if (currentStatus === 'PAID') return 0;
     if (currentStatus === 'Processing' || currentStatus === 'On Hold') return 1;
     if (currentStatus === 'Shipped') return 2;
-    if (currentStatus === 'Delivered') return 3;
+    if (currentStatus === 'Delivered' || returnSteps[currentStatus]) return 3;
     return 1; // Default fallback to Processing
   };
 
@@ -276,6 +282,8 @@ export default function TrackOrder() {
                 Shipped: 'bg-indigo-50 text-indigo-700 border-indigo-100',
                 'On Hold': 'bg-gray-50 text-gray-600 border-gray-100',
                 Delivered: 'bg-emerald-700 text-white border-emerald-700',
+                'RTO In Transit': 'bg-orange-50 text-orange-800 border-orange-200',
+                'RTO Delivered': 'bg-orange-50 text-orange-800 border-orange-200',
                 Cancelled: 'bg-red-50 text-red-700 border-red-100',
                 'Pending Payment': 'bg-amber-50 text-amber-700 border-amber-100',
                 Refunded: 'bg-purple-50 text-purple-700 border-purple-100',
@@ -302,7 +310,7 @@ export default function TrackOrder() {
 
                   <div className="flex items-center gap-3">
                     <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusStyles[item.status] || 'bg-gray-50 text-gray-600 border-gray-100'}`}>
-                      {item.status}
+                      {customerStatus(item.status)}
                     </span>
                     <span className="text-xs font-black text-gray-800">{rupeesPaise(item.totalAmount)}</span>
                   </div>
@@ -380,7 +388,7 @@ export default function TrackOrder() {
               <div className="absolute left-6 md:left-1/2 top-4 bottom-4 w-1 -ml-0.5 bg-gray-100 hidden md:block" />
               
               <div className="space-y-12 relative">
-                {statusTimeline.map((item, idx) => {
+                {(returnSteps[order.status] ? [...statusTimeline.slice(0, 3), returnSteps[order.status]] : statusTimeline).map((item, idx) => {
                   const activeIdx = getStatusIndex(order.status);
                   const isDone = idx <= activeIdx;
                   const isCurrent = idx === activeIdx;

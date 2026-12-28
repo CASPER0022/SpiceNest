@@ -323,59 +323,70 @@ const customerTracking = (order) => NOT_SHIPPED_STATUSES.includes(order.status)
 
 // ==========================================
 // LIVE DELHIVERY TRACKING
-// Shipped and delivered Delhivery orders show where the parcel is (Delhivery's tracking, see
-// delhiveryTracking). When Delhivery reports a Shipped order delivered, the order is marked
-// Delivered and the "your order has been delivered" email is sent, as when an admin marks it.
+// Shipped, delivered and returned Delhivery orders show where the parcel is (Delhivery's tracking,
+// see delhiveryTracking), and their status follows it:
+//   delivered to the customer -> Delivered, with the "your order has been delivered" email
+//   on its way back to us     -> RTO In Transit  } no email, and the stock and the payment stay as
+//   handed back to us         -> RTO Delivered   } they are until an admin sets Refunded / Cancelled
 // ==========================================
-const LIVE_TRACKING_STATUSES = ['Shipped', 'Delivered'];
+const RETURN_STATUSES = ['RTO In Transit', 'RTO Delivered'];
+const LIVE_TRACKING_STATUSES = ['Shipped', 'Delivered', ...RETURN_STATUSES];
+// The parcel is still with Delhivery, so the status can still change by itself
+const ON_THE_WAY_STATUSES = ['Shipped', 'RTO In Transit'];
+// Tracking state -> the status it gives, which statuses it may replace, and the history's words
+const DELHIVERY_STATUS_CHANGES = {
+  delivered: { to: 'Delivered', from: ON_THE_WAY_STATUSES, says: 'the parcel delivered' },
+  returning: { to: 'RTO In Transit', from: ['Shipped'], says: 'a return (RTO): the parcel is on its way back to the shop' },
+  returned: { to: 'RTO Delivered', from: ON_THE_WAY_STATUSES, says: 'the returned parcel handed back to the shop' }
+};
 const DELHIVERY_ACTOR = 'Delhivery tracking';
 const FAILED_DELIVERY_SENT = '"We could not deliver your order" email sent to'; // order history text
 
-// { ...order fields } with liveTracking (or null) and the status after any automatic Delivered
+// { ...order fields } with liveTracking (or null) and the status after any automatic change
 async function withLiveTracking(order) {
   if (order.shippingCarrier !== 'delhivery' || !order.trackingNumber || !LIVE_TRACKING_STATUSES.includes(order.status)) {
     return { liveTracking: null, status: order.status };
   }
   const tracking = await delhiveryTracking(order.trackingNumber);
-  let { status } = order;
-  if (tracking?.state === 'delivered' && status === 'Shipped' && (await markDeliveredByDelhivery(order.id, tracking))) {
-    status = 'Delivered';
-  }
-  return { liveTracking: tracking, status };
+  const change = DELHIVERY_STATUS_CHANGES[tracking?.state];
+  const changed = change?.from.includes(order.status) && (await followDelhivery(order.id, tracking, change));
+  return { liveTracking: tracking, status: changed ? change.to : order.status };
 }
 
-// Marks a Shipped order Delivered because Delhivery says so. Returns true when it changed it.
-async function markDeliveredByDelhivery(orderId, tracking) {
+// Changes an order's status because Delhivery says so (see DELHIVERY_STATUS_CHANGES). Returns true
+// when it changed it.
+async function followDelhivery(orderId, tracking, { to, from, says }) {
   try {
     const result = await prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw`SELECT "status" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
-      if (rows[0]?.status !== 'Shipped') return null; // changed meanwhile (e.g. already marked Delivered)
-      return setOrderStatus(tx, orderId, 'Delivered');
+      if (!from.includes(rows[0]?.status)) return null; // changed meanwhile (e.g. already marked Delivered)
+      return setOrderStatus(tx, orderId, to);
     }, TX_OPTIONS);
-    if (!becameDelivered(result)) return false;
-    const when = tracking.deliveredAt
-      ? ` on ${new Date(tracking.deliveredAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`
+    if (!result) return false;
+    const at = tracking.deliveredAt || (tracking.state === 'returned' && tracking.time);
+    const when = at
+      ? ` on ${new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`
       : '';
     await logOrderEvents([
-      { orderId, type: 'shipping', actor: DELHIVERY_ACTOR, message: `Delhivery reports the parcel delivered${when}${tracking.place ? ` (${tracking.place})` : ''}.` },
+      { orderId, type: 'shipping', actor: DELHIVERY_ACTOR, message: `Delhivery reports ${says}${when}${tracking.place ? ` (${tracking.place})` : ''}.` },
       ...statusChangeEvents(orderId, result, DELHIVERY_ACTOR)
     ]);
-    sendDeliveredInBackground(orderId, DELHIVERY_ACTOR);
-    console.log(`📦 Order ${orderId} delivered (Delhivery tracking)`);
+    if (becameDelivered(result)) sendDeliveredInBackground(orderId, DELHIVERY_ACTOR);
+    console.log(`📦 Order ${orderId} is now ${to} (Delhivery tracking)`);
     return true;
   } catch (error) {
-    console.error(`Could not mark order ${orderId} delivered from Delhivery tracking:`, error);
+    console.error(`Could not mark order ${orderId} ${to} from Delhivery tracking:`, error);
     return false;
   }
 }
 
-// Every 2 hours, checks the Delhivery orders still Shipped, so orders are marked Delivered even
-// when the customer never opens the tracking page
+// Every 2 hours, checks the Delhivery orders still on the way, so their status changes even when
+// nobody opens the tracking page
 const DELIVERY_CHECK_MS = 2 * 60 * 60 * 1000;
 async function checkDelhiveryDeliveries() {
   try {
     const orders = await prisma.order.findMany({
-      where: { shippingCarrier: 'delhivery', status: 'Shipped', trackingNumber: { not: null } },
+      where: { shippingCarrier: 'delhivery', status: { in: ON_THE_WAY_STATUSES }, trackingNumber: { not: null } },
       select: { id: true, status: true, shippingCarrier: true, trackingNumber: true },
       orderBy: { id: 'asc' },
       take: 200
@@ -1143,9 +1154,9 @@ router.get('/my-orders', verifyToken, async (req, res) => {
     });
 
     // Courier name and tracking link, same as the Track Order page, and where a Delhivery parcel
-    // on its way is (delivered ones are only looked up on the Track Order page)
+    // on its way or coming back is (delivered ones are only looked up on the Track Order page)
     res.json(await Promise.all(orders.map(async (order) => {
-      const live = order.status === 'Shipped' ? await withLiveTracking(order) : { liveTracking: null, status: order.status };
+      const live = ['Shipped', ...RETURN_STATUSES].includes(order.status) ? await withLiveTracking(order) : { liveTracking: null, status: order.status };
       return { ...order, status: live.status, ...customerTracking({ ...order, status: live.status }), liveTracking: live.liveTracking };
     })));
   } catch (error) {
@@ -1506,6 +1517,7 @@ router.post('/admin/orders/:id/send-message', verifyToken, async (req, res) => {
 // that stock back; moving it back to any other status takes it out again. Moving between two
 // of these (e.g. Cancelled -> Refunded) changes nothing, so stock is never returned twice.
 // ==========================================
+const ORDER_STATUSES = ['PAID', 'Processing', 'Shipped', 'Delivered', ...RETURN_STATUSES, 'On Hold', 'Cancelled', 'Pending Payment', 'Refunded', 'Failed'];
 const STOCK_RELEASED_STATUSES = ['Cancelled', 'Refunded', 'Failed'];
 const releasesStock = (status) => STOCK_RELEASED_STATUSES.includes(status);
 
@@ -1559,8 +1571,7 @@ router.put('/admin/orders/:id/status', verifyToken, async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    const validStatuses = ['PAID', 'Processing', 'Shipped', 'Delivered', 'On Hold', 'Cancelled', 'Pending Payment', 'Refunded', 'Failed'];
-    if (!validStatuses.includes(status)) {
+    if (!ORDER_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'Invalid status value' });
     }
 
@@ -1776,8 +1787,6 @@ for (const [path, render, fileName] of [
     }
   });
 }
-
-const ORDER_STATUSES = ['PAID', 'Processing', 'Shipped', 'Delivered', 'On Hold', 'Cancelled', 'Pending Payment', 'Refunded', 'Failed'];
 
 router.put('/admin/bulk/orders/status', verifyToken, async (req, res) => {
   try {
@@ -2024,8 +2033,8 @@ router.post('/admin/orders/:id/send-confirmation', verifyToken, async (req, res)
 // Each entry: { id, type: 'order' | 'payment' | 'stock' | 'status' | 'email' | 'shipping' | 'address' | 'message', message, actor, createdAt }
 // ==========================================
 // Live Delhivery tracking of one order for the dashboard: { awb, status, tracking } (tracking is
-// null when the order has no Delhivery AWB yet or Delhivery can't say). Shipped orders that
-// Delhivery reports delivered are marked Delivered, as on Track Order.
+// null when the order has no Delhivery AWB yet or Delhivery can't say). The order's status follows
+// the tracking, as on Track Order.
 router.get('/admin/orders/:id/live-tracking', verifyToken, async (req, res) => {
   try {
     if (!(await requireAdmin(req, res))) return;

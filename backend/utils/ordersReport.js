@@ -71,7 +71,7 @@ export async function buildOrdersExcel(orders, title) {
   sheet.columns = [
     { header: 'Order ID', key: 'id', width: 10 },
     { header: 'Date & time (IST)', key: 'date', width: 19, style: { numFmt: 'dd mmm yyyy hh:mm' } },
-    { header: 'Status', key: 'status', width: 12 },
+    { header: 'Status', key: 'status', width: 16 },
     { header: 'Customer name', key: 'customer', width: 20 },
     { header: 'Phone', key: 'phone', width: 13 },
     { header: 'Email', key: 'email', width: 28 },

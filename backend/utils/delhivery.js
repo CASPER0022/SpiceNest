@@ -306,15 +306,34 @@ const stepText = (instructions, scan) => {
 };
 
 // Where the parcel is, in a few states the website shows:
-//   awaiting-pickup, in-transit, out-for-delivery, delivered, returning
-export function trackingState(status, statusType) {
+//   awaiting-pickup, in-transit, out-for-delivery, delivered, returning, returned
+// comingBack: the parcel's last journey was back to the shop (see cameBack). Returns are checked
+// before "delivered", because a parcel handed back to the shop can carry the DL (delivered) type too:
+// it must never mark the order Delivered or email the customer that it arrived.
+export function trackingState(status, statusType, comingBack = false) {
   const text = String(status || '').trim().toLowerCase();
   const type = String(statusType || '').trim().toUpperCase();
-  if (type === 'DL' || text === 'delivered') return { state: 'delivered', label: 'Delivered' };
-  if (type === 'RT' || text.startsWith('rto') || text === 'returned') return { state: 'returning', label: 'Returning to Idukki Origins' };
+  const handedOver = type === 'DL' || text === 'delivered';
+  if (comingBack || type === 'RT' || /^(rto|return)/.test(text)) {
+    return handedOver || text === 'returned' || /^rto[\s-]*delivered/.test(text)
+      ? { state: 'returned', label: 'Returned to Idukki Origins' }
+      : { state: 'returning', label: 'Returning to Idukki Origins' };
+  }
+  if (handedOver) return { state: 'delivered', label: 'Delivered' };
   if (text === 'dispatched') return { state: 'out-for-delivery', label: 'Out for delivery' };
   if (['manifested', 'not picked', 'pending pickup', 'open'].includes(text)) return { state: 'awaiting-pickup', label: 'Packed, waiting for Delhivery to collect' };
   return { state: 'in-transit', label: 'In transit' };
+}
+
+// Whether the parcel is on its way back, or came back, to the shop: Delhivery says so, or its last
+// moving scan was a return one (RT)
+function cameBack(shipment, scans) {
+  if (shipment.ReverseInTransit === true) return true;
+  const moves = scans
+    .map((scan) => ({ type: String(scan.ScanType || '').toUpperCase(), time: indiaTime(scan.StatusDateTime || scan.ScanDateTime) }))
+    .filter(({ type, time }) => time && (type === 'UD' || type === 'RT'))
+    .sort((a, b) => a.time.localeCompare(b.time));
+  return moves[moves.length - 1]?.type === 'RT';
 }
 
 // Why a delivery failed, said to the customer: "The courier tried to deliver it, but <this>."
@@ -356,8 +375,8 @@ export function failedDelivery(scans, state) {
 export function readTracking(body) {
   const shipment = body?.ShipmentData?.[0]?.Shipment;
   if (!shipment?.Status) return null;
-  const { state, label } = trackingState(shipment.Status.Status, shipment.Status.StatusType);
   const scans = (Array.isArray(shipment.Scans) ? shipment.Scans : []).map((entry) => entry?.ScanDetail).filter(Boolean);
+  const { state, label } = trackingState(shipment.Status.Status, shipment.Status.StatusType, cameBack(shipment, scans));
   const events = scans
     .map((scan) => ({
       text: stepText(scan.Instructions, scan.Scan),
@@ -373,7 +392,8 @@ export function readTracking(body) {
     detail: stepText(shipment.Status.Instructions, shipment.Status.Status),
     place: placeName(shipment.Status.StatusLocation),
     time,
-    expectedDelivery: state === 'delivered' ? null : indiaTime(shipment.ExpectedDeliveryDate || shipment.PromisedDeliveryDate),
+    // Not for returns: it is the date the customer was to get the parcel
+    expectedDelivery: ['delivered', 'returning', 'returned'].includes(state) ? null : indiaTime(shipment.ExpectedDeliveryDate || shipment.PromisedDeliveryDate),
     deliveredAt: state === 'delivered' ? (indiaTime(shipment.DeliveryDate) || time) : null,
     failedDelivery: failedDelivery(scans, state),
     events

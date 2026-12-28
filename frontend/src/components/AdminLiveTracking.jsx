@@ -4,12 +4,17 @@ import toast from 'react-hot-toast';
 import LiveTracking from './LiveTracking';
 
 // Live Delhivery tracking of one order on the dashboard order page (GET .../live-tracking).
-// onStatus(status) is called when the server marked the order Delivered from the tracking.
+// onStatus(status) is called with the order's status, which the server changes from the tracking
+// (Delivered, RTO In Transit, RTO Delivered).
 // When a delivery failed, the admin can ask the customer for what the courier needs: on WhatsApp
 // (whatsappUrl(failed) gives the pre-filled link, or null without a mobile number) or by email.
 const when = (iso) => new Date(iso).toLocaleString('en-IN', {
   timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'
 });
+
+// Returned parcels in the courier's words here (RTO, "return to origin"); customers read "Returning
+// to Idukki Origins" and "Returned to Idukki Origins"
+const RTO_LABELS = { returning: 'RTO IN TRANSIT', returned: 'RTO DELIVERED' };
 
 function FailedDelivery({ failed, apiUrl, orderId, emailedAt, whatsappUrl }) {
   const [sending, setSending] = useState(false);
@@ -145,7 +150,7 @@ export default function AdminLiveTracking({ apiUrl, orderId, carrier, trackingNu
               whatsappUrl={whatsappUrl}
             />
           )}
-          <LiveTracking tracking={tracking} />
+          <LiveTracking tracking={{ ...tracking, label: RTO_LABELS[tracking.state] || tracking.label }} />
         </>
       ) : (
         <p className="text-sm text-gray-500">Delhivery has no scans for this parcel yet. It usually shows once the parcel is picked up.</p>
