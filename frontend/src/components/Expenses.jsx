@@ -7,7 +7,7 @@ import { rupeesPaise } from '../utils/money';
 
 // Keep both lists in step with backend/routes/expenses.js
 const CATEGORIES = [
-  'Spices & stock', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
+  'Spices & stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
   'Salaries & wages', 'Rent & electricity', 'Travel & fuel', 'Licences, taxes & fees', 'Other'
 ];
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
