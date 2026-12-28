@@ -1,7 +1,7 @@
 // ==========================================
 // EXPENSES (ADMIN ONLY): what the business spends, entered by hand in the dashboard's Expenses tab
 //   GET    /api/expenses       all of them, newest first
-//   POST   /api/expenses       { date, amount, category, weightKg, pieces, description, paidTo, paidWith, note }
+//   POST   /api/expenses       { date, amount, category, spice, weightKg, pieces, description, paidTo, paidWith, note }
 //   PUT    /api/expenses/:id   the same fields
 //   DELETE /api/expenses/:id
 // ==========================================
@@ -14,10 +14,10 @@ const router = express.Router();
 
 // Keep these lists in step with frontend/src/components/Expenses.jsx
 const CATEGORIES = [
-  'Spices & stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
+  'Spices Stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
   'Salaries & wages', 'Rent & electricity', 'Travel & fuel', 'Licences, taxes & fees', 'Other'
 ];
-const WEIGHED = ['Spices & stock']; // saved with their weight
+const SPICES = 'Spices Stock'; // saved with the spice and its weight
 const COUNTED = ['Spice boxes & pouches', 'Packaging']; // saved with their number
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
 const FIRST_DATE = '2020-01-01';
@@ -43,8 +43,10 @@ function readExpense(body = {}) {
 
   if (!CATEGORIES.includes(body.category)) return { error: 'Choose a category.' };
 
-  // Both are optional, and only kept for the categories they belong to
-  const weightKg = WEIGHED.includes(body.category) ? body.weightKg ?? null : null;
+  // All three are optional, and only kept for the categories they belong to
+  const spice = body.category === SPICES ? text(body.spice) : '';
+  if (spice.length > 100) return { error: 'Please choose the spice again.' };
+  const weightKg = body.category === SPICES ? body.weightKg ?? null : null;
   if (weightKg !== null && !(typeof weightKg === 'number' && weightKg >= 0.001 && weightKg <= MAX_WEIGHT_KG)) {
     return { error: 'Please check the weight in kg.' };
   }
@@ -68,6 +70,7 @@ function readExpense(body = {}) {
       date: new Date(date),
       amount,
       category: body.category,
+      spice: spice || null,
       weightKg: weightKg === null ? null : Math.round(weightKg * 1000) / 1000,
       pieces,
       description,

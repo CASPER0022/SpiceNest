@@ -212,6 +212,7 @@ model Expense {
   amount      Float
   category    String   // one of CATEGORIES in routes/expenses.js
   description String   // may be empty
+  spice       String?  // which spice was bought, as named in the shop then
   weightKg    Float?   // spices bought
   pieces      Int?     // boxes, pouches and packaging bought
   paidTo      String?

@@ -4069,7 +4069,7 @@ export default function Dashboard() {
         <TaxReport apiUrl={API_URL} />
       ) : activeTab === 'expenses' ? (
         /* What the business spends: printer, adverts, packaging... */
-        <Expenses apiUrl={API_URL} />
+        <Expenses apiUrl={API_URL} products={products} />
       ) : activeTab === 'reviews' ? (
         /* Customer reviews: search, filter, delete */
         <ReviewManager apiUrl={API_URL} />

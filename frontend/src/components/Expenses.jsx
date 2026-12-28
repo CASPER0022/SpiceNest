@@ -4,13 +4,14 @@ import { AlertTriangle, Download, Pencil, Trash2, Wallet } from 'lucide-react';
 import PeriodFilter from './PeriodFilter';
 import { inPeriod, parseDateInput, periodRange } from '../utils/periods';
 import { rupeesPaise } from '../utils/money';
+import { isBox } from '../utils/packs';
 
 // Keep these lists in step with backend/routes/expenses.js
 const CATEGORIES = [
-  'Spices & stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
+  'Spices Stock', 'Spice boxes & pouches', 'Packaging', 'Courier & shipping', 'Advertising', 'Equipment', 'Website & software',
   'Salaries & wages', 'Rent & electricity', 'Travel & fuel', 'Licences, taxes & fees', 'Other'
 ];
-const WEIGHED = ['Spices & stock']; // asks for the weight
+const SPICES = 'Spices Stock'; // asks for the spice and its weight
 const COUNTED = ['Spice boxes & pouches', 'Packaging']; // asks for the number
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
 
@@ -19,15 +20,15 @@ const today = () => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
-const emptyForm = (date = today()) => ({ id: null, date, amount: '', category: '', weightKg: '', pieces: '', description: '', paidTo: '', paidWith: '', note: '' });
+const emptyForm = (date = today()) => ({ id: null, date, amount: '', category: '', spice: '', weightKg: '', pieces: '', description: '', paidTo: '', paidWith: '', note: '' });
 
 // "1,500" and "₹1500.50" are fine too; NaN when it is empty or not a number
 const readNumber = (value) => Number(value.replace(/[₹,\s]/g, '') || NaN);
 const showDate = (date) => parseDateInput(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const newestFirst = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
 const total = (list) => list.reduce((sum, expense) => sum + expense.amount, 0);
-// What to call an expense: what it was for, or its category when that was left empty
-const nameOf = (expense) => expense.description || expense.category;
+// What to call an expense: the spice, what it was for, or its category when both were left empty
+const nameOf = (expense) => expense.spice || expense.description || expense.category;
 // "10 kg at ₹1,840.00 per kg" or "500 pieces at ₹4.30 each"
 const quantityText = ({ amount, weightKg, pieces }) => {
   if (weightKg) return `${weightKg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} kg at ${rupeesPaise(amount / weightKg)} per kg`;
@@ -50,8 +51,9 @@ function Field({ label, optional, className = '', children }) {
   );
 }
 
-// The dashboard's Expenses tab: everything the business spends, entered by hand
-export default function Expenses({ apiUrl }) {
+// The dashboard's Expenses tab: everything the business spends, entered by hand.
+// products: the shop's products, for the list of spices
+export default function Expenses({ apiUrl, products }) {
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -104,6 +106,15 @@ export default function Expenses({ apiUrl }) {
   const chosen = byCategory.some((row) => row.name === category) ? category : null;
   const shown = chosen ? inRange.filter((expense) => expense.category === chosen) : inRange;
 
+  // Everything the shop sells except the boxes, which are filled with these. A spice that has been renamed
+  // or removed since stays in the list while its expense is edited.
+  const spices = useMemo(
+    () => [...new Set([...products.filter((product) => !isBox(product)).map((product) => product.name), form.spice])]
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b)),
+    [products, form.spice]
+  );
+
   const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
   const save = async (e) => {
@@ -116,7 +127,7 @@ export default function Expenses({ apiUrl }) {
       return;
     }
     // Optional, and only for the categories that ask for them
-    const weightKg = WEIGHED.includes(fields.category) && fields.weightKg.trim() ? readNumber(fields.weightKg) : null;
+    const weightKg = fields.category === SPICES && fields.weightKg.trim() ? readNumber(fields.weightKg) : null;
     if (weightKg !== null && !(weightKg > 0)) {
       toast.error('Enter the weight in kg, for example 2.5');
       return;
@@ -148,6 +159,7 @@ export default function Expenses({ apiUrl }) {
       date: expense.date,
       amount: String(expense.amount),
       category: expense.category,
+      spice: expense.spice || '',
       weightKg: expense.weightKg ? String(expense.weightKg) : '',
       pieces: expense.pieces ? String(expense.pieces) : '',
       description: expense.description,
@@ -175,8 +187,8 @@ export default function Expenses({ apiUrl }) {
   };
 
   const download = () => {
-    const rows = [['Date', 'Category', 'What for', 'Weight (kg)', 'Pieces', 'Amount', 'Paid to', 'Paid with', 'Bill number or note']];
-    for (const x of shown) rows.push([showDate(x.date), x.category, x.description, x.weightKg, x.pieces, x.amount, x.paidTo, x.paidWith, x.note]);
+    const rows = [['Date', 'Category', 'Spice', 'What for', 'Weight (kg)', 'Pieces', 'Amount', 'Paid to', 'Paid with', 'Bill number or note']];
+    for (const x of shown) rows.push([showDate(x.date), x.category, x.spice, x.description, x.weightKg, x.pieces, x.amount, x.paidTo, x.paidWith, x.note]);
     const blob = new Blob(['\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -205,10 +217,18 @@ export default function Expenses({ apiUrl }) {
             {CATEGORIES.map((name) => <option key={name}>{name}</option>)}
           </select>
         </Field>
-        {WEIGHED.includes(form.category) && (
-          <Field label="Weight in kg" optional>
-            <input inputMode="decimal" autoComplete="off" value={form.weightKg} onChange={set('weightKg')} placeholder="10" className={inputClass} />
-          </Field>
+        {form.category === SPICES && (
+          <>
+            <Field label="Spice" optional>
+              <select value={form.spice} onChange={set('spice')} className={inputClass}>
+                <option value="">Choose a spice</option>
+                {spices.map((name) => <option key={name}>{name}</option>)}
+              </select>
+            </Field>
+            <Field label="Weight in kg" optional>
+              <input inputMode="decimal" autoComplete="off" value={form.weightKg} onChange={set('weightKg')} placeholder="10" className={inputClass} />
+            </Field>
+          </>
         )}
         {COUNTED.includes(form.category) && (
           <Field label="Number of pieces" optional>
@@ -220,7 +240,7 @@ export default function Expenses({ apiUrl }) {
             maxLength={200}
             value={form.description}
             onChange={set('description')}
-            placeholder={WEIGHED.includes(form.category) ? 'Cardamom 8 mm' : COUNTED.includes(form.category) ? 'Carton boxes' : 'Label printer'}
+            placeholder={form.category === SPICES ? 'New stock' : COUNTED.includes(form.category) ? 'Carton boxes' : 'Label printer'}
             className={inputClass}
           />
         </Field>
@@ -315,12 +335,12 @@ export default function Expenses({ apiUrl }) {
                 <ul className="divide-y divide-gray-100">
                   {shown.map((expense) => {
                     const quantity = quantityText(expense);
-                    const details = [expense.paidTo && `Paid to ${expense.paidTo}`, expense.paidWith, expense.note].filter(Boolean).join(' · ');
+                    const details = [expense.spice && expense.description, expense.paidTo && `Paid to ${expense.paidTo}`, expense.paidWith, expense.note].filter(Boolean).join(' · ');
                     return (
                       <li key={expense.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-5 sm:px-6 py-4 ${form.id === expense.id ? 'bg-emerald-50' : ''}`}>
                         <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
                           <p className="font-bold text-gray-900 break-words">{nameOf(expense)}</p>
-                          <p className="mt-0.5 text-xs font-semibold text-gray-500">{showDate(expense.date)}{expense.description && ` · ${expense.category}`}</p>
+                          <p className="mt-0.5 text-xs font-semibold text-gray-500">{showDate(expense.date)}{nameOf(expense) !== expense.category && ` · ${expense.category}`}</p>
                           {quantity && <p className="mt-0.5 text-xs font-semibold text-gray-700">{quantity}</p>}
                           {details && <p className="mt-0.5 text-xs text-gray-500 break-words">{details}</p>}
                         </div>
