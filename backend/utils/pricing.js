@@ -28,6 +28,9 @@ export const PRODUCT_PACKS = {
   'spice-box-round': {
     '260g': { multiplier: 1.0, kg: 0.26, discountPercent: 0, packagingGrams: 240, contents: 'Cardamom 8 mm 75 g, black pepper 75 g, cloves 75 g, star anise 35 g' },
   },
+  'spice-box-round-medium': {
+    '210g': { multiplier: 1.0, kg: 0.21, discountPercent: 0, packagingGrams: 240, contents: 'Cardamom 8 mm 50 g, black pepper 75 g, cloves 50 g, star anise 35 g' },
+  },
 };
 PRODUCT_PACKS.spicebox = PRODUCT_PACKS['spice-box-square']; // its slug until December 2026
 

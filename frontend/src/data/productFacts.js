@@ -23,6 +23,14 @@ export const PRODUCT_FACTS = {
       { name: 'Star anise', weight: '35 g', slug: 'star-anise' }
     ]
   },
+  'spice-box-round-medium': {
+    contents: [
+      { name: 'Cardamom (8 mm)', weight: '50 g', slug: 'cardamom-8mm' },
+      { name: 'Black pepper', weight: '75 g', slug: 'black-pepper' },
+      { name: 'Cloves', weight: '50 g', slug: 'cloves' },
+      { name: 'Star anise', weight: '35 g', slug: 'star-anise' }
+    ]
+  },
   'black-pepper': {
     names: [
       { language: 'Malayalam', name: 'Kurumulaku', script: 'കുരുമുളക്' },

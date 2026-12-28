@@ -22,6 +22,9 @@ export const PRODUCT_PACKS = {
   'spice-box-round': [
     { label: '260g', multiplier: 1.0, kg: 0.26, discountPercent: 0, netWeight: true, packagingGrams: 240, unit: 'box', units: 'boxes' },
   ],
+  'spice-box-round-medium': [
+    { label: '210g', multiplier: 1.0, kg: 0.21, discountPercent: 0, netWeight: true, packagingGrams: 240, unit: 'box', units: 'boxes' },
+  ],
 };
 
 PRODUCT_PACKS.spicebox = PRODUCT_PACKS['spice-box-square']; // its slug until December 2026, still in saved carts
