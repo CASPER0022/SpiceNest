@@ -14,6 +14,7 @@ import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
 import { rememberVisitSource } from './utils/visitSource';
+import { initAnalytics } from './utils/analytics';
 
 // UTM tags / referring site of this visit, for the orders report (read before the app changes the URL)
 rememberVisitSource();
@@ -89,6 +90,9 @@ function AppLayout() {
       document.querySelectorAll('script[data-prerendered]').forEach((script) => script.remove());
     }
   }, [location.pathname]);
+
+  // Google Analytics and the Meta Pixel: on in the shop, off in the dashboard
+  useEffect(() => { initAnalytics(); }, [location.pathname]);
 
   useEffect(() => {
     // Show initially after 3 seconds

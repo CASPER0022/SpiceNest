@@ -72,7 +72,7 @@ export default function Navbar() {
               <Link to="/orders" aria-current={isCurrent('/orders') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/orders')}`}>My Orders</Link>
             )}
             {isAdmin && (
-              <Link to="/dashboard" aria-current={isCurrent('/dashboard') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/dashboard')}`}>Dashboard</Link>
+              <Link to="/dashboard" reloadDocument={!isCurrent('/dashboard')} aria-current={isCurrent('/dashboard') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/dashboard')}`}>Dashboard</Link>
             )}
             <button onClick={() => setIsCartOpen(true)} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold relative mr-2 lg:mr-4 transition-colors whitespace-nowrap ${mutedTextClass}`}>
               <ShoppingCart size={18} className="mr-1 shrink-0" />
@@ -136,7 +136,7 @@ export default function Navbar() {
               <Link to="/orders" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/orders') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/orders')} border-b border-gray-50`}>My Orders</Link>
             )}
             {isAdmin && (
-              <Link to="/dashboard" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/dashboard') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/dashboard')} border-b border-gray-50`}>Dashboard</Link>
+              <Link to="/dashboard" reloadDocument={!isCurrent('/dashboard')} onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/dashboard') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/dashboard')} border-b border-gray-50`}>Dashboard</Link>
             )}
           </div>
           <div className="pt-4 pb-6 bg-gray-50/50">

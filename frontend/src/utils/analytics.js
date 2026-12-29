@@ -44,11 +44,29 @@ function afterPageIsUp(fn) {
   loadTrackingNow = run;
 }
 
+// Neither tool runs in the admin dashboard: customers' details are typed and shown there, and our own
+// visits are not a customer's. The scripts can't be unloaded, so the dashboard is always opened as a
+// new page (reloadDocument on its links in Navbar.jsx), where they are never started.
+const inDashboard = () => /^\/dashboard\/?$/i.test(window.location.pathname);
+
 let initialized = false;
 
+// Called when the site opens (main.jsx) and on every change of page (App.jsx), so leaving the
+// dashboard for the shop starts them
 export function initAnalytics() {
+  if (inDashboard()) {
+    if (initialized) window.location.reload(); // came from a shop page some other way: open it afresh
+    return;
+  }
   if (initialized) return;
   initialized = true;
+
+  // Back or Forward into the dashboard: the same, before either tool hears of the change of page
+  window.addEventListener('popstate', (e) => {
+    if (!inDashboard()) return;
+    e.stopImmediatePropagation();
+    window.location.reload();
+  });
 
   if (GA_ID) {
     window.dataLayer = window.dataLayer || [];
