@@ -179,7 +179,7 @@ export function CartProvider({ children }) {
     });
 
     setIsCartOpen(true); // Open drawer when item added
-    trackAddToCart(product, weight, priceToUse);
+    trackAddToCart(product, weight, priceToUse, adding);
 
     // Background DB sync if logged in
     const token = localStorage.getItem('token');

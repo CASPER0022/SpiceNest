@@ -115,11 +115,13 @@ export function trackViewItem(product) {
   pixel('ViewContent', { content_ids: [item.item_id], content_name: item.item_name, content_type: 'product_group', value: item.price, currency: CURRENCY });
 }
 
-export function trackAddToCart(product, weight, price) {
-  const item = toItem({ ...product, weight, price });
+// quantity: how many packs were added in one go; the value is for all of them
+export function trackAddToCart(product, weight, price, quantity = 1) {
+  const item = toItem({ ...product, weight, price, quantity });
+  const value = Math.round(item.price * quantity * 100) / 100;
   loadTrackingNow();
-  ga('add_to_cart', { currency: CURRENCY, value: item.price, items: [item] });
-  pixel('AddToCart', { content_ids: [catalogId(item)], contents: catalogContents([item]), content_name: item.item_name, content_type: 'product', value: item.price, currency: CURRENCY });
+  ga('add_to_cart', { currency: CURRENCY, value, items: [item] });
+  pixel('AddToCart', { content_ids: [catalogId(item)], contents: catalogContents([item]), content_name: item.item_name, content_type: 'product', value, currency: CURRENCY });
 }
 
 const randomId = () =>
