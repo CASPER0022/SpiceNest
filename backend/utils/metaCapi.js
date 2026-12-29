@@ -51,6 +51,18 @@ export function readMetaBrowser(raw, req) {
   return { browser, eventId };
 }
 
+// A checkout from the website opened on our own computer or network (the browser's Origin header):
+// a test, not a customer, so it is left out of InitiateCheckout. Same addresses as the website's own
+// check (frontend/src/utils/analytics.js).
+const LOCAL_SITE = /^(localhost|.+\.local(host)?|127\..+|10\..+|192\.168\..+|172\.(1[6-9]|2\d|3[01])\..+|0\.0\.0\.0|\[.*\])$/;
+export function isLocalSite(req) {
+  try {
+    return LOCAL_SITE.test(new URL(req.get('origin')).hostname);
+  } catch {
+    return false; // no Origin
+  }
+}
+
 // Customer details, normalised and SHA-256 hashed as Meta requires (IP, user agent, fbp, fbc are not hashed)
 function userData(address, userId) {
   const nameParts = String(address.fullName || '').trim().split(/\s+/).filter(Boolean);

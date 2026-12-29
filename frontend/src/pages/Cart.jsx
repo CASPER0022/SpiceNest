@@ -115,21 +115,25 @@ function PaymentNotice({ notice }) {
   );
 }
 
-// Checkout starts when the checkout page opens with something in the cart: that is when Meta's
-// InitiateCheckout (and GA's begin_checkout) are sent, once per visit, not again on reloads or
-// changes. The pay button reuses the same event ID, so the server's Conversions API copy is
-// matched to it instead of counted twice. Forgotten once an order is placed.
+// Checkout starts when the customer begins to fill in the address, or presses the pay button if the
+// address was already there (saved, or kept from before): that is when Meta's InitiateCheckout (and
+// GA's begin_checkout) are sent. Opening the cart is not enough. Sent once per checkout, not again
+// on reloads, changes or the pay button: that one reuses the same event ID, so the server's
+// Conversions API copy is matched to it instead of counted twice. Forgotten once an order is placed.
 const CHECKOUT_EVENT_KEY = 'checkout_event_id';
+let checkoutEventId = ''; // kept here too, for browsers that block storage
 function startCheckoutEvent(cartItems, value) {
   try {
-    const saved = sessionStorage.getItem(CHECKOUT_EVENT_KEY);
-    if (saved) return saved;
-  } catch { /* storage blocked: send it anyway */ }
-  const eventId = trackBeginCheckout(cartItems, value);
-  try { sessionStorage.setItem(CHECKOUT_EVENT_KEY, eventId); } catch { /* storage blocked */ }
-  return eventId;
+    checkoutEventId ||= sessionStorage.getItem(CHECKOUT_EVENT_KEY) || '';
+  } catch { /* storage blocked */ }
+  if (!checkoutEventId) {
+    checkoutEventId = trackBeginCheckout(cartItems, value);
+    try { sessionStorage.setItem(CHECKOUT_EVENT_KEY, checkoutEventId); } catch { /* storage blocked */ }
+  }
+  return checkoutEventId;
 }
 const forgetCheckoutEvent = () => {
+  checkoutEventId = '';
   try { sessionStorage.removeItem(CHECKOUT_EVENT_KEY); } catch { /* storage blocked */ }
 };
 
@@ -169,11 +173,6 @@ export default function Cart() {
   // What happened in the payment window, shown above the pay button (see PaymentNotice)
   const [paymentNotice, setPaymentNotice] = useState(null);
 
-  // Checkout has started once this page shows a cart (see startCheckoutEvent)
-  const hasItems = cartItems.length > 0;
-  useEffect(() => {
-    if (hasItems) startCheckoutEvent(cartItems, cartTotal);
-  }, [hasItems]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the cart first shows
   const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
@@ -192,6 +191,8 @@ export default function Cart() {
   // The coupon last taken off: its discount line folds away instead of vanishing
   const [lastCoupon, setLastCoupon] = useState(null);
   const discountCoupon = activeCoupon || lastCoupon;
+  // The customer has begun to check out (see startCheckoutEvent); returns the event ID
+  const checkoutStarted = () => startCheckoutEvent(cartItems, Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0)));
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   // Shipping: Delhivery's price for this cart's parcel to the delivery PIN code, asked from the server
@@ -436,7 +437,7 @@ export default function Cart() {
       weight: item.weight,
       quantity: item.quantity
     }));
-    const metaEventId = startCheckoutEvent(cartItems, Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0)));
+    const metaEventId = checkoutStarted();
     setIsProcessing(true);
     try {
       const isLoaded = await loadRazorpayScript();
@@ -593,7 +594,11 @@ export default function Cart() {
               </Link>
             </div>
           )}
-          <AddressForm value={address} onChange={setAddress} showProblems={showAddressProblems} />
+          {/* onChange here hears every box the customer fills in: typed, pasted or filled in by the
+              phone or browser. Not what the page puts in itself (a saved address, city from the PIN). */}
+          <div onChange={checkoutStarted}>
+            <AddressForm value={address} onChange={setAddress} showProblems={showAddressProblems} />
+          </div>
           
           {/* Guests go straight to the pay button: their address is checked there, nothing to save */}
           {user && (

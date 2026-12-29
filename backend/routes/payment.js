@@ -16,7 +16,7 @@ import { renderShippingLabelPdf, renderShippingLabelsPdf, labelFileName } from '
 import { renderPackingSlipPdf, packingSlipFileName } from '../utils/packingSlip.js';
 import { verifyToken, optionalAuth, getRequestUser, claimGuestOrders } from './auth.js';
 import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, STRIPE_SECRET_KEY, FRONTEND_URL, RAZORPAY_WEBHOOK_SECRET, STRIPE_WEBHOOK_SECRET } from '../config.js';
-import { readMetaBrowser, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
+import { readMetaBrowser, isLocalSite, metaInitiateCheckout, metaPurchase } from '../utils/metaCapi.js';
 import { delhiveryTransitDays, delhiveryCity, delhiveryOrdersEnabled, delhiveryShipment, createDelhiveryShipment, delhiveryPrice, orderGrams, boxForGrams, volumetricGrams, delhiveryTracking } from '../utils/delhivery.js';
 import { isBoxWeight, boxesIn, boxesText, boxSpicesText } from '../utils/spiceBox.js';
 import { takeStock, reservedKg, stockTakenByItem, moveItemsStock } from '../utils/orderStock.js';
@@ -771,7 +771,7 @@ router.post('/create-razorpay-order', optionalAuth, async (req, res) => {
       priced,
       reservedUntil: new Date(Date.now() + RAZORPAY_RESERVATION_MS)
     });
-    metaInitiateCheckout({ eventId: metaEventId, address: cleanAddress, userId: req.user?.id, priced, siteUrl: SITE_URL });
+    if (!isLocalSite(req)) metaInitiateCheckout({ eventId: metaEventId, address: cleanAddress, userId: req.user?.id, priced, siteUrl: SITE_URL });
 
     res.json({
       orderId: order.id,
@@ -877,7 +877,7 @@ router.post('/create-checkout-session', optionalAuth, async (req, res) => {
       priced,
       reservedUntil: new Date(Date.now() + STRIPE_SESSION_MS + 5 * 60 * 1000)
     });
-    metaInitiateCheckout({ eventId: metaEventId, address: cleanAddress, userId: req.user?.id, priced, siteUrl: SITE_URL });
+    if (!isLocalSite(req)) metaInitiateCheckout({ eventId: metaEventId, address: cleanAddress, userId: req.user?.id, priced, siteUrl: SITE_URL });
 
     res.json({ url: session.url });
   } catch (error) {

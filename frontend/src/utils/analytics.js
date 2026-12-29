@@ -5,9 +5,15 @@
 // same bootstrap code lives here instead. Both tools track SPA route changes on their own
 // (GA4 enhanced measurement / Meta's history listener), so only shop events are sent manually.
 
-const GA_ID = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim();
+// The site opened on our own computer, or on a phone over the same Wi-Fi: those are our tests, not
+// visits, so neither tool gets an ID there and nothing is loaded or sent. (The server has the same
+// check for its Meta events: backend/utils/metaCapi.js.)
+const LOCAL_SITE = /^(localhost|.+\.local(host)?|127\..+|10\..+|192\.168\..+|172\.(1[6-9]|2\d|3[01])\..+|0\.0\.0\.0|\[.*\])$/;
+const isLocalSite = LOCAL_SITE.test(window.location.hostname);
+
+const GA_ID = isLocalSite ? '' : import.meta.env.VITE_GA_MEASUREMENT_ID?.trim();
 // The pixel ID is public (it is in every page that loads the pixel), so it can live in the code
-const PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID?.trim() || '1433957032260246';
+const PIXEL_ID = isLocalSite ? '' : import.meta.env.VITE_META_PIXEL_ID?.trim() || '1433957032260246';
 const CURRENCY = 'INR';
 
 function loadScript(src) {
