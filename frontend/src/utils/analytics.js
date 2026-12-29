@@ -15,6 +15,7 @@ const GA_ID = isLocalSite ? '' : import.meta.env.VITE_GA_MEASUREMENT_ID?.trim();
 // The pixel ID is public (it is in every page that loads the pixel), so it can live in the code
 const PIXEL_ID = isLocalSite ? '' : import.meta.env.VITE_META_PIXEL_ID?.trim() || '1433957032260246';
 const CURRENCY = 'INR';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 function loadScript(src) {
   const script = document.createElement('script');
@@ -170,6 +171,25 @@ export function metaBrowserIds(eventId) {
     if (fbclid) fbc = `fb.1.${Date.now()}.${fbclid}`;
   }
   return { fbp: readCookie('_fbp'), fbc, eventId, url: window.location.href.split('#')[0] };
+}
+
+// Asks the server to send Meta its copy of an InitiateCheckout the browser has just sent, with the same
+// event ID (Meta counts the two once). Only the cart and the Pixel's own browser IDs are sent, never what
+// the customer is typing. The Pixel sets its _fbp cookie as it loads, so give it a moment if it is new.
+export function sendCheckoutStarted(cartItems, couponCode, eventId) {
+  if (!PIXEL_ID) return;
+  const send = () => {
+    let token = null;
+    try { token = localStorage.getItem('token'); } catch { /* storage blocked */ }
+    fetch(`${API_URL}/api/payment/checkout-started`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+      body: JSON.stringify({ items: cartItems.map(({ id, weight, quantity }) => ({ id, weight, quantity })), couponCode, meta: metaBrowserIds(eventId) }),
+      keepalive: true // still sent if the customer leaves the page
+    }).catch(() => {}); // only a statistic: the checkout goes on without it
+  };
+  if (readCookie('_fbp')) send();
+  else setTimeout(send, 2000);
 }
 
 // Sent once per order, even if the success page is reloaded.

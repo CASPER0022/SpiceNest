@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import toast from 'react-hot-toast';
-import { trackBeginCheckout, metaBrowserIds } from '../utils/analytics';
+import { trackBeginCheckout, sendCheckoutStarted, metaBrowserIds } from '../utils/analytics';
 import { matchIndianState } from '../utils/indianStates';
 import AddressForm from '../components/AddressForm';
 import DeliveryNote from '../components/DeliveryNote';
@@ -120,15 +120,17 @@ function PaymentNotice({ notice }) {
 // GA's begin_checkout) are sent. Opening the cart is not enough. Sent once per checkout, not again
 // on reloads, changes or the pay button: that one reuses the same event ID, so the server's
 // Conversions API copy is matched to it instead of counted twice. Forgotten once an order is placed.
+// onStart(eventId): called only when this is what started the checkout.
 const CHECKOUT_EVENT_KEY = 'checkout_event_id';
 let checkoutEventId = ''; // kept here too, for browsers that block storage
-function startCheckoutEvent(cartItems, value) {
+function startCheckoutEvent(cartItems, value, onStart) {
   try {
     checkoutEventId ||= sessionStorage.getItem(CHECKOUT_EVENT_KEY) || '';
   } catch { /* storage blocked */ }
   if (!checkoutEventId) {
     checkoutEventId = trackBeginCheckout(cartItems, value);
     try { sessionStorage.setItem(CHECKOUT_EVENT_KEY, checkoutEventId); } catch { /* storage blocked */ }
+    onStart?.(checkoutEventId);
   }
   return checkoutEventId;
 }
@@ -192,7 +194,9 @@ export default function Cart() {
   const [lastCoupon, setLastCoupon] = useState(null);
   const discountCoupon = activeCoupon || lastCoupon;
   // The customer has begun to check out (see startCheckoutEvent); returns the event ID
-  const checkoutStarted = () => startCheckoutEvent(cartItems, Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0)));
+  const checkoutStarted = (onStart) => startCheckoutEvent(cartItems, Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0)), onStart);
+  // From the address: the server sends its copy now too. (From the pay button, it does with the payment order.)
+  const addressStarted = () => checkoutStarted((eventId) => sendCheckoutStarted(cartItems, activeCoupon ? activeCoupon.code : '', eventId));
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   // Shipping: Delhivery's price for this cart's parcel to the delivery PIN code, asked from the server
@@ -596,7 +600,7 @@ export default function Cart() {
           )}
           {/* onChange here hears every box the customer fills in: typed, pasted or filled in by the
               phone or browser. Not what the page puts in itself (a saved address, city from the PIN). */}
-          <div onChange={checkoutStarted}>
+          <div onChange={addressStarted}>
             <AddressForm value={address} onChange={setAddress} showProblems={showAddressProblems} />
           </div>
           

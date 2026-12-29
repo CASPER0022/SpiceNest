@@ -138,7 +138,11 @@ const parse = (address) => {
   }
 };
 
-/** Server twin of the browser's InitiateCheckout, sent once the checkout is reserved. */
+/**
+ * Server twin of the browser's InitiateCheckout. Sent when the customer starts the address (nothing is
+ * known of them yet but the browser) and again with their details once the checkout is reserved; both
+ * carry the browser's event ID, so Meta counts one.
+ */
 export function metaInitiateCheckout({ eventId, address, userId, priced, siteUrl }) {
   if (!TOKEN) return;
   const lines = priced.lines.map((line) => ({ productId: line.productId, weight: line.weight, quantity: line.quantity, price: line.unitPrice }));

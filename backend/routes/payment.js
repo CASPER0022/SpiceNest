@@ -731,6 +731,24 @@ router.post('/shipping-quote', async (req, res) => {
 });
 
 // ==========================================
+// CHECKOUT STARTED (public): the customer has begun to fill in the address. Sends Meta the server's
+// copy of the browser's InitiateCheckout (same event ID). Nothing is saved, and none of the address is
+// sent here. Always 204: the page doesn't wait for it.
+//   POST /checkout-started { items: [{ id, weight, quantity }], couponCode, meta: { eventId, fbp, fbc, url } }
+// ==========================================
+router.post('/checkout-started', optionalAuth, async (req, res) => {
+  res.status(204).end();
+  try {
+    const { browser, eventId } = readMetaBrowser(req.body?.meta, req);
+    if (!eventId || isLocalSite(req)) return;
+    const priced = await priceCart(prisma, req.body.items, req.body.couponCode, { enforceAvailability: false });
+    metaInitiateCheckout({ eventId, address: { clientIp: getClientIp(req), browser }, userId: req.user?.id, priced, siteUrl: SITE_URL });
+  } catch (error) {
+    if (!(error instanceof CheckoutError)) console.error('Checkout started event failed:', error.message);
+  }
+});
+
+// ==========================================
 // RAZORPAY CHECKOUT ROUTE
 // ==========================================
 router.post('/create-razorpay-order', optionalAuth, async (req, res) => {
