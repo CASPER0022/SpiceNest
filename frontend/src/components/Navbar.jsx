@@ -58,6 +58,8 @@ export default function Navbar() {
           <div className="hidden md:ml-4 md:flex md:space-x-3 lg:space-x-4 items-center">
             <Link to="/" aria-current={isCurrent('/') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/')}`}>Home</Link>
             <Link to="/shop" aria-current={isCurrent('/shop') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/shop')}`}>Shop</Link>
+            {/* Only from 1280 px: on tablets this row is already full */}
+            <Link to="/reviews" aria-current={isCurrent('/reviews') ? 'page' : undefined} className={`hidden xl:inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/reviews')}`}>Reviews</Link>
             <Link to="/blog" aria-current={isCurrent('/blog') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold transition-colors whitespace-nowrap ${navTextClass('/blog')}`}>Blog</Link>
             <Link to="/wishlist" aria-current={isCurrent('/wishlist') ? 'page' : undefined} className={`inline-flex items-center px-1 pt-1 text-xs lg:text-sm font-bold relative mr-2 lg:mr-4 transition-colors whitespace-nowrap ${navTextClass('/wishlist')}`}>
               Wishlist
@@ -122,6 +124,7 @@ export default function Navbar() {
           <div className="pt-2 pb-3 space-y-1">
             <Link to="/" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/')} border-b border-gray-50`}>Home</Link>
             <Link to="/shop" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/shop') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/shop')} border-b border-gray-50`}>Shop</Link>
+            <Link to="/reviews" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/reviews') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/reviews')} border-b border-gray-50`}>Reviews</Link>
             <Link to="/blog" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/blog') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/blog')} border-b border-gray-50`}>Blog</Link>
             <Link to="/wishlist" onClick={() => setIsMenuOpen(false)} aria-current={isCurrent('/wishlist') ? 'page' : undefined} className={`block pl-6 pr-4 py-4 text-base font-bold ${menuTextClass('/wishlist')} border-b border-gray-50`}>
               Wishlist

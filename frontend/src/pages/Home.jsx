@@ -5,6 +5,7 @@ import ProductCard from '../components/ProductCard';
 import MeetOurSpices from '../components/MeetOurSpices';
 import ShopCollection from '../components/ShopCollection';
 import HomeBanners from '../components/HomeBanners';
+import HomeReviews from '../components/HomeReviews';
 import usePageMeta from '../utils/usePageMeta';
 import { webSrc, thumbSrc, phoneSrc, hasPhoneVersion, onThumbError } from '../utils/images';
 import { formatPostDate, sortedPosts } from '../data/blogPosts';
@@ -99,6 +100,8 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      <HomeReviews />
 
       {/* Posters of four products, swipeable on phones */}
       <MeetOurSpices products={allProducts} />

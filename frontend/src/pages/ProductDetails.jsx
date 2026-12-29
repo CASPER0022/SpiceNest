@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, Play, ShoppingCart, Star, Heart, Share2, Plus, Minus, Info, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Play, ShoppingCart, Star, Heart, Share2, Plus, Minus, Info, Languages, MapPin, CalendarDays, Archive } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useViewed } from '../context/ViewedContext';
 import { useAuth } from '../context/AuthContext';
@@ -836,6 +836,10 @@ export default function ProductDetails() {
                 <span className="mt-1 text-sm text-gray-500">Bought this {product.slug === HONEY_SLUG ? 'honey' : 'spice'}? Be the first to tell others how you liked it.</span>
               </>
             )}
+            <Link to="/reviews" className="group mt-5 inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-700 hover:text-emerald-800 hover:underline">
+              {hasReviews ? 'See all customer reviews' : 'Read reviews of our other products'}
+              <ArrowRight size={16} aria-hidden="true" className="transition-transform group-hover:translate-x-1" />
+            </Link>
           </div>
 
           {/* Reviews List & Write Form */}
