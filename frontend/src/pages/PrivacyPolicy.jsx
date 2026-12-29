@@ -15,6 +15,9 @@ export default function PrivacyPolicy() {
             When you purchase something from our store, as part of the buying and selling process, we collect the personal information you give us such as your name, address and email address.
           </p>
           <p>
+            If you begin to fill in your delivery details at checkout but do not place the order, we save what you have typed (such as your name, mobile number, email and address) together with the items in your cart, once you have entered a full mobile number or an email address. We use this only to contact you about that order and help you complete it. We delete it automatically after 90 days, or sooner if you ask us, by contacting us at <strong>+91 8129074658</strong> or <strong>info.idukkiorigins@gmail.com</strong>.
+          </p>
+          <p>
             When you browse our store, we also automatically receive your computer’s internet protocol (IP) address in order to provide us with information that helps us learn about your browser and operating system.
           </p>
           <p>
@@ -26,7 +29,7 @@ export default function PrivacyPolicy() {
           <h2 className="text-xl font-bold text-emerald-800">SECTION 2 – CONSENT</h2>
           <p className="font-semibold text-gray-800">How do you get my consent?</p>
           <p>
-            When you provide us with personal information to complete a transaction, verify your credit card, place an order, arrange for a delivery or return a purchase, we imply that you consent to our collecting it and using it for that specific reason only.
+            When you provide us with personal information to complete a transaction, place an order, arrange for a delivery or return a purchase, we imply that you consent to our collecting it and using it for that specific reason only.
           </p>
           <p>
             If we ask for your personal information for a secondary reason, like marketing, we will either ask you directly for your expressed consent, or provide you with an opportunity to say no.
@@ -47,16 +50,16 @@ export default function PrivacyPolicy() {
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-emerald-800">SECTION 4 – PAYMENT</h2>
           <p>
-            We use Stripe and Razorpay for processing payments. We/Razorpay/Stripe do not store your card data on their servers. The data is encrypted through the Payment Card Industry Data Security Standard (PCI-DSS) when processing payment. Your purchase transaction data is only used as long as is necessary to complete your purchase transaction. After that is complete, your purchase transaction information is not saved.
+            We use Razorpay to process payments. You enter your card, UPI or bank details in Razorpay’s secure payment window. We never see or store your card details.
           </p>
           <p>
-            Our payment gateway adheres to the standards set by PCI-DSS as managed by the PCI Security Standards Council, which is a joint effort of brands like Visa, MasterCard, American Express and Discover.
+            Razorpay follows the Payment Card Industry Data Security Standard (PCI-DSS), managed by the PCI Security Standards Council, a joint effort of brands like Visa, MasterCard, American Express and Discover.
           </p>
           <p>
-            PCI-DSS requirements help ensure the secure handling of credit card information by our store and its service providers.
+            We keep a record of your order, including the items, amount, payment ID and delivery details, so that we can deliver it, help you with it and meet our tax obligations.
           </p>
           <p>
-            For more insight, you may also want to read terms and conditions of Razorpay on <a href="https://razorpay.com" target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline font-semibold">https://razorpay.com</a> and Stripe on <a href="https://stripe.com" target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline font-semibold">https://stripe.com</a>.
+            For more, please read Razorpay’s terms and privacy policy at <a href="https://razorpay.com" target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline font-semibold">https://razorpay.com</a>.
           </p>
         </section>
 

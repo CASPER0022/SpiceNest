@@ -136,6 +136,22 @@ const abandonedWhatsappMessage = (checkout) => {
   const firstName = String(checkout.address?.fullName || '').trim().split(/\s+/)[0];
   const items = (checkout.items || []).map(item => `• ${item.name} ${item.weight} × ${item.quantity}`).join('\n');
   const total = Math.round(checkout.cartValue).toLocaleString('en-IN');
+  // Typed their details but never pressed pay: no payment to speak of, and they didn't send us their number
+  if (checkout.pressedPay === false) {
+    return [
+      `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
+      '',
+      'You were choosing these spices on our website but did not finish your order:',
+      items,
+      `Total: ₹${total} before delivery`,
+      '',
+      'Can we help with anything, such as delivery, payment or choosing the right pack? Just reply here.',
+      '',
+      'You can order anytime at https://www.idukkiorigins.com/shop',
+      '',
+      'If you would rather not hear from us, tell us and we will delete your details.'
+    ].join('\n');
+  }
   return [
     `Hi${firstName ? ` ${firstName}` : ''}! This is Idukki Origins.`,
     '',
@@ -270,7 +286,7 @@ const formatAbandonedAddress = (a = {}) =>
 
 // Downloads the abandoned checkouts as a CSV file (for follow-up / marketing)
 const exportAbandonedCsv = (checkouts) => {
-  const header = ['Abandoned on', 'Name', 'Phone', 'Email', 'Address', 'City', 'State', 'Pincode', 'Cart', 'Cart value (INR)', 'Coupon', 'Attempts', 'Registered customer'];
+  const header = ['Abandoned on', 'Name', 'Phone', 'Email', 'Address', 'City', 'State', 'Pincode', 'Cart', 'Cart value (INR)', 'Coupon', 'Pressed pay', 'Attempts', 'Registered customer'];
   const rows = checkouts.map(c => [
     new Date(c.createdAt).toLocaleString('en-IN'),
     c.address.fullName,
@@ -283,11 +299,13 @@ const exportAbandonedCsv = (checkouts) => {
     c.items.map(i => `${i.name} ${i.weight} x${i.quantity}`).join('; '),
     c.cartValue,
     c.couponCode,
-    c.attempts,
+    c.pressedPay === false ? 'No' : 'Yes',
+    c.pressedPay === false ? '' : c.attempts,
     c.registered ? 'Yes' : 'No'
   ]);
   const cell = (value) => {
-    const text = value === null || value === undefined ? '' : String(value);
+    const typed = value === null || value === undefined ? '' : String(value);
+    const text = /^[=+\-@\t]/.test(typed) ? `'${typed}` : typed; // typed by the public: never a formula in Excel
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const csv = [header, ...rows].map(row => row.map(cell).join(',')).join('\r\n');
@@ -3566,7 +3584,7 @@ export default function Dashboard() {
             <div className="bg-white rounded-3xl border border-gray-150/70 shadow-sm overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-50">
                 <p className="text-xs text-gray-500 font-medium max-w-xl">
-                  Customers who entered their details and opened the payment window but did not pay. Customers who bought later are left out, and repeat attempts are merged.
+                  Customers who entered their details and opened the payment window but did not pay, and those who typed their details but did not press pay (deleted after 90 days). Customers who bought later are left out, and repeat attempts are merged.
                 </p>
                 <button
                   onClick={() => exportAbandonedCsv(filteredAbandonedCheckouts)}
@@ -3585,7 +3603,7 @@ export default function Dashboard() {
                       <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Address</th>
                       <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Cart</th>
                       <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Cart Value</th>
-                      <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Stopped At Payment</th>
+                      <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Stopped</th>
                       <th scope="col" className="px-6 py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">Actions</th>
                     </tr>
                   </thead>
@@ -3612,6 +3630,9 @@ export default function Dashboard() {
                                   {checkout.registered ? 'Registered customer' : 'Guest'}
                                   {checkout.attempts > 1 && ` · ${checkout.attempts} attempts`}
                                 </span>
+                                {checkout.pressedPay === false
+                                  ? <span className="self-start mt-1 whitespace-nowrap text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full">Did not press pay</span>
+                                  : <span className="self-start mt-1 whitespace-nowrap text-[10px] font-bold text-orange-800 bg-orange-50 px-2 py-0.5 rounded-full">Stopped at payment</span>}
                               </div>
                             </div>
                           </td>
@@ -3651,7 +3672,10 @@ export default function Dashboard() {
                               <span className="inline-block mt-1 text-[9px] font-black uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">{checkout.couponCode}</span>
                             )}
                           </td>
-                          <td className="px-6 py-5 whitespace-nowrap text-sm font-extrabold text-orange-600">{rupeesPaise(checkout.cartValue)}</td>
+                          <td className="px-6 py-5 whitespace-nowrap text-sm font-extrabold text-orange-600">
+                            {rupeesPaise(checkout.cartValue)}
+                            {checkout.pressedPay === false && <span className="block text-[10px] font-medium text-gray-500">before delivery</span>}
+                          </td>
                           <td className="px-6 py-5 whitespace-nowrap text-sm font-medium text-gray-600">
                             {new Date(checkout.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
                             <span className="block text-[10px] text-gray-400">

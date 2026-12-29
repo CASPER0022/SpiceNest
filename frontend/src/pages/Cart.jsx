@@ -17,6 +17,7 @@ import usePageMeta from '../utils/usePageMeta';
 import { rupees } from '../utils/money';
 import { gramsText, packSaving, cartSavings } from '../utils/packs';
 import { visitSource } from '../utils/visitSource';
+import useTypedCheckout from '../utils/useTypedCheckout';
 
 const loadRazorpayScript = () => {
   return new Promise((resolve) => {
@@ -197,6 +198,8 @@ export default function Cart() {
   const checkoutStarted = (onStart) => startCheckoutEvent(cartItems, Math.max(0, cartTotal - (activeCoupon ? activeCoupon.discount : 0)), onStart);
   // From the address: the server sends its copy now too. (From the pay button, it does with the payment order.)
   const addressStarted = () => checkoutStarted((eventId) => sendCheckoutStarted(cartItems, activeCoupon ? activeCoupon.code : '', eventId));
+  // Kept for the Abandoned Checkout list if they never press pay
+  const typedCheckout = useTypedCheckout({ address, cartItems, couponCode: activeCoupon ? activeCoupon.code : '' });
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   // Shipping: Delhivery's price for this cart's parcel to the delivery PIN code, asked from the server
@@ -470,6 +473,7 @@ export default function Cart() {
       
       const data = await res.json();
       if (data.error) throw new Error(data.error);
+      typedCheckout.payOpened();
       
       // Open Razorpay Checkout modal
       let paid = false;
@@ -600,7 +604,7 @@ export default function Cart() {
           )}
           {/* onChange here hears every box the customer fills in: typed, pasted or filled in by the
               phone or browser. Not what the page puts in itself (a saved address, city from the PIN). */}
-          <div onChange={addressStarted}>
+          <div onChange={() => typedCheckout.typed(addressStarted())}>
             <AddressForm value={address} onChange={setAddress} showProblems={showAddressProblems} />
           </div>
           

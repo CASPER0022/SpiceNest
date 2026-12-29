@@ -118,6 +118,7 @@ const paymentLimiter = makeLimiter(30, 'Too many payment requests. Please try ag
 const trackOrderLimiter = makeLimiter(20, 'Too many tracking lookups. Please try again after 15 minutes.');
 const reviewLinkLimiter = makeLimiter(60, 'Too many requests. Please try again after 15 minutes.');
 const checkoutStartedLimiter = makeLimiter(30, 'Too many requests. Please try again after 15 minutes.');
+const typedCheckoutLimiter = makeLimiter(60, 'Too many requests. Please try again after 15 minutes.');
 
 // Per-account login throttle: 10 FAILED attempts per email per 15 minutes, whatever IP they come
 // from. Successful logins are not counted, so this only slows down password guessing.
@@ -138,6 +139,7 @@ app.use('/api/auth/reset-password', passwordResetLimiter);
 app.use('/api/payment/create-razorpay-order', paymentLimiter);
 app.use('/api/payment/create-checkout-session', paymentLimiter);
 app.use('/api/payment/checkout-started', checkoutStartedLimiter);
+app.use('/api/payment/typed-checkout', typedCheckoutLimiter);
 app.use('/api/payment/confirm-razorpay-order', paymentLimiter);
 app.use('/api/payment/confirm-order', paymentLimiter);
 app.use('/api/payment/track-order', trackOrderLimiter);

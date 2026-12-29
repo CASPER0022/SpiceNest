@@ -191,7 +191,43 @@ async function reserveCheckout({ id, provider, req, address, priced, reservedUnt
       }
     });
   }, TX_OPTIONS);
-  // Unpaid checkouts are kept until an admin deletes them (Abandoned Checkout in the dashboard)
+  // Unpaid checkouts are kept until an admin deletes them (Abandoned Checkout in the dashboard).
+  // What was saved while the address was being typed is part of this checkout now.
+  const { eventId } = readMetaBrowser(req.body?.meta, req);
+  if (eventId) {
+    await prisma.pendingCheckout.deleteMany({ where: { id: typedCheckoutId(eventId), provider: TYPED } })
+      .catch((err) => console.error('Typed checkout not removed:', err.message));
+  }
+}
+
+// Customers who typed their details but never pressed pay (POST /typed-checkout). Kept in the same
+// table as the unpaid checkouts, with their own provider, and deleted by themselves after 90 days
+// (as the Privacy Policy says).
+const TYPED = 'typed';
+const TYPED_KEPT_MS = 90 * 24 * 60 * 60 * 1000;
+const TYPED_SHOWN_AFTER_MS = 30 * 60 * 1000; // they may still be ordering; the same wait as an unpaid checkout
+const typedCheckoutId = (eventId) => `typed_${eventId}`;
+
+async function deleteOldTypedCheckouts() {
+  const { count } = await prisma.pendingCheckout.deleteMany({
+    where: { provider: TYPED, createdAt: { lt: new Date(Date.now() - TYPED_KEPT_MS) } }
+  });
+  if (count > 0) console.log(`Deleted ${count} typed checkout(s) older than 90 days`);
+}
+
+// The address as typed so far: known fields only, cut to length; a phone number, email or PIN code
+// that isn't complete is left out
+function typedAddress(raw) {
+  const given = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const clean = {};
+  for (const [field, maxLength] of Object.entries(ADDRESS_FIELDS)) {
+    const value = given[field];
+    clean[field] = typeof value === 'string' || typeof value === 'number' ? String(value).trim().slice(0, maxLength) : '';
+  }
+  clean.mobileNumber = normalizeIndianMobile(clean.mobileNumber) || '';
+  clean.email = EMAIL_REGEX.test(clean.email) ? clean.email.toLowerCase() : '';
+  if (!PINCODE_REGEX.test(clean.pincode)) clean.pincode = '';
+  return clean;
 }
 
 // Returns the stock of every unpaid checkout whose reservation has expired. Each release locks the
@@ -230,6 +266,9 @@ export function startReservationSweeper(intervalMs = 60 * 1000) {
   run();
   reservationSweeper = setInterval(run, intervalMs);
   reservationSweeper.unref();
+  const tidy = () => deleteOldTypedCheckouts().catch((err) => console.error('Typed checkout clean-up failed:', err.message));
+  tidy();
+  setInterval(tidy, 60 * 60 * 1000).unref();
 }
 
 // Farmer names are used by the confirmation email ("Grown by ...")
@@ -745,6 +784,37 @@ router.post('/checkout-started', optionalAuth, async (req, res) => {
     metaInitiateCheckout({ eventId, address: { clientIp: getClientIp(req), browser }, userId: req.user?.id, priced, siteUrl: SITE_URL });
   } catch (error) {
     if (!(error instanceof CheckoutError)) console.error('Checkout started event failed:', error.message);
+  }
+});
+
+// ==========================================
+// DETAILS TYPED, PAY NOT PRESSED (public): the cart page sends what the customer has typed once there
+// is a full mobile number or an email address, and again as they go on; each checkout keeps one row,
+// the latest. Shown under Abandoned Checkout as "Did not press pay". Always 204: the page doesn't
+// wait for it. Nothing is reserved, and our own tests on a local site are not kept.
+//   POST /typed-checkout { eventId, address: { ...fields }, items: [{ id, weight, quantity }], couponCode }
+// ==========================================
+router.post('/typed-checkout', optionalAuth, async (req, res) => {
+  res.status(204).end();
+  try {
+    const { eventId } = readMetaBrowser(req.body, req);
+    const address = typedAddress(req.body?.address);
+    if (!eventId || isLocalSite(req) || !(address.mobileNumber || address.email)) return;
+    const priced = await priceCart(prisma, req.body.items, req.body.couponCode, { enforceAvailability: false });
+    const row = {
+      userId: req.user ? req.user.id : null,
+      address: JSON.stringify(address),
+      items: priced.lines.map((line) => ({ id: line.productId, weight: line.weight, quantity: line.quantity })),
+      couponCode: priced.couponCode,
+      createdAt: new Date() // when they last typed
+    };
+    await prisma.pendingCheckout.upsert({
+      where: { id: typedCheckoutId(eventId) },
+      create: { id: typedCheckoutId(eventId), provider: TYPED, reserved: false, ...row },
+      update: row
+    });
+  } catch (error) {
+    if (!(error instanceof CheckoutError) && !isUniqueViolation(error)) console.error('Typed checkout not saved:', error.message);
   }
 });
 
@@ -1271,10 +1341,15 @@ router.get('/admin/dashboard', verifyToken, async (req, res) => {
 // Customers who entered their details and opened the payment window but never paid. A checkout
 // counts as abandoned once its stock reservation has been released (the payment window is over).
 // Customers who paid later are left out, and repeat attempts are merged into the latest one.
+// Also those who typed their details but never pressed pay (pressedPay: false), unless they are in
+// the list already for a checkout they did try to pay.
 // ==========================================
 export async function listAbandonedCheckouts() {
   const checkouts = await prisma.pendingCheckout.findMany({
-    where: { reserved: false },
+    where: {
+      reserved: false,
+      OR: [{ provider: { not: TYPED } }, { createdAt: { lt: new Date(Date.now() - TYPED_SHOWN_AFTER_MS) } }]
+    },
     orderBy: { createdAt: 'desc' },
     take: 1000
   });
@@ -1307,7 +1382,11 @@ export async function listAbandonedCheckouts() {
   const productById = new Map(products.map((p) => [p.id, p]));
 
   const byCustomer = new Map();
-  for (const checkout of checkouts) {
+  const byContact = new Map(); // the same rows by email and by phone: a typed checkout may have only one of them
+  const paidFor = checkouts.filter((checkout) => checkout.provider !== TYPED);
+  const typedOnly = checkouts.filter((checkout) => checkout.provider === TYPED);
+  for (const checkout of [...paidFor, ...typedOnly]) {
+    const pressedPay = checkout.provider !== TYPED;
     const address = parseAddress(checkout.address);
     const email = String(address.email || '').toLowerCase();
     const phone = String(address.mobileNumber || '').replace(/\D/g, '').slice(-10);
@@ -1316,9 +1395,10 @@ export async function listAbandonedCheckouts() {
     if (boughtLater) continue;
 
     const customerKey = email || phone || checkout.id;
-    const existing = byCustomer.get(customerKey);
+    const contacts = [email && `email:${email}`, phone && `phone:${phone}`].filter(Boolean);
+    const existing = pressedPay ? byCustomer.get(customerKey) : contacts.map((key) => byContact.get(key)).find(Boolean);
     if (existing) {
-      existing.attempts += 1; // checkouts are newest first, so the first one seen is kept
+      if (pressedPay) existing.attempts += 1; // checkouts are newest first, so the first one seen is kept
       existing.checkoutIds.push(checkout.id);
       continue;
     }
@@ -1340,13 +1420,15 @@ export async function listAbandonedCheckouts() {
     const coupon = COUPONS[checkout.couponCode];
     const discount = coupon ? Math.min(coupon.discount, subtotal) : 0;
     // The shipping quoted at checkout; older checkouts had the flat charge below the free-shipping amount
-    const shipping = storedShipping(address) ?? (subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_CHARGE : 0);
+    // (none was worked out for a checkout that was only typed: its value is before delivery)
+    const shipping = !pressedPay ? 0 : storedShipping(address) ?? (subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_CHARGE : 0);
 
     // eslint-disable-next-line no-unused-vars
     const { clientIp, browser, coupon: _coupon, source, shipping: _shipping, ...shippingAddress } = address;
-    byCustomer.set(customerKey, {
+    const row = {
       id: checkout.id,
       provider: checkout.provider,
+      pressedPay,
       createdAt: checkout.createdAt,
       registered: Boolean(checkout.userId),
       address: shippingAddress,
@@ -1355,10 +1437,12 @@ export async function listAbandonedCheckouts() {
       cartValue: Math.round(Math.max(0, subtotal - discount) + shipping),
       attempts: 1,
       checkoutIds: [checkout.id] // every merged attempt, so deleting the row removes them all
-    });
+    };
+    byCustomer.set(customerKey, row);
+    for (const key of contacts) if (!byContact.has(key)) byContact.set(key, row);
   }
 
-  return [...byCustomer.values()];
+  return [...byCustomer.values()].sort((a, b) => b.createdAt - a.createdAt);
 }
 
 router.get('/admin/abandoned-checkouts', verifyToken, async (req, res) => {
