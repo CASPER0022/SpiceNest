@@ -425,6 +425,8 @@ export default function ProductDetails() {
   // Sold out: shown as "Coming soon" with a line from the farm (utils/packs.js)
   const comingSoon = isComingSoon(product);
   const scrollToReviewForm = () => document.getElementById('review-form-section')?.scrollIntoView({ behavior: 'smooth' });
+  // To the reviews themselves, past the "write a review" box above them
+  const scrollToReviews = () => document.getElementById('product-reviews')?.scrollIntoView({ behavior: 'smooth' });
 
   return (
     // theme-honey (index.css): the honey page in honey colours instead of the site's green
@@ -602,17 +604,19 @@ export default function ProductDetails() {
           <div className="flex items-center space-x-4 mb-6">
             {hasReviews ? (
               <>
-                <div className="flex text-gold">
-                  {[...Array(5)].map((_, i) => {
-                    const isFilled = i < Math.round(product.rating);
-                    return (
-                      <Star key={i} size={18} fill={isFilled ? "currentColor" : "none"} className={isFilled ? "" : "text-gray-300"} />
-                    );
-                  })}
-                </div>
-                <span className="text-sm font-bold text-gray-600">
-                  {product.rating.toFixed(1)} ({product.reviewsCount} {product.reviewsCount === 1 ? 'review' : 'reviews'})
-                </span>
+                <button type="button" onClick={scrollToReviews} title="Read the reviews" className="group -my-2 flex items-center space-x-4 py-2 text-left cursor-pointer">
+                  <span className="flex text-gold">
+                    {[...Array(5)].map((_, i) => {
+                      const isFilled = i < Math.round(product.rating);
+                      return (
+                        <Star key={i} size={18} fill={isFilled ? "currentColor" : "none"} className={isFilled ? "" : "text-gray-300"} />
+                      );
+                    })}
+                  </span>
+                  <span className="text-sm font-bold text-gray-600 group-hover:text-emerald-700 group-hover:underline">
+                    {product.rating.toFixed(1)} ({product.reviewsCount} {product.reviewsCount === 1 ? 'review' : 'reviews'})
+                  </span>
+                </button>
                 <span className="text-gray-300">|</span>
                 <button
                   onClick={scrollToReviewForm}
@@ -843,7 +847,7 @@ export default function ProductDetails() {
           </div>
 
           {/* Reviews List & Write Form */}
-          <div className="lg:col-span-2 space-y-8" id="review-form-section">
+          <div className="lg:col-span-2 space-y-8 scroll-mt-24 md:scroll-mt-28" id="review-form-section">
             {/* Review Form */}
             {user ? (
               <form onSubmit={handleSubmitReview} className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-md space-y-5">
@@ -899,7 +903,7 @@ export default function ProductDetails() {
             )}
 
             {/* Reviews List */}
-            <div className="space-y-6">
+            <div className="space-y-6 scroll-mt-24 md:scroll-mt-28" id="product-reviews">
               {product.reviews && product.reviews.length > 0 ? (
                 product.reviews.map((rev) => (
                   <div key={rev.id} className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm space-y-4">
