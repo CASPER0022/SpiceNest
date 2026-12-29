@@ -15,6 +15,9 @@ export default function PrivacyPolicy() {
             When you purchase something from our store, as part of the buying and selling process, we collect the personal information you give us such as your name, address and email address.
           </p>
           <p>
+            We keep a record of your order, including the items, amount, payment ID and delivery details, so that we can deliver it, help you with it and meet our tax obligations.
+          </p>
+          <p>
             If you begin to fill in your delivery details at checkout but do not place the order, we save what you have typed (such as your name, mobile number, email and address) together with the items in your cart, once you have entered a full mobile number or an email address. We use this only to contact you about that order and help you complete it. We delete it automatically after 90 days, or sooner if you ask us, by contacting us at <strong>+91 8129074658</strong> or <strong>info.idukkiorigins@gmail.com</strong>.
           </p>
           <p>
@@ -54,9 +57,6 @@ export default function PrivacyPolicy() {
           </p>
           <p>
             Razorpay follows the Payment Card Industry Data Security Standard (PCI-DSS), managed by the PCI Security Standards Council, a joint effort of brands like Visa, MasterCard, American Express and Discover.
-          </p>
-          <p>
-            We keep a record of your order, including the items, amount, payment ID and delivery details, so that we can deliver it, help you with it and meet our tax obligations.
           </p>
           <p>
             For more, please read Razorpay’s terms and privacy policy at <a href="https://razorpay.com" target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline font-semibold">https://razorpay.com</a>.
