@@ -18,6 +18,7 @@ const PAYEES = {
   'Courier & shipping': { label: 'Courier', choose: 'Choose a courier', names: ['Delhivery', 'India Post', 'DTDC'], title: (name) => name, example: 'Wallet recharge' },
   Advertising: { label: 'Platform', choose: 'Choose a platform', names: ['Meta', 'Google'], title: (name) => `${name} Ads`, example: 'New Year offer' }
 };
+const NEW_ITEM = '__new__'; // "Something new" in the list of items bought before
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
 
 const today = () => {
@@ -25,7 +26,7 @@ const today = () => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
-const emptyForm = (date = today()) => ({ id: null, date, amount: '', category: '', spice: '', weightKg: '', pieces: '', description: '', paidTo: '', paidWith: '', note: '' });
+const emptyForm = (date = today()) => ({ id: null, date, amount: '', category: '', spice: '', weightKg: '', pieces: '', description: '', newItem: false, paidTo: '', paidWith: '', note: '' });
 
 // "1,500" and "₹1500.50" are fine too; NaN when it is empty or not a number
 const readNumber = (value) => Number(value.replace(/[₹,\s]/g, '') || NaN);
@@ -36,6 +37,16 @@ const total = (list) => list.reduce((sum, expense) => sum + expense.amount, 0);
 const spentByCategory = (list) => CATEGORIES
   .map((name) => ({ name, amount: total(list.filter((expense) => expense.category === name)) }))
   .sort((a, b) => b.amount - a.amount);
+// What was bought in a category before, the most spent first: the choices for "What was it for?".
+// Spices, couriers and ads have a list of their own.
+const itemsBought = (list, category) => {
+  if (category === SPICES || PAYEES[category]) return [];
+  const spent = new Map();
+  for (const { category: other, description, amount } of list) {
+    if (other === category && description) spent.set(description, (spent.get(description) || 0) + amount);
+  }
+  return [...spent].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+};
 // "Delhivery" or "Meta Ads", when who was paid was chosen from its category's list
 const payeeTitle = ({ category, paidTo }) => (PAYEES[category]?.names.includes(paidTo) ? PAYEES[category].title(paidTo) : '');
 // What to call an expense: the spice, the courier or ads, what it was for, or its category when those were left empty
@@ -122,14 +133,25 @@ export default function Expenses({ apiUrl, products }) {
     [products, form.spice]
   );
 
+  const items = useMemo(() => itemsBought(expenses, form.category), [expenses, form.category]);
+
   const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
   // A name that was chosen from or typed for the category before doesn't stay behind if it doesn't fit the new one
   const chooseCategory = (e) => {
     const next = e.target.value;
     setForm((prev) => {
       const fits = PAYEES[next] ? PAYEES[next].names.includes(prev.paidTo) : !PAYEES[prev.category]?.names.includes(prev.paidTo);
-      return { ...prev, category: next, paidTo: fits ? prev.paidTo : '' };
+      // An item picked from the last category's list goes too; words that were typed stay, and so does the
+      // name of a saved expense that is moved to another category
+      const picked = !prev.id && !prev.newItem && itemsBought(expenses, prev.category).includes(prev.description);
+      const description = picked ? '' : prev.description;
+      return { ...prev, category: next, paidTo: fits ? prev.paidTo : '', description, newItem: description !== '' && !itemsBought(expenses, next).includes(description) };
     });
+  };
+
+  const chooseItem = (e) => {
+    const newItem = e.target.value === NEW_ITEM;
+    setForm((prev) => ({ ...prev, newItem, description: newItem ? '' : e.target.value }));
   };
 
   const save = async (e) => {
@@ -181,6 +203,7 @@ export default function Expenses({ apiUrl, products }) {
       weightKg: expense.weightKg ? String(expense.weightKg) : '',
       pieces: expense.pieces ? String(expense.pieces) : '',
       description: typed ? '' : expense.description,
+      newItem: false,
       paidTo: typed || expense.paidTo || '',
       paidWith: expense.paidWith || '',
       note: expense.note || ''
@@ -250,11 +273,6 @@ export default function Expenses({ apiUrl, products }) {
             </Field>
           </>
         )}
-        {COUNTED.includes(form.category) && (
-          <Field label="Number of pieces" optional>
-            <input inputMode="numeric" autoComplete="off" value={form.pieces} onChange={set('pieces')} placeholder="100" className={inputClass} />
-          </Field>
-        )}
         {payees && (
           <Field label={payees.label} optional>
             <select value={form.paidTo} onChange={set('paidTo')} className={inputClass}>
@@ -263,15 +281,32 @@ export default function Expenses({ apiUrl, products }) {
             </select>
           </Field>
         )}
-        <Field label="What was it for?" optional>
-          <input
-            maxLength={200}
-            value={form.description}
-            onChange={set('description')}
-            placeholder={form.category === SPICES ? 'New stock' : COUNTED.includes(form.category) ? 'Carton boxes' : payees?.example || 'Label printer'}
-            className={inputClass}
-          />
-        </Field>
+        {items.length > 0 && (
+          <Field label="What was it for?" optional>
+            <select value={form.newItem ? NEW_ITEM : form.description} onChange={chooseItem} className={inputClass}>
+              <option value="">Choose an item</option>
+              {[...new Set([...items, form.newItem ? '' : form.description])].filter(Boolean).map((name) => <option key={name}>{name}</option>)}
+              <option value={NEW_ITEM}>Something new</option>
+            </select>
+          </Field>
+        )}
+        {(items.length === 0 || form.newItem) && (
+          <Field label={items.length > 0 ? 'Name of the new item' : 'What was it for?'} optional>
+            <input
+              maxLength={200}
+              autoFocus={form.newItem}
+              value={form.description}
+              onChange={set('description')}
+              placeholder={form.category === SPICES ? 'New stock' : COUNTED.includes(form.category) ? 'Carton boxes' : payees?.example || 'Label printer'}
+              className={inputClass}
+            />
+          </Field>
+        )}
+        {COUNTED.includes(form.category) && (
+          <Field label="Number of pieces" optional>
+            <input inputMode="numeric" autoComplete="off" value={form.pieces} onChange={set('pieces')} placeholder="100" className={inputClass} />
+          </Field>
+        )}
         <div className="grid grid-cols-2 gap-3">
           {!payees && (
             <Field label="Paid to" optional>
