@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import { plainPersonName } from './personName.js';
 import { orderAmounts } from './tax.js';
 import { packsFor } from './pricing.js';
+import { trackingInfo } from './carriers.js';
 
 dotenv.config();
 
@@ -1437,6 +1438,108 @@ export async function sendNewOrderAlert(order, { email = '', slip = null, dashbo
     return SHOP_ORDER_EMAIL;
   } catch (error) {
     console.error('❌ Failed to send new order alert via Brevo:', error.response?.body || error);
+    return false;
+  }
+}
+
+// ---------- Daily order summary (to the shop) ----------
+// Every morning (utils/dailySummary.js): the orders of the day before and one PDF with their packing
+// slips. Full buyer details: it only goes to the shop. Plain layout like the new order alert, no emoji.
+const packLabel = (weight) => String(weight || '').replace(/(\d)\s*(k?g)$/i, '$1 $2');
+const itemName = (item) => item.productName || item.product?.name || 'Product';
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const summaryDate = (day, options) => new Date(day).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', ...options });
+
+export function dailySummaryHtml({ day, orders, packs, slipsName = '', dashboardUrl = '' }) {
+  const font = 'font-family:Arial,Helvetica,sans-serif;';
+  const total = orders.reduce((sum, order) => sum + (Number(order.totalAmount) || 0), 0);
+
+  const packCount = packs.reduce((sum, pack) => sum + pack.quantity, 0);
+
+  const heading = (text) => `<div style="${font}font-size:12px;letter-spacing:1px;color:#6b7280;">${text}</div>`;
+  const orderBlock = (order) => {
+    let address = {};
+    try {
+      address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {});
+    } catch {
+      address = {};
+    }
+    const time = new Date(order.createdAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
+    const courier = trackingInfo(order);
+    const status = order.status === 'PAID' ? 'Paid' : order.status;
+    const place = [[addr(address, 'city'), addr(address, 'state')].filter(Boolean).join(', '), addr(address, 'pincode')].filter(Boolean).join(' - ');
+    const items = (order.items || []).map((item) => `<div>${escapeHtml(itemName(item))} ${escapeHtml(packLabel(item.weight))} &times; ${escapeHtml(item.quantity)}</div>`).join('');
+    return `
+      <tr><td style="padding:14px 0;border-top:1px solid #e5e7eb;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+          <td style="${font}font-size:16px;font-weight:bold;color:#111827;">#${escapeHtml(order.id)} <span style="font-size:13px;font-weight:normal;color:#6b7280;">${escapeHtml(time)}</span></td>
+          <td style="${font}font-size:16px;font-weight:bold;color:#111827;text-align:right;white-space:nowrap;">${rupeesText(order.totalAmount)}</td>
+        </tr></table>
+        <div style="${font}font-size:14px;line-height:1.5;color:#111827;margin-top:2px;">${addr(address, 'fullName') || 'Customer'}${place ? `, ${place}` : ''}</div>
+        ${address.mobileNumber ? `<div style="${font}font-size:14px;line-height:1.5;"><a href="tel:${addr(address, 'mobileNumber')}" style="color:${BRAND.green};">${addr(address, 'mobileNumber')}</a></div>` : ''}
+        <div style="${font}font-size:14px;line-height:1.6;color:#374151;margin-top:6px;">${items}</div>
+        <div style="${font}font-size:13px;margin-top:6px;color:#374151;">${escapeHtml(status)}${courier ? ` &middot; ${escapeHtml(courier.name)} ${escapeHtml(order.trackingNumber)}` : ''}</div>
+      </td></tr>`;
+  };
+
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orders of ${escapeHtml(summaryDate(day))}</title></head>
+<body style="margin:0;padding:0;background:#f3f4f6;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f3f4f6;"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#ffffff;border-radius:8px;">
+  <tr><td style="padding:20px 22px;background:${BRAND.green};border-radius:8px 8px 0 0;${font}color:#ffffff;">
+    <div style="font-size:13px;letter-spacing:1px;color:#d9e8d4;">ORDER SUMMARY</div>
+    <div style="font-size:24px;font-weight:bold;margin-top:4px;">${orders.length ? `${plural(orders.length, 'order')} &middot; ${rupeesText(total)}` : 'No orders'}</div>
+    <div style="font-size:13px;margin-top:4px;color:#d9e8d4;">${escapeHtml(summaryDate(day, { weekday: 'long', month: 'long' }))}</div>
+  </td></tr>
+  ${orders.length ? `<tr><td style="padding:16px 22px;background:#ecfdf5;${font}font-size:14px;line-height:1.5;color:#14532d;">
+    ${slipsName ? `<b>Packing slips attached:</b> ${escapeHtml(slipsName)}<br>One PDF: a summary page, then one page for each order. You can send it to the packing staff on WhatsApp.` : '<b>The packing slips could not be attached.</b> Each order&rsquo;s slip is in its &ldquo;New order&rdquo; email.'}
+  </td></tr>` : `<tr><td style="padding:20px 22px;${font}font-size:14px;line-height:1.5;color:#374151;">No orders came in on this day.</td></tr>`}
+  ${orders.length ? `<tr><td style="padding:18px 22px 4px;">
+    ${heading(`PACKS TO GET READY: ${packCount}`)}
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:6px;">${packs.map((pack) => `
+      <tr>
+        <td style="${font}font-size:14px;color:#111827;padding:6px 0;border-bottom:1px solid #f3f4f6;">${escapeHtml(pack.name)}</td>
+        <td style="${font}font-size:14px;color:#374151;padding:6px 8px;border-bottom:1px solid #f3f4f6;white-space:nowrap;">${escapeHtml(packLabel(pack.weight))}</td>
+        <td style="${font}font-size:14px;font-weight:bold;color:#111827;padding:6px 0;border-bottom:1px solid #f3f4f6;text-align:right;white-space:nowrap;">&times; ${pack.quantity}</td>
+      </tr>`).join('')}
+    </table>
+  </td></tr>` : ''}
+  ${orders.length ? `<tr><td style="padding:18px 22px 0;">
+    ${heading('ORDERS')}
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:8px;">${orders.map(orderBlock).join('')}
+    </table>
+  </td></tr>` : ''}
+  ${dashboardUrl ? `<tr><td style="padding:4px 22px 24px;"><a href="${escapeHtml(dashboardUrl)}" style="${font}font-size:14px;display:inline-block;padding:10px 18px;background:${BRAND.green};color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;">Open the dashboard</a></td></tr>` : ''}
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
+/**
+ * Sends the shop the orders of one day, with their packing slips attached.
+ * @param {object} summary - { day: "2026-12-29", orders, packs: [{ name, weight, quantity }],
+ *   slips: { name, content: Buffer } or null }
+ * @returns {Promise<boolean>}
+ */
+export async function sendDailySummary({ day, orders, packs, slips = null }) {
+  try {
+    if (!process.env.BREVO_API_KEY) {
+      console.error('❌ BREVO_API_KEY is missing');
+      return false;
+    }
+    const total = orders.reduce((sum, order) => sum + (Number(order.totalAmount) || 0), 0);
+    const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
+    await client.transactionalEmails.sendTransacEmail({
+      subject: `Orders of ${summaryDate(day)}: ${orders.length ? `${plural(orders.length, 'order')}, Rs ${Math.round(total).toLocaleString('en-IN')}` : 'no orders'}`,
+      htmlContent: dailySummaryHtml({ day, orders, packs, slipsName: slips?.name || '', dashboardUrl: `${PUBLIC_SITE_URL}/dashboard` }),
+      sender: { name: 'Idukki Origins Orders', email: SENDER_EMAIL },
+      to: [{ email: SUPPORT_EMAIL, name: 'Idukki Origins' }],
+      ...(slips && { attachment: [{ name: slips.name, content: slips.content.toString('base64') }] })
+    });
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to send the daily order summary via Brevo:', error.response?.body || error);
     return false;
   }
 }

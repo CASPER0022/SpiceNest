@@ -205,6 +205,13 @@ model PendingCheckout {
   @@index([reserved, reservedUntil])
 }
 
+// The order summary emailed to the shop every morning, one row per day (utils/dailySummary.js)
+model DailySummary {
+  day     DateTime  @id @db.Date // whose orders it lists
+  takenAt DateTime               // when a server last started on it
+  sentAt  DateTime?              // null = not sent yet
+}
+
 // Money the business spends (printer, adverts, packaging...), entered by admins in the dashboard
 model Expense {
   id          Int      @id @default(autoincrement())

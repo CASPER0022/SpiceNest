@@ -1,13 +1,20 @@
 // ==========================================
 // PACKING SLIP (PDF, A4)
 // For packing an order by hand: who it goes to, every pack with a tick box, and the parcel weight.
-// No prices (it can go inside the parcel). Emailed to the shop with every new order.
+// No prices (it can go inside the parcel). Emailed to the shop with every new order, and all slips of
+// a day in one PDF, after a summary page, with the daily summary (utils/dailySummary.js).
 // ==========================================
 import PDFDocument from 'pdfkit';
 import { FONT_REGULAR, FONT_BOLD, LOGO, SELLER, pdfBuffer } from './invoice.js';
 import { parcelParts } from './delhivery.js';
+import { trackingInfo } from './carriers.js';
 
 export const packingSlipFileName = (order) => `Packing-Slip-${order.id}.pdf`;
+// day: "2026-12-29"
+export const packingSlipsFileName = (day) => `Packing-Slips-${dayText(day).replace(/ /g, '-')}.pdf`;
+
+// Shipped: a Delhivery order gets this status when it is booked, often before it is packed
+const READY_TO_PACK = ['PAID', 'Processing', 'Shipped'];
 
 const GREEN = '#065f46';
 const GREY = '#6b7280';
@@ -20,6 +27,7 @@ const parse = (address) => {
     return {};
   }
 };
+const dayText = (day) => new Date(day).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 const istDateTime = (date) => new Date(date).toLocaleString('en-IN', {
   timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
 });
@@ -35,22 +43,30 @@ const gramsText = (grams) => (grams >= 1000
 const packText = (label) => String(label || '').replace(/(\d)\s*(k?g)$/i, '$1 $2');
 
 export function renderPackingSlipPdf(order) {
-  const doc = new PDFDocument({ size: 'A4', margin: 40, info: { Title: `Packing slip #${order.id}`, Author: SELLER.name } });
+  return renderPackingSlipsPdf([order]);
+}
+
+// Several slips in one PDF, each order on a page of its own
+// summary: { day: "2026-12-29", packs: [{ name, weight, quantity }] } puts a page about all of them first
+export function renderPackingSlipsPdf(orders, summary = null) {
+  const title = orders.length === 1 ? `Packing slip #${orders[0].id}` : `Packing slips (${orders.length} orders)`;
+  const doc = new PDFDocument({ size: 'A4', margin: 40, autoFirstPage: false, info: { Title: title, Author: SELLER.name } });
   const done = pdfBuffer(doc);
   doc.registerFont('regular', FONT_REGULAR);
   doc.registerFont('bold', FONT_BOLD);
-  drawSlip(doc, order);
+  if (summary) drawSummary(doc, orders, summary);
+  orders.forEach((order) => {
+    doc.addPage();
+    drawSlip(doc, order);
+  });
   doc.end();
   return done;
 }
 
-function drawSlip(doc, order) {
-  const address = parse(order.address);
+// Shop on the left; what the page is on the right, in three lines
+function drawHeader(doc, title, line, note) {
   const left = 40;
-  const right = doc.page.width - 40;
-  const width = right - left;
-
-  // ---- Header
+  const width = doc.page.width - 80;
   try {
     doc.image(LOGO, left, 40, { width: 46 });
   } catch {
@@ -58,12 +74,113 @@ function drawSlip(doc, order) {
   }
   doc.font('bold').fontSize(15).fillColor(GREEN).text(SELLER.name, left + 56, 44);
   doc.font('regular').fontSize(8.5).fillColor('#374151').text(SELLER.address, left + 56, 64);
-  doc.font('bold').fontSize(18).fillColor(INK).text('PACKING SLIP', left, 40, { width, align: 'right' });
-  doc.font('bold').fontSize(13).fillColor(INK).text(`Order #${order.id}`, left, 64, { width, align: 'right' });
-  doc.font('regular').fontSize(8.5).fillColor(GREY).text(istDateTime(order.createdAt), left, 82, { width, align: 'right' });
+  doc.font('bold').fontSize(18).fillColor(INK).text(title, left, 40, { width, align: 'right' });
+  doc.font('bold').fontSize(13).fillColor(INK).text(line, left, 64, { width, align: 'right' });
+  doc.font('regular').fontSize(8.5).fillColor(GREY).text(note, left, 82, { width, align: 'right' });
+}
+
+// First page of a day's PDF: every pack to get ready, then the orders with their courier numbers.
+// Goes on over more pages when there are many. No prices: it is for the packing staff.
+function drawSummary(doc, orders, { day, packs }) {
+  const left = 40;
+  const right = 555;
+  const bottom = 800;
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const tick = (x, y) => doc.rect(x, y, 14, 14).lineWidth(1).strokeColor('#9ca3af').stroke();
+  let y = 104;
+
+  const bar = (cells) => {
+    doc.rect(left, y, right - left, 22).fillColor('#ecfdf5').fill();
+    cells.forEach(([label, x, w, align = 'left']) => doc.font('bold').fontSize(9).fillColor(GREEN).text(label, x, y + 6, { width: w, align }));
+    y += 30;
+  };
+  // A table: its title, its column names and its rows, with the column names again on a new page
+  const table = (title, cells, rows, heightOf, draw) => {
+    const start = () => {
+      doc.font('bold').fontSize(9).fillColor(GREY).text(title, left, y);
+      y += 16;
+      bar(cells);
+    };
+    const nextPage = () => {
+      doc.addPage();
+      y = 40;
+    };
+    if (y + 46 + (rows.length ? heightOf(rows[0]) : 0) > bottom) nextPage();
+    start();
+    rows.forEach((row) => {
+      const height = Math.max(heightOf(row), 16);
+      if (y + height > bottom) {
+        nextPage();
+        start();
+      }
+      draw(row);
+      y += height + 10;
+      doc.moveTo(left, y - 5).lineTo(right, y - 5).lineWidth(0.5).strokeColor('#e5e7eb').stroke();
+    });
+    y += 14;
+  };
+
+  doc.addPage();
+  drawHeader(doc, 'ORDER SUMMARY', dayText(day), `${count(orders.length, 'order')}, ${count(packs.reduce((sum, pack) => sum + pack.quantity, 0), 'pack')}`);
+  doc.moveTo(left, y).lineTo(right, y).lineWidth(0.8).strokeColor('#d1d5db').stroke();
+  y += 14;
+
+  table('PACKS TO GET READY', [['Product', 44, 270], ['Pack', 324, 80], ['Qty', 414, 60, 'right'], ['Ready', 494, 57, 'center']], packs,
+    (pack) => doc.font('bold').fontSize(10.5).heightOfString(pack.name, { width: 270 }),
+    (pack) => {
+      doc.font('bold').fontSize(10.5).fillColor(INK).text(pack.name, 44, y, { width: 270 });
+      doc.font('regular').text(packText(pack.weight), 324, y, { width: 80 });
+      doc.font('bold').text(`× ${pack.quantity}`, 414, y, { width: 60, align: 'right' });
+      tick(515.5, y);
+    });
+
+  const shown = orders.map((order) => {
+    const address = parse(order.address);
+    const courier = trackingInfo(order);
+    return {
+      id: `#${order.id}`,
+      name: address.fullName || 'Customer',
+      place: [address.city, address.pincode].filter(Boolean).join(' - '),
+      packs: (order.items || []).map((item) => `${item.productName || item.product?.name || 'Product'} ${packText(item.weight)} × ${item.quantity}`).join('\n'),
+      courier: courier ? `${courier.name}\n${order.trackingNumber}` : 'Not booked yet',
+      hold: order.status && !READY_TO_PACK.includes(order.status) ? `Status: ${order.status}. Check before packing.` : ''
+    };
+  });
+  const nameHeight = (row) => doc.font('bold').fontSize(10.5).heightOfString(row.name, { width: 128 });
+  const packsHeight = (row) => doc.font('regular').fontSize(10).heightOfString(row.packs, { width: 178 });
+  table('ORDERS', [['Order', 44, 52], ['Customer', 100, 128], ['Packs', 236, 178], ['Courier', 420, 84], ['Packed', 508, 43, 'center']], shown,
+    (row) => Math.max(
+      nameHeight(row) + (row.place ? doc.font('regular').fontSize(9).heightOfString(row.place, { width: 128 }) : 0),
+      packsHeight(row) + (row.hold ? doc.font('bold').fontSize(9).heightOfString(row.hold, { width: 178 }) : 0),
+      doc.font('regular').fontSize(9).heightOfString(row.courier, { width: 84 })
+    ),
+    (row) => {
+      const below = y + nameHeight(row);
+      const afterPacks = y + packsHeight(row);
+      doc.font('bold').fontSize(10.5).fillColor(INK).text(row.id, 44, y, { width: 52 }).text(row.name, 100, y, { width: 128 });
+      doc.font('regular').fontSize(9).fillColor('#374151').text(row.place, 100, below, { width: 128 });
+      doc.font('regular').fontSize(10).fillColor(INK).text(row.packs, 236, y, { width: 178 });
+      if (row.hold) doc.font('bold').fontSize(9).fillColor('#92400e').text(row.hold, 236, afterPacks, { width: 178 });
+      doc.font('regular').fontSize(9).fillColor('#374151').text(row.courier, 420, y, { width: 84 });
+      tick(522.5, y);
+    });
+}
+
+function drawSlip(doc, order) {
+  const address = parse(order.address);
+  const left = 40;
+  const right = doc.page.width - 40;
+  const width = right - left;
+  drawHeader(doc, 'PACKING SLIP', `Order #${order.id}`, istDateTime(order.createdAt));
 
   let y = 104;
-  if (order.status && order.status !== 'PAID') {
+  // Booked with a courier: the number that is on the shipping label
+  const courier = trackingInfo(order);
+  if (courier) {
+    doc.font('bold').fontSize(10).fillColor(INK).text(`${courier.name}: ${order.trackingNumber}`, left, 95, { width, align: 'right' });
+    y = 118;
+  }
+  if (order.status && !READY_TO_PACK.includes(order.status)) {
     doc.roundedRect(left, y, width, 22, 4).fillColor('#fef3c7').fill();
     doc.font('bold').fontSize(9.5).fillColor('#92400e')
       .text(`Status: ${order.status}. Check the order in the dashboard before packing.`, left + 10, y + 6, { width: width - 20 });
