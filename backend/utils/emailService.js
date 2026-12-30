@@ -1450,7 +1450,7 @@ const itemName = (item) => item.productName || item.product?.name || 'Product';
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const summaryDate = (day, options) => new Date(day).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', ...options });
 
-export function dailySummaryHtml({ day, orders, packs, slipsName = '', dashboardUrl = '' }) {
+export function dailySummaryHtml({ day, orders, packs, slipsName = '', dashboardUrl = '', noBackup = null }) {
   const font = 'font-family:Arial,Helvetica,sans-serif;';
   const total = orders.reduce((sum, order) => sum + (Number(order.totalAmount) || 0), 0);
 
@@ -1495,6 +1495,7 @@ export function dailySummaryHtml({ day, orders, packs, slipsName = '', dashboard
   ${orders.length ? `<tr><td style="padding:16px 22px;background:#ecfdf5;${font}font-size:14px;line-height:1.5;color:#14532d;">
     ${slipsName ? `<b>Packing slips attached:</b> ${escapeHtml(slipsName)}<br>One PDF: a summary page, then one page for each order. You can send it to the packing staff on WhatsApp.` : '<b>The packing slips could not be attached.</b> Each order&rsquo;s slip is in its &ldquo;New order&rdquo; email.'}
   </td></tr>` : `<tr><td style="padding:20px 22px;${font}font-size:14px;line-height:1.5;color:#374151;">No orders came in on this day.</td></tr>`}
+  ${noBackup ? `<tr><td style="padding:14px 22px;background:#fef3c7;${font}font-size:14px;line-height:1.5;color:#78350f;"><b>No database backup today.</b> ${escapeHtml(noBackup)}</td></tr>` : ''}
   ${orders.length ? `<tr><td style="padding:18px 22px 4px;">
     ${heading(`PACKS TO GET READY: ${packCount}`)}
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:6px;">${packs.map((pack) => `
@@ -1510,7 +1511,7 @@ export function dailySummaryHtml({ day, orders, packs, slipsName = '', dashboard
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:8px;">${orders.map(orderBlock).join('')}
     </table>
   </td></tr>` : ''}
-  ${dashboardUrl ? `<tr><td style="padding:4px 22px 24px;"><a href="${escapeHtml(dashboardUrl)}" style="${font}font-size:14px;display:inline-block;padding:10px 18px;background:${BRAND.green};color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;">Open the dashboard</a></td></tr>` : ''}
+  ${dashboardUrl ? `<tr><td style="padding:${orders.length ? 4 : 18}px 22px 24px;"><a href="${escapeHtml(dashboardUrl)}" style="${font}font-size:14px;display:inline-block;padding:10px 18px;background:${BRAND.green};color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;">Open the dashboard</a></td></tr>` : ''}
 </table>
 </td></tr></table>
 </body></html>`;
@@ -1519,10 +1520,10 @@ export function dailySummaryHtml({ day, orders, packs, slipsName = '', dashboard
 /**
  * Sends the shop the orders of one day, with their packing slips attached.
  * @param {object} summary - { day: "2026-12-29", orders, packs: [{ name, weight, quantity }],
- *   slips: { name, content: Buffer } or null }
+ *   slips: { name, content: Buffer } or null, noBackup: why today's database backup is missing, or null }
  * @returns {Promise<boolean>}
  */
-export async function sendDailySummary({ day, orders, packs, slips = null }) {
+export async function sendDailySummary({ day, orders, packs, slips = null, noBackup = null }) {
   try {
     if (!process.env.BREVO_API_KEY) {
       console.error('❌ BREVO_API_KEY is missing');
@@ -1532,7 +1533,7 @@ export async function sendDailySummary({ day, orders, packs, slips = null }) {
     const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
     await client.transactionalEmails.sendTransacEmail({
       subject: `Orders of ${summaryDate(day)}: ${orders.length ? `${plural(orders.length, 'order')}, Rs ${Math.round(total).toLocaleString('en-IN')}` : 'no orders'}`,
-      htmlContent: dailySummaryHtml({ day, orders, packs, slipsName: slips?.name || '', dashboardUrl: `${PUBLIC_SITE_URL}/dashboard` }),
+      htmlContent: dailySummaryHtml({ day, orders, packs, slipsName: slips?.name || '', dashboardUrl: `${PUBLIC_SITE_URL}/dashboard`, noBackup }),
       sender: { name: 'Idukki Origins Orders', email: SENDER_EMAIL },
       to: [{ email: SUPPORT_EMAIL, name: 'Idukki Origins' }],
       ...(slips && { attachment: [{ name: slips.name, content: slips.content.toString('base64') }] })
@@ -1540,6 +1541,74 @@ export async function sendDailySummary({ day, orders, packs, slips = null }) {
     return true;
   } catch (error) {
     console.error('❌ Failed to send the daily order summary via Brevo:', error.response?.body || error);
+    return false;
+  }
+}
+
+// ---------- Daily database backup (to the shop) ----------
+// Every morning (utils/dailyBackup.js): the whole database as one locked file. The email itself only says
+// how many of everything are inside, no customer details.
+const BACKUP_NAMES = {
+  Order: 'Orders', OrderItem: 'Items in those orders', OrderEvent: 'Order history entries', OrderMessage: 'Messages sent to customers',
+  User: 'Customer accounts', Product: 'Products', Review: 'Reviews', Expense: 'Expenses', CartItem: 'Items in carts', WishlistItem: 'Items in wishlists', Farmer: 'Farmers'
+};
+
+export function backupHtml({ day, tables, fileName, fileKB }) {
+  const font = 'font-family:Arial,Helvetica,sans-serif;';
+  const known = Object.keys(BACKUP_NAMES);
+  const rank = (table) => (known.indexOf(table.name) + known.length + 1) % (known.length + 1); // tables added later go last
+  const rows = tables.filter((table) => table.count > 0).sort((a, b) => rank(a) - rank(b)).map((table) => `
+      <tr>
+        <td style="${font}font-size:14px;color:#111827;padding:6px 0;border-bottom:1px solid #f3f4f6;">${escapeHtml(BACKUP_NAMES[table.name] || table.name)}</td>
+        <td style="${font}font-size:14px;font-weight:bold;color:#111827;padding:6px 0;border-bottom:1px solid #f3f4f6;text-align:right;">${table.count.toLocaleString('en-IN')}</td>
+      </tr>`).join('');
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Backup of ${escapeHtml(summaryDate(day))}</title></head>
+<body style="margin:0;padding:0;background:#f3f4f6;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f3f4f6;"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#ffffff;border-radius:8px;">
+  <tr><td style="padding:20px 22px;background:${BRAND.green};border-radius:8px 8px 0 0;${font}color:#ffffff;">
+    <div style="font-size:13px;letter-spacing:1px;color:#d9e8d4;">DATABASE BACKUP</div>
+    <div style="font-size:24px;font-weight:bold;margin-top:4px;">${escapeHtml(summaryDate(day, { weekday: 'long', month: 'long' }))}</div>
+  </td></tr>
+  <tr><td style="padding:16px 22px;background:#ecfdf5;${font}font-size:14px;line-height:1.5;color:#14532d;">
+    <b>Attached:</b> ${escapeHtml(fileName)} (${fileKB} KB)<br>A copy of everything in the shop&rsquo;s database. Keep this email; there is nothing to do.
+  </td></tr>
+  <tr><td style="padding:18px 22px 4px;">
+    <div style="${font}font-size:12px;letter-spacing:1px;color:#6b7280;">WHAT IS INSIDE</div>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:6px;">${rows}
+    </table>
+  </td></tr>
+  <tr><td style="padding:14px 22px 24px;${font}font-size:13px;line-height:1.6;color:#6b7280;">
+    The file is locked and opens only with your backup password. Checkouts that were never paid are not in it.
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
+/**
+ * Sends the shop the locked backup file of one day.
+ * @param {object} backup - { day: "2026-12-30", tables: [{ name, count }], file: { name, content: Buffer } }
+ * @returns {Promise<boolean>}
+ */
+export async function sendBackup({ day, tables, file }) {
+  try {
+    if (!process.env.BREVO_API_KEY) {
+      console.error('❌ BREVO_API_KEY is missing');
+      return false;
+    }
+    const client = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
+    await client.transactionalEmails.sendTransacEmail({
+      subject: `Backup of ${summaryDate(day)}`,
+      htmlContent: backupHtml({ day, tables, fileName: file.name, fileKB: Math.ceil(file.content.length / 1024) }),
+      sender: { name: 'Idukki Origins Backup', email: SENDER_EMAIL },
+      to: [{ email: SUPPORT_EMAIL, name: 'Idukki Origins' }],
+      attachment: [{ name: file.name, content: file.content.toString('base64') }]
+    });
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to send the daily backup via Brevo:', error.response?.body || error);
     return false;
   }
 }

@@ -57,6 +57,7 @@ import { isShown, SHOWN_WHERE } from './utils/pricing.js';
 import { syncBoxPrices, withBoxStock } from './utils/spiceBox.js';
 import { scheduleSiteRebuild } from './utils/rebuildSite.js';
 import { startDailySummary } from './utils/dailySummary.js';
+import { startDailyBackup } from './utils/dailyBackup.js';
 
 // ==========================================
 // Middleware (Software that runs before your routes)
@@ -574,6 +575,8 @@ app.listen(PORT, () => {
   startReservationSweeper();
   // Emails the shop yesterday's orders and packing slips at 6:00
   startDailySummary();
+  // Emails the shop a locked copy of the database at 5:00
+  startDailyBackup();
 
   // Warm up right after a (cold) start: open the database connection and pre-load the product and
   // farmer lists, so the first visitor after Render wakes the server doesn't wait for them.

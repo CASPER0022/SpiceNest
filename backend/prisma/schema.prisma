@@ -212,6 +212,13 @@ model DailySummary {
   sentAt  DateTime?              // null = not sent yet
 }
 
+// The locked copy of the database emailed to the shop every morning, one row per day (utils/dailyBackup.js)
+model DailyBackup {
+  day     DateTime  @id @db.Date
+  takenAt DateTime
+  sentAt  DateTime?
+}
+
 // Money the business spends (printer, adverts, packaging...), entered by admins in the dashboard
 model Expense {
   id          Int      @id @default(autoincrement())
