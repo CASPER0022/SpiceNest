@@ -13,6 +13,11 @@ const CATEGORIES = [
 ];
 const SPICES = 'Spices Stock'; // asks for the spice and its weight
 const COUNTED = ['Spice boxes & pouches', 'Packaging']; // asks for the number
+// Categories with a list of who was paid, in place of the "Paid to" box. title: what the expense is then called
+const PAYEES = {
+  'Courier & shipping': { label: 'Courier', choose: 'Choose a courier', names: ['Delhivery', 'India Post', 'DTDC'], title: (name) => name, example: 'Wallet recharge' },
+  Advertising: { label: 'Platform', choose: 'Choose a platform', names: ['Meta', 'Google'], title: (name) => `${name} Ads`, example: 'New Year offer' }
+};
 const PAID_WITH = ['UPI', 'Card', 'Bank transfer', 'Cash'];
 
 const today = () => {
@@ -27,8 +32,14 @@ const readNumber = (value) => Number(value.replace(/[₹,\s]/g, '') || NaN);
 const showDate = (date) => parseDateInput(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const newestFirst = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
 const total = (list) => list.reduce((sum, expense) => sum + expense.amount, 0);
-// What to call an expense: the spice, what it was for, or its category when both were left empty
-const nameOf = (expense) => expense.spice || expense.description || expense.category;
+// Every category with what was spent on it, the most first; equal ones (nothing spent yet) keep the order above
+const spentByCategory = (list) => CATEGORIES
+  .map((name) => ({ name, amount: total(list.filter((expense) => expense.category === name)) }))
+  .sort((a, b) => b.amount - a.amount);
+// "Delhivery" or "Meta Ads", when who was paid was chosen from its category's list
+const payeeTitle = ({ category, paidTo }) => (PAYEES[category]?.names.includes(paidTo) ? PAYEES[category].title(paidTo) : '');
+// What to call an expense: the spice, the courier or ads, what it was for, or its category when those were left empty
+const nameOf = (expense) => expense.spice || payeeTitle(expense) || expense.description || expense.category;
 // "10 kg at ₹1,840.00 per kg" or "500 pieces at ₹4.30 each"
 const quantityText = ({ amount, weightKg, pieces }) => {
   if (weightKg) return `${weightKg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} kg at ${rupeesPaise(amount / weightKg)} per kg`;
@@ -95,13 +106,9 @@ export default function Expenses({ apiUrl, products }) {
     return expenses.filter((expense) => inPeriod(parseDateInput(expense.date), range));
   }, [expenses, period, startDate, endDate]);
 
-  const byCategory = useMemo(
-    () => CATEGORIES
-      .map((name) => ({ name, amount: total(inRange.filter((expense) => expense.category === name)) }))
-      .filter((row) => row.amount > 0)
-      .sort((a, b) => b.amount - a.amount),
-    [inRange]
-  );
+  const byCategory = useMemo(() => spentByCategory(inRange).filter((row) => row.amount > 0), [inRange]);
+  // The form's list goes by everything ever spent, so its order doesn't change with the period shown
+  const categoryChoices = useMemo(() => spentByCategory(expenses).map((row) => row.name), [expenses]);
   // A category without expenses in the period shown is not in the list, so it can't stay chosen
   const chosen = byCategory.some((row) => row.name === category) ? category : null;
   const shown = chosen ? inRange.filter((expense) => expense.category === chosen) : inRange;
@@ -116,6 +123,14 @@ export default function Expenses({ apiUrl, products }) {
   );
 
   const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
+  // A name that was chosen from or typed for the category before doesn't stay behind if it doesn't fit the new one
+  const chooseCategory = (e) => {
+    const next = e.target.value;
+    setForm((prev) => {
+      const fits = PAYEES[next] ? PAYEES[next].names.includes(prev.paidTo) : !PAYEES[prev.category]?.names.includes(prev.paidTo);
+      return { ...prev, category: next, paidTo: fits ? prev.paidTo : '' };
+    });
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -154,6 +169,9 @@ export default function Expenses({ apiUrl, products }) {
   };
 
   const edit = (expense) => {
+    // Expenses from before there were lists have "Delhivery" or "Meta Ads" typed in as what it was for
+    const payees = PAYEES[expense.category];
+    const typed = payees?.names.find((name) => [name, payees.title(name)].includes(expense.description) && [null, name].includes(expense.paidTo));
     setForm({
       id: expense.id,
       date: expense.date,
@@ -162,8 +180,8 @@ export default function Expenses({ apiUrl, products }) {
       spice: expense.spice || '',
       weightKg: expense.weightKg ? String(expense.weightKg) : '',
       pieces: expense.pieces ? String(expense.pieces) : '',
-      description: expense.description,
-      paidTo: expense.paidTo || '',
+      description: typed ? '' : expense.description,
+      paidTo: typed || expense.paidTo || '',
       paidWith: expense.paidWith || '',
       note: expense.note || ''
     });
@@ -197,6 +215,8 @@ export default function Expenses({ apiUrl, products }) {
     URL.revokeObjectURL(link.href);
   };
 
+  const payees = PAYEES[form.category];
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start animate-fadeIn">
       <form ref={formRef} onSubmit={save} className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 space-y-4 lg:sticky lg:top-28">
@@ -212,9 +232,9 @@ export default function Expenses({ apiUrl, products }) {
           </Field>
         </div>
         <Field label="Category">
-          <select required value={form.category} onChange={set('category')} className={inputClass}>
+          <select required value={form.category} onChange={chooseCategory} className={inputClass}>
             <option value="">Choose a category</option>
-            {CATEGORIES.map((name) => <option key={name}>{name}</option>)}
+            {categoryChoices.map((name) => <option key={name}>{name}</option>)}
           </select>
         </Field>
         {form.category === SPICES && (
@@ -235,20 +255,30 @@ export default function Expenses({ apiUrl, products }) {
             <input inputMode="numeric" autoComplete="off" value={form.pieces} onChange={set('pieces')} placeholder="100" className={inputClass} />
           </Field>
         )}
+        {payees && (
+          <Field label={payees.label} optional>
+            <select value={form.paidTo} onChange={set('paidTo')} className={inputClass}>
+              <option value="">{payees.choose}</option>
+              {[...new Set([...payees.names, form.paidTo])].filter(Boolean).map((name) => <option key={name}>{name}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="What was it for?" optional>
           <input
             maxLength={200}
             value={form.description}
             onChange={set('description')}
-            placeholder={form.category === SPICES ? 'New stock' : COUNTED.includes(form.category) ? 'Carton boxes' : 'Label printer'}
+            placeholder={form.category === SPICES ? 'New stock' : COUNTED.includes(form.category) ? 'Carton boxes' : payees?.example || 'Label printer'}
             className={inputClass}
           />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Paid to" optional>
-            <input maxLength={100} value={form.paidTo} onChange={set('paidTo')} placeholder="Amazon" className={inputClass} />
-          </Field>
-          <Field label="Paid with" optional>
+          {!payees && (
+            <Field label="Paid to" optional>
+              <input maxLength={100} value={form.paidTo} onChange={set('paidTo')} placeholder="Amazon" className={inputClass} />
+            </Field>
+          )}
+          <Field label="Paid with" optional className={payees ? 'col-span-2' : ''}>
             <select value={form.paidWith} onChange={set('paidWith')} className={inputClass}>
               <option value="">Not set</option>
               {PAID_WITH.map((name) => <option key={name}>{name}</option>)}
@@ -335,21 +365,22 @@ export default function Expenses({ apiUrl, products }) {
                 <ul className="divide-y divide-gray-100">
                   {shown.map((expense) => {
                     const quantity = quantityText(expense);
-                    const details = [expense.spice && expense.description, expense.paidTo && `Paid to ${expense.paidTo}`, expense.paidWith, expense.note].filter(Boolean).join(' · ');
+                    const name = nameOf(expense);
+                    const details = [name !== expense.description && expense.description, expense.paidTo && !payeeTitle(expense) && `Paid to ${expense.paidTo}`, expense.paidWith, expense.note].filter(Boolean).join(' · ');
                     return (
                       <li key={expense.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-5 sm:px-6 py-4 ${form.id === expense.id ? 'bg-emerald-50' : ''}`}>
                         <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
-                          <p className="font-bold text-gray-900 break-words">{nameOf(expense)}</p>
-                          <p className="mt-0.5 text-xs font-semibold text-gray-500">{showDate(expense.date)}{nameOf(expense) !== expense.category && ` · ${expense.category}`}</p>
+                          <p className="font-bold text-gray-900 break-words">{name}</p>
+                          <p className="mt-0.5 text-xs font-semibold text-gray-500">{showDate(expense.date)}{name !== expense.category && ` · ${expense.category}`}</p>
                           {quantity && <p className="mt-0.5 text-xs font-semibold text-gray-700">{quantity}</p>}
                           {details && <p className="mt-0.5 text-xs text-gray-500 break-words">{details}</p>}
                         </div>
                         <p className="shrink-0 self-start sm:self-center font-black text-gray-900 whitespace-nowrap">{rupeesPaise(expense.amount)}</p>
                         <div className="flex shrink-0 gap-2 basis-full sm:basis-auto">
-                          <button type="button" onClick={() => edit(expense)} disabled={busy} aria-label={`Edit ${nameOf(expense)}`} className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-2 text-xs font-bold text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50">
+                          <button type="button" onClick={() => edit(expense)} disabled={busy} aria-label={`Edit ${name}`} className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-2 text-xs font-bold text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50">
                             <Pencil size={13} /> Edit
                           </button>
-                          <button type="button" onClick={() => remove(expense)} disabled={busy} aria-label={`Delete ${nameOf(expense)}`} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-600 hover:text-white disabled:opacity-50">
+                          <button type="button" onClick={() => remove(expense)} disabled={busy} aria-label={`Delete ${name}`} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-600 hover:text-white disabled:opacity-50">
                             <Trash2 size={13} /> Delete
                           </button>
                         </div>

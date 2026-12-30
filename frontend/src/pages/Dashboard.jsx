@@ -162,7 +162,7 @@ const abandonedWhatsappMessage = (checkout) => {
     'Was there a problem with the payment or anything we can help with? Just reply here.',
     '',
     'You can complete your order anytime at https://www.idukkiorigins.com/shop',
-    'Whole spices, packed in Idukki, Kerala.'
+    'Whole spices, hand-picked in Idukki, Kerala.'
   ].join('\n');
 };
 
