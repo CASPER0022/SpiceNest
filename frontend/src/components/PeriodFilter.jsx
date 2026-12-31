@@ -1,14 +1,15 @@
 import { DATE_PERIODS } from '../utils/periods';
 
 // Date filter bar (All time + DATE_PERIODS, with From / To dates for Custom), used by the Order
-// Registry, Product Sales and Expenses. countLabel describes what is shown, e.g. "23 orders".
-export default function PeriodFilter({ period, onPeriodChange, startDate, onStartDateChange, endDate, onEndDateChange, countLabel }) {
+// Registry, Product Sales, Expenses and Profit. countLabel describes what is shown, e.g. "23 orders".
+// options: the periods to choose from, when they are not the usual ones.
+export default function PeriodFilter({ options = ['All time', ...DATE_PERIODS], period, onPeriodChange, startDate, onStartDateChange, endDate, onEndDateChange, countLabel }) {
   const dateInputClass = 'text-xs font-bold text-gray-700 bg-white border border-gray-200 px-2 py-1 rounded-lg focus:outline-none focus:border-emerald-500';
   return (
     <div className="bg-white/80 p-4 rounded-2xl border border-gray-100 flex flex-wrap items-center justify-between gap-4 shadow-sm">
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex flex-wrap gap-2">
-          {['All time', ...DATE_PERIODS].map(option => (
+          {options.map(option => (
             <button
               key={option}
               onClick={() => onPeriodChange(option)}

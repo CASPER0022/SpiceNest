@@ -19,6 +19,7 @@ import AdminLiveTracking from '../components/AdminLiveTracking';
 import ManualOrder from '../components/ManualOrder';
 import PeriodFilter from '../components/PeriodFilter';
 import Expenses from '../components/Expenses';
+import Profit from '../components/Profit';
 import { normalizeIndianMobile, PHONE_ERROR } from '../utils/phone';
 import usePageMeta from '../utils/usePageMeta';
 import { rupees, rupeesPaise } from '../utils/money';
@@ -3059,6 +3060,16 @@ export default function Dashboard() {
             Expenses
           </button>
           <button 
+            onClick={() => setActiveTab('profit')}
+            className={`text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full transition-all ${
+              activeTab === 'profit' 
+                ? 'bg-white text-emerald-700 shadow-md transform scale-105' 
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Profit
+          </button>
+          <button 
             onClick={() => setActiveTab('reviews')}
             className={`text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full transition-all ${
               activeTab === 'reviews' 
@@ -4094,6 +4105,9 @@ export default function Dashboard() {
       ) : activeTab === 'expenses' ? (
         /* What the business spends: printer, adverts, packaging... */
         <Expenses apiUrl={API_URL} products={products} />
+      ) : activeTab === 'profit' ? (
+        /* Sales minus expenses, month by month */
+        <Profit apiUrl={API_URL} orders={orders.filter(order => !NON_SALE_STATUSES.includes(order.status))} />
       ) : activeTab === 'reviews' ? (
         /* Customer reviews: search, filter, delete */
         <ReviewManager apiUrl={API_URL} />
